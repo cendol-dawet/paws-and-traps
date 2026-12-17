@@ -17,8 +17,8 @@ func _ready() -> void:
 	GameManager.current_scene_path = "res://scenes/zone_3_house.tscn"
 	GameManager.initial_spawn_pos = spawn_point.global_position
 
-	directional_light.rotation_degrees = Vector3(-52.0, 30.0, 0.0)
-	directional_light.directional_shadow_max_distance = 45.0
+	# Suhu warna & tonemap diselaraskan dengan sore di luar (perabot belum diganti di fase ini)
+	preload("res://scripts/visual/world_look.gd").apply_indoor($WorldEnvironment, directional_light)
 
 	# Lantai kayu bergaris (wood planks) bertekstur NoiseTexture2D + bump normal
 	wood_floor_mesh.material_override = LevelPropKit.get_wood_plank_material(Color(0.68, 0.51, 0.34))

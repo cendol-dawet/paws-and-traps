@@ -1,6 +1,9 @@
 extends Node3D
 
 const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
+const WorldLook = preload("res://scripts/visual/world_look.gd")
+const NatureKit = preload("res://scripts/visual/nature_kit.gd")
+const NatureScatter = preload("res://scripts/visual/nature_scatter.gd")
 const PlayerCatScene = preload("res://scenes/player_cat.tscn")
 
 @onready var btn_new_game: Button = $UILayer/LeftMenuColumn/SignButtons/Slot1/BtnNewGame
@@ -38,8 +41,7 @@ func _ready() -> void:
 	settings_panel.visible = false
 	checkpoint_panel.visible = false
 
-	directional_light.rotation_degrees = Vector3(-48.0, 35.0, 0.0)
-	directional_light.directional_shadow_max_distance = 42.0
+	WorldLook.apply_outdoor($WorldEnvironment, directional_light)
 	menu_camera.global_position = _cam_base_pos
 	menu_camera.look_at(_cam_look_target, Vector3.UP)
 	menu_camera.current = true
@@ -257,12 +259,17 @@ func _upgrade_menu_visuals() -> void:
 	LevelPropKit.add_wood_fence(env_root, Vector3(-7.6, 0.0, -4.8), 9.0, 0.0)
 	LevelPropKit.add_hedge(env_root, Vector3(0.0, 0.9, -15.5), Vector3(36.0, 1.8, 2.0))
 
-	# Semak bulat rimbun di tepi pagar kanan & kiri
-	for bp in [
-		Vector3(3.8, 0.45, -3.8), Vector3(4.9, 0.55, -1.8), Vector3(3.4, 0.4, -0.2),
-		Vector3(-3.8, 0.5, -3.5), Vector3(-4.2, 0.45, -0.5)
-	]:
-		LevelPropKit.add_sphere(env_root, bp, 0.85, 1.1, Color(0.28, 0.48, 0.17), 0.86, 0.0, false)
+	# Semak bulat rimbun KayKit di tepi pagar kanan & kiri (+ semak berbunga Quaternius)
+	var bush_models := ["kay_Bush_1_E", "kay_Bush_1_D", "kay_Bush_1_C", "kay_Bush_1_F", "quat_Bush_Common_Flowers"]
+	var bush_spots := [
+		[Vector3(3.8, 0.0, -3.8), 1.15], [Vector3(4.9, 0.0, -1.8), 1.0], [Vector3(3.4, 0.0, -0.2), 0.95],
+		[Vector3(-3.8, 0.0, -3.5), 1.1], [Vector3(-4.2, 0.0, -0.5), 0.42]
+	]
+	for i in range(bush_spots.size()):
+		var bm: String = bush_models[i % bush_models.size()]
+		var bush := NatureKit.make_model(bm, float(bush_spots[i][1]), float(i) * 1.9, true)
+		bush.position = bush_spots[i][0]
+		env_root.add_child(bush)
 
 	# Pohon pinus berlapis menonjol di sisi kanan & kiri (membingkai rumah & langit senja)
 	var tree_transforms: Array[Array] = [
@@ -292,6 +299,23 @@ func _upgrade_menu_visuals() -> void:
 		Vector3(2.6, 0.02, 0.4), Vector3(-1.5, 0.02, 0.1), Vector3(2.2, 0.02, -2.8),
 		Vector3(-2.5, 0.02, -1.4)
 	])
+
+	# Rumput halaman, bunga tepi pagar, batu kecil, daun gugur & pohon latar (sama dengan zona main)
+	NatureScatter.scatter(self, env_root, {
+		"seed": 7,
+		"bounds": Rect2(Vector2(-22.0, -22.0), Vector2(44.0, 30.0)),
+		"spawn": Vector3(1.0, 0.0, 2.6),
+		"lawn_density": 0.3,
+		"lawn_far_density": 0.12,
+		"lawn_band": 60,
+		"lawn_open_height": Vector2(0.10, 0.18),
+		"verge_density": 0.09,
+		"rock_density": 0.006,
+		"far_tree_count": 10,
+		"far_tree_min_band": 6,
+		"falling_leaf_emitters": 6,
+		"extra_clear_circles": [Vector3(1.42, 0.7, 1.75), Vector3(0.15, 1.6, 5.0)],
+	})
 
 
 func _on_new_game_pressed() -> void:

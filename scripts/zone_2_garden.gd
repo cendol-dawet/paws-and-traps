@@ -1,6 +1,9 @@
 extends Node3D
 
 const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
+const WorldLook = preload("res://scripts/visual/world_look.gd")
+const NatureScatter = preload("res://scripts/visual/nature_scatter.gd")
+const NatureKit = preload("res://scripts/visual/nature_kit.gd")
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
 const ZONE_3_SCENE: String = "res://scenes/zone_3_house.tscn"
 
@@ -26,8 +29,8 @@ func _ready() -> void:
 	GameManager.current_scene_path = "res://scenes/zone_2_garden.tscn"
 	GameManager.initial_spawn_pos = spawn_point.global_position
 
-	directional_light.rotation_degrees = Vector3(-48.0, 35.0, 0.0)
-	directional_light.directional_shadow_max_distance = 45.0
+	# Pencahayaan & atmosfer sore terpadu (visual saja)
+	WorldLook.apply_outdoor($WorldEnvironment, directional_light)
 
 	# Terapkan tekstur lembut & upgrade fasad GiantMansionFacade agar realistis
 	grass_mesh.material_override = LevelPropKit.get_grass_material()
@@ -41,6 +44,7 @@ func _ready() -> void:
 	_upgrade_mansion_facade()
 
 	_build_zone_2_environment()
+	_build_zone_2_nature()
 
 	if GameManager.has_checkpoint:
 		var cp := GameManager.current_checkpoint_pos
@@ -183,7 +187,8 @@ func _build_zone_2_environment() -> void:
 		Vector3(-22.2, 0.0, -24.0), Vector3(-9.8, 0.0, -25.0),
 		Vector3(13.8, 0.0, -47.0), Vector3(10.0, 0.0, -39.5)
 	]:
-		LevelPropKit.add_cylinder_mat(level_props, bp + Vector3(0, 0.45, 0), 0.58, 0.72, 0.9, dark_stone_mat, true)
+		# collider silinder identik (r 0.72, t 0.9); visual kini batu taman alami
+		LevelPropKit.add_garden_boulder(level_props, bp + Vector3(0, 0.45, 0), 0.72, 0.9)
 
 	# Danau Taman Luas di sebelah kanan pagar kayu (terlihat terbuka indah dari plaza air mancur!)
 	LevelPropKit.add_garden_lake(level_props, Vector3(1.2, 0.0, -20.6), Vector2(16.5, 12.2))
@@ -204,13 +209,10 @@ func _build_zone_2_environment() -> void:
 		Vector3(1.7, 0.18, 4.2), Vector3(-1.7, 0.18, -4.5), Vector3(-20.2, 0.18, -19.5),
 		Vector3(13.2, 0.18, -44.5), Vector3(-4.5, 0.18, -49.0), Vector3(5.6, 0.18, -60.0)
 	]:
-		var rock := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.44
-		sm.height = 0.54
-		sm.material = dark_stone_mat
-		rock.mesh = sm
-		rock.position = sp
+		# batu hias (visual saja, sama seperti bola batu lama)
+		var rock := NatureKit.make_model("kay_Rock_2_B", 1.35, sp.x * 0.7 + sp.z, true)
+		rock.scale = Vector3(1.45, 0.85, 1.35)
+		rock.position = sp - Vector3(0, 0.2, 0)
 		level_props.add_child(rock)
 
 	LevelPropKit.add_flowers_batch(level_props, [
@@ -241,6 +243,30 @@ func _build_zone_2_environment() -> void:
 		Vector3(19.2, 0, -51.0), Vector3(-12.2, 0, -63.0), Vector3(12.2, 0, -65.0)
 	]:
 		LevelPropKit.add_tree(level_props, tp, 1.0)
+
+
+func _build_zone_2_nature() -> void:
+	# Zona alam utama: taman paling rimbun. Semua dekorasi tanpa collision; jalur batu,
+	# area trap & checkpoint otomatis dikosongkan supaya jalur & tanda bahaya tetap jelas.
+	NatureScatter.scatter(self, level_props, {
+		"seed": 202,
+		"bounds": Rect2(Vector2(-32.0, -76.0), Vector2(56.0, 88.0)),
+		"spawn": spawn_point.global_position,
+		"lawn_density": 0.24,
+		"lawn_far_density": 0.07,
+		"lawn_band": 36,
+		"lawn_open_height": Vector2(0.09, 0.16),
+		"lawn_edge_height": Vector2(0.22, 0.4),
+		"verge_density": 0.075,
+		"verge_max": 0.75,
+		"rock_density": 0.004,
+		"litter_per_tree": 22,
+		"far_tree_count": 40,
+		"far_tree_min_band": 8,
+		"far_tree_max_band": 60,
+		"falling_leaf_emitters": 12,
+		"trap_clear_radius": 2.0,
+	})
 
 
 func _unhandled_input(event: InputEvent) -> void:
