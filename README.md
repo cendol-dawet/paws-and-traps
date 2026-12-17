@@ -1,29 +1,28 @@
-# PAWS & TRAPS (Troll Cat Adventure)
+# 🐾 Paws & Traps
 
-Game **3D Third-Person Troll Adventure** yang dibangun menggunakan **Godot Engine 4.8** (Jolt Physics, 60+ FPS).  
-Pemain berperan sebagai kucing hitam mungil berkalung lonceng merah yang berusaha pulang ke kardus nyamannya di dalam rumah raksasa, melewati 3 zona penuh jebakan tak terduga dengan gaya visual *stylized matte* sore hangat ala *Trees Hate You*.
+A 3D third-person **troll-adventure game** built with **Godot Engine 4.8**, inspired by the chaotic trap design and warm stylized aesthetic of *Trees Hate You*. 
 
-## Cara Menjalankan Proyek (Untuk Kolaborator)
-1. Install **Godot Engine 4.8 (Standard)**.
-2. Clone repositori ini:
-   ```bash
-   git clone https://github.com/cendol-dawet/paws-and-traps.git
-   ```
-3. Buka Godot Project Manager → **Import** → pilih file `project.godot`.
-4. Jalankan proyek (`F5`) — Main Scene otomatis membuka `scenes/main_menu.tscn`.
+Play as a black cat trying to make it safely back home into its favorite cardboard box—while literally everything along the way tries to stop you.
 
-## Kontrol
-- **W / A / S / D** atau **Arrow Keys**: Gerak 8 arah (*camera-relative*)
-- **Mouse** atau **Q / E**: Putar kamera *third-person*
-- **Space**: Lompat
-- **ESC**: Kembali ke Main Menu
+## ✨ Features
+- **3 Distinct Zones:** Navigate through a neighborhood **Street**, a trapped **Garden**, and a chaotic **House** interior.
+- **Devious "Troll" Traps:** Watch out for chasing & headbutting trees, falling trees, sky-drop & ground-popup trees, rolling trash cans, rogue Roombas, flying toast, spray bottles, and deceptive fake paths.
+- **Third-Person Camera & Warm Sunset Visuals:** Low behind-the-cat camera perspective with stylized assets, animated grass & water shaders, and warm afternoon lighting.
+- **Checkpoint & Save System:** Automatic progress saving with a **Select Checkpoint** menu and death counter.
+- **Procedural Audio & Polish:** Built-in procedural SFX/BGM, particle effects, and a troll finish box finale.
 
-## Struktur Utama Proyek
-- `scenes/main_menu.tscn` — Main Menu 3D (papan petunjuk kayu, *Select Checkpoint*, *Settings* volume audio)
-- `scenes/zone_1_street.tscn` — **Zona 1: Jalanan Perumahan Raksasa** (mobil parkir, jebakan jalanan & pohon, percabangan 3 jalur tipuan)
-- `scenes/zone_2_garden.tscn` — **Zona 2: Halaman & Kebun Raksasa** (timun pop-up, air mancur & danau shader realistis, AI pohon pengejar nyundul)
-- `scenes/zone_3_house.tscn` — **Zona 3: Interior Rumah (*Dollhouse*)** (ruang tamu, lorong 2 pintu, dapur toaster, ruang akhir + 2 ottoman aman & `finish_box.tscn` 2× troll)
-- `scenes/traps/` & `scripts/traps/` — 13 jenis jebakan interaktif
-- `scripts/game_manager.gd` & `scripts/audio_manager.gd` — Autoload sistem save (`user://savegame.cfg`), checkpoint, dan audio SFX/BGM prosedural
-- `shaders/` — `wind_grass.gdshader` (rumput 3D bergoyang angin) & `realistic_water.gdshader` (air beriak transparan)
-- `Storyboard_PAWS_and_TRAPS.docx` — Dokumen storyboard resmi (16 panel in-game) & panduan presentasi
+## 🎮 Controls
+- `W A S D` / `Arrow Keys` — Move
+- `Space` — Jump
+- `Mouse` / `Q` `E` — Rotate Camera
+- `ESC` — Main Menu / Pause
+
+## 🛠️ Tech Stack
+- **Engine:** Godot 4.8
+- **Language:** GDScript
+- **Rendering:** Forward+ with custom lightweight shaders (wind grass & animated water)
+
+## 🚀 How to Run
+1. Clone this repository.
+2. Open **Godot Engine 4.8** and import `project.godot`.
+3. Press `F5` to play from the Main Menu.
