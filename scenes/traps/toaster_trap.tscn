@@ -1,0 +1,85 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/traps/toaster_trap.gd" id="1_toaster_script"]
+
+[sub_resource type="BoxShape3D" id="Shape_trigger"]
+size = Vector3(12.5, 2.2, 8.8)
+
+[sub_resource type="BoxShape3D" id="Shape_solid_toaster"]
+size = Vector3(1.38, 2.8, 1.32)
+
+[sub_resource type="BoxShape3D" id="Shape_top_hazard"]
+size = Vector3(1.18, 0.42, 1.18)
+
+[sub_resource type="StandardMaterial3D" id="Mat_toaster_chrome"]
+albedo_color = Color(0.84, 0.87, 0.91, 1)
+metallic = 0.68
+roughness = 0.22
+
+[sub_resource type="StandardMaterial3D" id="Mat_toaster_red"]
+albedo_color = Color(0.92, 0.24, 0.24, 1)
+roughness = 0.32
+
+[sub_resource type="StandardMaterial3D" id="Mat_slot_dark"]
+albedo_color = Color(0.1, 0.1, 0.12, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="Mesh_toaster_body"]
+material = SubResource("Mat_toaster_chrome")
+size = Vector3(0.68, 0.62, 0.96)
+
+[sub_resource type="BoxMesh" id="Mesh_toaster_trim"]
+material = SubResource("Mat_toaster_red")
+size = Vector3(0.72, 0.14, 1.0)
+
+[sub_resource type="BoxMesh" id="Mesh_slot"]
+material = SubResource("Mat_slot_dark")
+size = Vector3(0.06, 0.42, 0.68)
+
+[sub_resource type="BoxMesh" id="Mesh_lever"]
+material = SubResource("Mat_toaster_red")
+size = Vector3(0.14, 0.1, 0.2)
+
+[node name="ToasterTrap" type="Node3D"]
+script = ExtResource("1_toaster_script")
+
+[node name="TriggerZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 1.0, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TriggerZone"]
+shape = SubResource("Shape_trigger")
+
+[node name="ToasterVisual" type="Node3D" parent="."]
+
+[node name="SolidBody" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SolidBody"]
+shape = SubResource("Shape_solid_toaster")
+
+[node name="TopHazardZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TopHazardZone"]
+shape = SubResource("Shape_top_hazard")
+
+[node name="BodyMesh" type="MeshInstance3D" parent="ToasterVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0)
+mesh = SubResource("Mesh_toaster_body")
+
+[node name="BaseTrim" type="MeshInstance3D" parent="ToasterVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
+mesh = SubResource("Mesh_toaster_trim")
+
+[node name="FrontSlot" type="MeshInstance3D" parent="ToasterVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.33, 0.38, 0)
+mesh = SubResource("Mesh_slot")
+
+[node name="SideLever" type="MeshInstance3D" parent="ToasterVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.46, 0.54)
+mesh = SubResource("Mesh_lever")
+
+[node name="LaunchPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 0.4, 0)

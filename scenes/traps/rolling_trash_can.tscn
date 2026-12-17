@@ -1,0 +1,152 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/traps/rolling_trash_can.gd" id="1_trash_script"]
+
+[sub_resource type="BoxShape3D" id="Shape_trigger"]
+size = Vector3(13.5, 2.5, 3.8)
+
+[sub_resource type="SphereShape3D" id="Shape_hitbox"]
+radius = 0.58
+
+[sub_resource type="StandardMaterial3D" id="Mat_can_metal"]
+albedo_color = Color(0.62, 0.68, 0.75, 1)
+metallic = 0.55
+roughness = 0.36
+
+[sub_resource type="StandardMaterial3D" id="Mat_can_band"]
+albedo_color = Color(0.42, 0.47, 0.54, 1)
+metallic = 0.6
+roughness = 0.32
+
+[sub_resource type="StandardMaterial3D" id="Mat_can_lid"]
+albedo_color = Color(0.72, 0.77, 0.83, 1)
+metallic = 0.55
+roughness = 0.3
+
+[sub_resource type="StandardMaterial3D" id="Mat_warning_sticker"]
+albedo_color = Color(0.98, 0.76, 0.16, 1)
+roughness = 0.45
+
+[sub_resource type="CylinderMesh" id="Mesh_can_body"]
+material = SubResource("Mat_can_metal")
+top_radius = 0.43
+bottom_radius = 0.39
+height = 1.04
+
+[sub_resource type="CylinderMesh" id="Mesh_can_band"]
+material = SubResource("Mat_can_band")
+top_radius = 0.445
+bottom_radius = 0.445
+height = 0.07
+
+[sub_resource type="CylinderMesh" id="Mesh_can_lid"]
+material = SubResource("Mat_can_lid")
+top_radius = 0.34
+bottom_radius = 0.46
+height = 0.12
+
+[sub_resource type="BoxMesh" id="Mesh_lid_handle"]
+material = SubResource("Mat_can_band")
+size = Vector3(0.24, 0.05, 0.05)
+
+[sub_resource type="BoxMesh" id="Mesh_lid_post"]
+material = SubResource("Mat_can_band")
+size = Vector3(0.05, 0.09, 0.05)
+
+[sub_resource type="BoxMesh" id="Mesh_side_handle"]
+material = SubResource("Mat_can_band")
+size = Vector3(0.06, 0.16, 0.18)
+
+[sub_resource type="BoxMesh" id="Mesh_sticker"]
+material = SubResource("Mat_warning_sticker")
+size = Vector3(0.03, 0.24, 0.28)
+
+[sub_resource type="StandardMaterial3D" id="Mat_dust"]
+albedo_color = Color(0.92, 0.9, 0.84, 0.9)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="Mesh_dust"]
+material = SubResource("Mat_dust")
+radius = 0.09
+height = 0.18
+
+[node name="RollingTrashCan" type="Node3D"]
+script = ExtResource("1_trash_script")
+
+[node name="TriggerZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 1.0, 0.5)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TriggerZone"]
+shape = SubResource("Shape_trigger")
+
+[node name="CanCarrier" type="Node3D" parent="."]
+
+[node name="TipPivot" type="Node3D" parent="CanCarrier"]
+
+[node name="SpinPivot" type="Node3D" parent="CanCarrier/TipPivot"]
+
+[node name="BodyMesh" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.52, 0)
+mesh = SubResource("Mesh_can_body")
+
+[node name="BandLow" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24, 0)
+mesh = SubResource("Mesh_can_band")
+
+[node name="BandMid" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.52, 0)
+mesh = SubResource("Mesh_can_band")
+
+[node name="BandHigh" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+mesh = SubResource("Mesh_can_band")
+
+[node name="SideHandleL" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, -0.46)
+mesh = SubResource("Mesh_side_handle")
+
+[node name="SideHandleR" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, 0.46)
+mesh = SubResource("Mesh_side_handle")
+
+[node name="StickerFront" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 0.54, 0)
+mesh = SubResource("Mesh_sticker")
+
+[node name="LidMesh" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.07, 0)
+mesh = SubResource("Mesh_can_lid")
+
+[node name="LidHandle" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot/LidMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
+mesh = SubResource("Mesh_lid_handle")
+
+[node name="LidPostL" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot/LidMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.095, 0.075, 0)
+mesh = SubResource("Mesh_lid_post")
+
+[node name="LidPostR" type="MeshInstance3D" parent="CanCarrier/TipPivot/SpinPivot/LidMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.095, 0.075, 0)
+mesh = SubResource("Mesh_lid_post")
+
+[node name="Hitbox" type="Area3D" parent="CanCarrier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.46, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CanCarrier/Hitbox"]
+shape = SubResource("Shape_hitbox")
+
+[node name="RollDust" type="CPUParticles3D" parent="CanCarrier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0.12, 0)
+emitting = false
+amount = 12
+lifetime = 0.4
+mesh = SubResource("Mesh_dust")
+direction = Vector3(-1, 0.6, 0)
+spread = 35.0
+gravity = Vector3(0, 1.2, 0)
+initial_velocity_min = 1.0
+initial_velocity_max = 2.2
+scale_amount_min = 0.6
+scale_amount_max = 1.2

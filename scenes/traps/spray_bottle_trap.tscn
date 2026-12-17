@@ -1,0 +1,122 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/traps/spray_bottle_trap.gd" id="1_spray_script"]
+
+[sub_resource type="BoxShape3D" id="Shape_trigger"]
+size = Vector3(8.5, 2.2, 4.2)
+
+[sub_resource type="BoxShape3D" id="Shape_spray"]
+size = Vector3(7.6, 1.4, 2.1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_bottle_teal"]
+albedo_color = Color(0.18, 0.78, 0.88, 1)
+roughness = 0.3
+
+[sub_resource type="StandardMaterial3D" id="Mat_head_white"]
+albedo_color = Color(0.97, 0.97, 0.99, 1)
+roughness = 0.4
+
+[sub_resource type="StandardMaterial3D" id="Mat_trigger_pink"]
+albedo_color = Color(0.98, 0.34, 0.56, 1)
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Mat_mist_cone"]
+transparency = 1
+albedo_color = Color(0.55, 0.9, 1, 0.48)
+roughness = 0.15
+emission_enabled = true
+emission = Color(0.5, 0.88, 1, 1)
+emission_energy_multiplier = 0.28
+
+[sub_resource type="StandardMaterial3D" id="Mat_mist_drop"]
+transparency = 1
+albedo_color = Color(0.8, 0.96, 1, 0.85)
+roughness = 0.1
+
+[sub_resource type="CylinderMesh" id="Mesh_bottle_body"]
+material = SubResource("Mat_bottle_teal")
+top_radius = 0.18
+bottom_radius = 0.32
+height = 0.78
+
+[sub_resource type="CylinderMesh" id="Mesh_bottle_neck"]
+material = SubResource("Mat_head_white")
+top_radius = 0.13
+bottom_radius = 0.16
+height = 0.16
+
+[sub_resource type="BoxMesh" id="Mesh_nozzle_head"]
+material = SubResource("Mat_head_white")
+size = Vector3(0.46, 0.18, 0.2)
+
+[sub_resource type="BoxMesh" id="Mesh_trigger_lever"]
+material = SubResource("Mat_trigger_pink")
+size = Vector3(0.12, 0.24, 0.08)
+
+[sub_resource type="CylinderMesh" id="Mesh_mist_cone"]
+material = SubResource("Mat_mist_cone")
+top_radius = 0.75
+bottom_radius = 0.09
+height = 7.4
+
+[sub_resource type="SphereMesh" id="Mesh_mist_drop"]
+material = SubResource("Mat_mist_drop")
+radius = 0.09
+height = 0.18
+
+[node name="SprayBottleTrap" type="Node3D"]
+script = ExtResource("1_spray_script")
+
+[node name="TriggerZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 1.0, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TriggerZone"]
+shape = SubResource("Shape_trigger")
+
+[node name="SprayArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0.55, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SprayArea"]
+shape = SubResource("Shape_spray")
+
+[node name="BottlePivot" type="Node3D" parent="."]
+
+[node name="BottleBody" type="MeshInstance3D" parent="BottlePivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.39, 0)
+mesh = SubResource("Mesh_bottle_body")
+
+[node name="BottleNeck" type="MeshInstance3D" parent="BottlePivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+mesh = SubResource("Mesh_bottle_neck")
+
+[node name="NozzleHead" type="MeshInstance3D" parent="BottlePivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 0.99, 0)
+mesh = SubResource("Mesh_nozzle_head")
+
+[node name="TriggerLever" type="MeshInstance3D" parent="BottlePivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.24, 0.82, 0)
+mesh = SubResource("Mesh_trigger_lever")
+
+[node name="MistPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 0.52, 0)
+visible = false
+
+[node name="MistCone" type="MeshInstance3D" parent="MistPivot"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 3.7, 0, 0)
+mesh = SubResource("Mesh_mist_cone")
+
+[node name="MistParticles" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 0.56, 0)
+emitting = false
+amount = 34
+lifetime = 0.5
+mesh = SubResource("Mesh_mist_drop")
+direction = Vector3(1, 0.02, 0)
+spread = 15.0
+gravity = Vector3(0, -1.2, 0)
+initial_velocity_min = 11.5
+initial_velocity_max = 15.5
+scale_amount_min = 0.7
+scale_amount_max = 1.5

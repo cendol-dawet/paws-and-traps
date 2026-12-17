@@ -1,0 +1,489 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/zone_2_garden.gd" id="1_garden_script"]
+[ext_resource type="PackedScene" path="res://scenes/player_cat.tscn" id="2_player_cat"]
+[ext_resource type="PackedScene" path="res://scenes/checkpoint.tscn" id="3_checkpoint"]
+[ext_resource type="PackedScene" path="res://scenes/traps/cucumber_trap.tscn" id="4_trap_cucumber"]
+[ext_resource type="PackedScene" path="res://scenes/traps/sprinkler_trap.tscn" id="5_trap_sprinkler"]
+[ext_resource type="PackedScene" path="res://scenes/traps/lawnmower_trap.tscn" id="6_trap_mower"]
+[ext_resource type="PackedScene" path="res://scenes/traps/apple_tree_trap.tscn" id="7_trap_apple_tree"]
+[ext_resource type="PackedScene" path="res://scenes/traps/moving_tree_trap.tscn" id="8_trap_moving_tree"]
+[ext_resource type="PackedScene" path="res://scenes/traps/falling_tree_trap.tscn" id="9_trap_fall_tree"]
+[ext_resource type="PackedScene" path="res://scenes/traps/sky_drop_tree_trap.tscn" id="10_trap_sky_tree"]
+[ext_resource type="PackedScene" path="res://scenes/traps/wall_shoot_tree_trap.tscn" id="11_trap_wall_tree"]
+[ext_resource type="PackedScene" path="res://scenes/traps/ground_popup_tree_trap.tscn" id="12_trap_ground_tree"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_zone2"]
+sky_top_color = Color(0.36, 0.55, 0.74, 1)
+sky_horizon_color = Color(0.95, 0.83, 0.66, 1)
+ground_bottom_color = Color(0.33, 0.47, 0.2, 1)
+ground_horizon_color = Color(0.84, 0.76, 0.6, 1)
+sun_angle_max = 32.0
+
+[sub_resource type="Sky" id="Sky_zone2"]
+sky_material = SubResource("ProceduralSkyMaterial_zone2")
+
+[sub_resource type="Environment" id="Environment_zone2"]
+background_mode = 2
+sky = SubResource("Sky_zone2")
+ambient_light_source = 3
+ambient_light_color = Color(0.92, 0.82, 0.68, 1)
+ambient_light_sky_contribution = 0.62
+ambient_light_energy = 0.72
+tonemap_mode = 2
+tonemap_exposure = 0.98
+ssao_enabled = false
+glow_enabled = true
+glow_intensity = 0.14
+glow_bloom = 0.03
+adjustment_enabled = true
+adjustment_brightness = 0.98
+adjustment_saturation = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Mat_grass_bright"]
+albedo_color = Color(0.4, 0.58, 0.2, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_stone_path"]
+albedo_color = Color(0.73, 0.68, 0.59, 1)
+roughness = 0.84
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall_cream"]
+albedo_color = Color(0.85, 0.79, 0.69, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Mat_pillar_white"]
+albedo_color = Color(0.86, 0.82, 0.74, 1)
+roughness = 0.76
+
+[sub_resource type="StandardMaterial3D" id="Mat_iron"]
+albedo_color = Color(0.16, 0.18, 0.21, 1)
+metallic = 0.45
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Mat_gold"]
+albedo_color = Color(1, 0.82, 0.22, 1)
+metallic = 0.55
+roughness = 0.26
+emission_enabled = true
+emission = Color(1, 0.82, 0.2, 1)
+emission_energy_multiplier = 0.2
+
+[sub_resource type="StandardMaterial3D" id="Mat_roof_terracotta"]
+albedo_color = Color(0.86, 0.35, 0.23, 1)
+roughness = 0.72
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood_door"]
+albedo_color = Color(0.49, 0.28, 0.14, 1)
+roughness = 0.72
+
+[sub_resource type="StandardMaterial3D" id="Mat_window_glass"]
+albedo_color = Color(0.55, 0.82, 0.98, 1)
+metallic = 0.25
+roughness = 0.18
+emission_enabled = true
+emission = Color(0.45, 0.74, 0.94, 1)
+emission_energy_multiplier = 0.25
+
+[sub_resource type="StandardMaterial3D" id="Mat_exit_glow"]
+transparency = 1
+albedo_color = Color(0.28, 0.92, 0.42, 0.48)
+emission_enabled = true
+emission = Color(0.25, 0.9, 0.38, 1)
+emission_energy_multiplier = 0.45
+
+[sub_resource type="BoxShape3D" id="Shape_garden_ground"]
+size = Vector3(120, 1, 120)
+
+[sub_resource type="BoxMesh" id="Mesh_garden_ground"]
+material = SubResource("Mat_grass_bright")
+size = Vector3(120, 1, 120)
+
+[sub_resource type="BoxShape3D" id="Shape_gate_back"]
+size = Vector3(12, 4.5, 0.9)
+
+[sub_resource type="BoxMesh" id="Mesh_gate_pillar"]
+material = SubResource("Mat_pillar_white")
+size = Vector3(1.5, 4.8, 1.5)
+
+[sub_resource type="SphereMesh" id="Mesh_gate_orb"]
+material = SubResource("Mat_gold")
+radius = 0.44
+height = 0.88
+
+[sub_resource type="BoxMesh" id="Mesh_gate_iron"]
+material = SubResource("Mat_iron")
+size = Vector3(8.0, 3.8, 0.25)
+
+[sub_resource type="BoxShape3D" id="Shape_step1"]
+size = Vector3(10.5, 0.14, 1.6)
+
+[sub_resource type="BoxMesh" id="Mesh_step1"]
+material = SubResource("Mat_stone_path")
+size = Vector3(10.5, 0.14, 1.6)
+
+[sub_resource type="BoxShape3D" id="Shape_step2"]
+size = Vector3(10.5, 0.28, 1.6)
+
+[sub_resource type="BoxMesh" id="Mesh_step2"]
+material = SubResource("Mat_stone_path")
+size = Vector3(10.5, 0.28, 1.6)
+
+[sub_resource type="BoxShape3D" id="Shape_porch"]
+size = Vector3(16.0, 0.42, 6.0)
+
+[sub_resource type="BoxMesh" id="Mesh_porch"]
+material = SubResource("Mat_stone_path")
+size = Vector3(16.0, 0.42, 6.0)
+
+[sub_resource type="BoxShape3D" id="Shape_mansion_wall"]
+size = Vector3(28.0, 12.0, 4.0)
+
+[sub_resource type="BoxMesh" id="Mesh_mansion_wall"]
+material = SubResource("Mat_wall_cream")
+size = Vector3(28.0, 12.0, 4.0)
+
+[sub_resource type="PrismMesh" id="Mesh_mansion_roof"]
+material = SubResource("Mat_roof_terracotta")
+size = Vector3(30.0, 5.2, 8.0)
+
+[sub_resource type="CylinderMesh" id="Mesh_porch_column"]
+material = SubResource("Mat_pillar_white")
+top_radius = 0.42
+bottom_radius = 0.48
+height = 6.8
+
+[sub_resource type="BoxMesh" id="Mesh_porch_header"]
+material = SubResource("Mat_pillar_white")
+size = Vector3(15.5, 1.1, 5.2)
+
+[sub_resource type="BoxMesh" id="Mesh_giant_door"]
+material = SubResource("Mat_wood_door")
+size = Vector3(4.6, 6.0, 0.35)
+
+[sub_resource type="SphereMesh" id="Mesh_doorknob"]
+material = SubResource("Mat_gold")
+radius = 0.22
+height = 0.44
+
+[sub_resource type="BoxMesh" id="Mesh_window"]
+material = SubResource("Mat_window_glass")
+size = Vector3(3.4, 3.2, 0.25)
+
+[sub_resource type="BoxShape3D" id="Shape_zone_exit"]
+size = Vector3(6.2, 3.2, 2.4)
+
+[sub_resource type="BoxMesh" id="Mesh_exit_mat"]
+material = SubResource("Mat_exit_glow")
+size = Vector3(5.6, 0.05, 1.8)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_hud_card"]
+content_margin_left = 16.0
+content_margin_top = 9.0
+content_margin_right = 16.0
+content_margin_bottom = 9.0
+bg_color = Color(0.42, 0.26, 0.13, 0.93)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 5
+border_color = Color(0.25, 0.14, 0.06, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0, 0, 0, 0.22)
+shadow_size = 6
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_hud_btn"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.96, 0.91, 0.78, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 4
+border_color = Color(0.58, 0.38, 0.18, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_hud_btn_hover"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(1, 0.97, 0.86, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 4
+border_color = Color(0.32, 0.72, 0.25, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="Zone2Garden" type="Node3D"]
+script = ExtResource("1_garden_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_zone2")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, -0.426251, 0.383797, 0, 0.669131, 0.743145, -0.573576, -0.608749, 0.54812, 0, 18, 0)
+light_color = Color(1, 0.894, 0.71, 1)
+light_energy = 1.18
+shadow_enabled = true
+shadow_opacity = 0.72
+shadow_blur = 1.25
+directional_shadow_mode = 1
+directional_shadow_max_distance = 42.0
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 6.0)
+
+[node name="PlayerCat" parent="." instance=ExtResource("2_player_cat")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 6.0)
+
+[node name="GroundBody" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, -0.5, -30)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GroundBody"]
+shape = SubResource("Shape_garden_ground")
+
+[node name="GrassMesh" type="MeshInstance3D" parent="GroundBody"]
+cast_shadow = 0
+mesh = SubResource("Mesh_garden_ground")
+
+[node name="EntranceGateBack" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 8.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EntranceGateBack"]
+shape = SubResource("Shape_gate_back")
+
+[node name="GateIronMesh" type="MeshInstance3D" parent="EntranceGateBack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+mesh = SubResource("Mesh_gate_iron")
+
+[node name="PillarLeft" type="MeshInstance3D" parent="EntranceGateBack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 0.4, 0)
+mesh = SubResource("Mesh_gate_pillar")
+
+[node name="OrbLeft" type="MeshInstance3D" parent="EntranceGateBack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 3.1, 0)
+mesh = SubResource("Mesh_gate_orb")
+
+[node name="PillarRight" type="MeshInstance3D" parent="EntranceGateBack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0.4, 0)
+mesh = SubResource("Mesh_gate_pillar")
+
+[node name="OrbRight" type="MeshInstance3D" parent="EntranceGateBack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 3.1, 0)
+mesh = SubResource("Mesh_gate_orb")
+
+[node name="LevelProps" type="Node3D" parent="."]
+
+[node name="Checkpoints" type="Node3D" parent="."]
+
+[node name="Checkpoint1" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.0, 0.02, -12.5)
+checkpoint_id = "z2_cp1"
+checkpoint_label = "Zona 2 - CP 1"
+
+[node name="Checkpoint2" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6.0, 0.02, -32.5)
+checkpoint_id = "z2_cp2"
+checkpoint_label = "Zona 2 - CP 2"
+trigger_width = 7.5
+
+[node name="Traps" type="Node3D" parent="."]
+
+[node name="Seg1_CucumberA" parent="Traps" instance=ExtResource("4_trap_cucumber")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0.0, -0.5)
+
+[node name="Seg1_FallingTree" parent="Traps" instance=ExtResource("9_trap_fall_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 0.0, -8.5)
+
+[node name="Seg1_Sprinkler" parent="Traps" instance=ExtResource("5_trap_sprinkler")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.8, 0.02, -9.8)
+
+[node name="Seg1_ComboCucumber" parent="Traps" instance=ExtResource("4_trap_cucumber")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.0, 0.0, -9.8)
+
+[node name="CP1_BlindCornerSkyDrop" parent="Traps" instance=ExtResource("10_trap_sky_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.5, 0.02, -10.5)
+
+[node name="Seg2_GroundPopupTree" parent="Traps" instance=ExtResource("12_trap_ground_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.0, 0.02, -17.5)
+
+[node name="Seg2_AppleTreeLeft" parent="Traps" instance=ExtResource("7_trap_apple_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.2, 0.0, -24.0)
+
+[node name="Seg2_AppleTreeRight" parent="Traps" instance=ExtResource("7_trap_apple_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.9, 0.0, -25.0)
+
+[node name="Seg2_MovingTreeFountain" parent="Traps" instance=ExtResource("8_trap_moving_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.8, 0.0, -30.8)
+chase_mode = true
+
+[node name="CP2_TrollGroundPopup" parent="Traps" instance=ExtResource("12_trap_ground_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.02, -32.5)
+
+[node name="ForkWrongLeft_SkyDrop" parent="Traps" instance=ExtResource("10_trap_sky_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.6, 0.02, -37.2)
+
+[node name="ForkWrongRight_SkyDrop" parent="Traps" instance=ExtResource("10_trap_sky_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.02, -37.2)
+
+[node name="FakeShortcut_Lawnmower" parent="Traps" instance=ExtResource("6_trap_mower")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.4, 0.0, -46.2)
+
+[node name="Seg2_WallShootTree" parent="Traps" instance=ExtResource("11_trap_wall_tree")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.5, 0.0, -28.2)
+
+[node name="Seg2_LawnmowerEast" parent="Traps" instance=ExtResource("6_trap_mower")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.8, 0.0, -39.5)
+
+[node name="Seg2_FallingTree" parent="Traps" instance=ExtResource("9_trap_fall_tree")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13.6, 0.0, -47.0)
+
+[node name="Seg3_MovingTreePond" parent="Traps" instance=ExtResource("8_trap_moving_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.2, 0.0, -54.5)
+
+[node name="Seg3_Sprinkler" parent="Traps" instance=ExtResource("5_trap_sprinkler")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.02, -56.0)
+
+[node name="Seg3_ComboCucumber" parent="Traps" instance=ExtResource("4_trap_cucumber")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0.0, -56.4)
+
+[node name="Seg3_LawnmowerDoor" parent="Traps" instance=ExtResource("6_trap_mower")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 0.0, -62.5)
+
+[node name="GiantMansionFacade" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -70.0)
+
+[node name="PorchStep1" type="StaticBody3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 5.4)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GiantMansionFacade/PorchStep1"]
+shape = SubResource("Shape_step1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="GiantMansionFacade/PorchStep1"]
+mesh = SubResource("Mesh_step1")
+
+[node name="PorchStep2" type="StaticBody3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, 3.8)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GiantMansionFacade/PorchStep2"]
+shape = SubResource("Shape_step2")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="GiantMansionFacade/PorchStep2"]
+mesh = SubResource("Mesh_step2")
+
+[node name="PorchDeck" type="StaticBody3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.21, 0.2)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GiantMansionFacade/PorchDeck"]
+shape = SubResource("Shape_porch")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="GiantMansionFacade/PorchDeck"]
+mesh = SubResource("Mesh_porch")
+
+[node name="MainWallBody" type="StaticBody3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.0, -4.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GiantMansionFacade/MainWallBody"]
+shape = SubResource("Shape_mansion_wall")
+
+[node name="WallMesh" type="MeshInstance3D" parent="GiantMansionFacade/MainWallBody"]
+mesh = SubResource("Mesh_mansion_wall")
+
+[node name="MansionRoof" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 14.5, -4.5)
+mesh = SubResource("Mesh_mansion_roof")
+
+[node name="PorchHeader" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0.3)
+mesh = SubResource("Mesh_porch_header")
+
+[node name="Column1" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8, 3.6, 2.2)
+mesh = SubResource("Mesh_porch_column")
+
+[node name="Column2" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 3.6, 2.2)
+mesh = SubResource("Mesh_porch_column")
+
+[node name="Column3" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 3.6, 2.2)
+mesh = SubResource("Mesh_porch_column")
+
+[node name="Column4" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 3.6, 2.2)
+mesh = SubResource("Mesh_porch_column")
+
+[node name="GiantFrontDoor" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, -2.4)
+mesh = SubResource("Mesh_giant_door")
+
+[node name="DoorKnob" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 2.7, -2.12)
+mesh = SubResource("Mesh_doorknob")
+
+[node name="WindowLeft" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 4.4, -2.42)
+mesh = SubResource("Mesh_window")
+
+[node name="WindowRight" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 4.4, -2.42)
+mesh = SubResource("Mesh_window")
+
+[node name="ZoneExit" type="Area3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, -1.0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GiantMansionFacade/ZoneExit"]
+shape = SubResource("Shape_zone_exit")
+
+[node name="ExitZoneMarker" type="MeshInstance3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.44, -1.0)
+mesh = SubResource("Mesh_exit_mat")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="TopLeftBar" type="HBoxContainer" parent="HUD"]
+offset_left = 22.0
+offset_top = 18.0
+offset_right = 430.0
+offset_bottom = 66.0
+theme_override_constants/separation = 12
+
+[node name="DeathsCard" type="PanelContainer" parent="HUD/TopLeftBar"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_hud_card")
+
+[node name="DeathsLabel" type="Label" parent="HUD/TopLeftBar/DeathsCard"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0.2, 0.1, 0.04, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = "Deaths: 0"
+
+[node name="BtnMenu" type="Button" parent="HUD/TopLeftBar"]
+layout_mode = 2
+focus_mode = 0
+cursor_shape = 2
+theme_override_colors/font_color = Color(0.26, 0.16, 0.07, 1)
+theme_override_colors/font_hover_color = Color(0.15, 0.45, 0.12, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBox_hud_btn")
+theme_override_styles/pressed = SubResource("StyleBox_hud_btn")
+theme_override_styles/hover = SubResource("StyleBox_hud_btn_hover")
+text = "[ESC] Main Menu"

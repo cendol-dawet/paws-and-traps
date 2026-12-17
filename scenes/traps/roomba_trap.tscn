@@ -1,0 +1,98 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/traps/roomba_trap.gd" id="1_roomba_script"]
+
+[sub_resource type="CylinderShape3D" id="Shape_detect"]
+height = 2.4
+radius = 10.2
+
+[sub_resource type="CylinderShape3D" id="Shape_hitbox"]
+height = 0.5
+radius = 0.68
+
+[sub_resource type="StandardMaterial3D" id="Mat_body_black"]
+albedo_color = Color(0.11, 0.12, 0.15, 1)
+metallic = 0.35
+roughness = 0.32
+
+[sub_resource type="StandardMaterial3D" id="Mat_ring_red"]
+albedo_color = Color(0.88, 0.16, 0.18, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="Mat_bumper"]
+albedo_color = Color(0.24, 0.26, 0.3, 1)
+roughness = 0.45
+
+[sub_resource type="StandardMaterial3D" id="Mat_led"]
+albedo_color = Color(1, 0.15, 0.15, 1)
+emission_enabled = true
+emission = Color(1, 0.12, 0.12, 1)
+emission_energy_multiplier = 1.4
+
+[sub_resource type="CylinderMesh" id="Mesh_disc"]
+material = SubResource("Mat_body_black")
+top_radius = 0.6
+bottom_radius = 0.62
+height = 0.18
+
+[sub_resource type="CylinderMesh" id="Mesh_top_ring"]
+material = SubResource("Mat_ring_red")
+top_radius = 0.44
+bottom_radius = 0.47
+height = 0.05
+
+[sub_resource type="CylinderMesh" id="Mesh_center_cap"]
+material = SubResource("Mat_body_black")
+top_radius = 0.28
+bottom_radius = 0.3
+height = 0.06
+
+[sub_resource type="SphereMesh" id="Mesh_led"]
+material = SubResource("Mat_led")
+radius = 0.09
+height = 0.14
+
+[sub_resource type="BoxMesh" id="Mesh_sensor"]
+material = SubResource("Mat_bumper")
+size = Vector3(0.38, 0.09, 0.12)
+
+[node name="RoombaTrap" type="Node3D"]
+script = ExtResource("1_roomba_script")
+
+[node name="DetectZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="DetectZone"]
+shape = SubResource("Shape_detect")
+
+[node name="BodyCarrier" type="Node3D" parent="."]
+
+[node name="VisualDisc" type="Node3D" parent="BodyCarrier"]
+
+[node name="BaseDisc" type="MeshInstance3D" parent="BodyCarrier/VisualDisc"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+mesh = SubResource("Mesh_disc")
+
+[node name="RedAccent" type="MeshInstance3D" parent="BodyCarrier/VisualDisc"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+mesh = SubResource("Mesh_top_ring")
+
+[node name="CenterCap" type="MeshInstance3D" parent="BodyCarrier/VisualDisc"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, 0)
+mesh = SubResource("Mesh_center_cap")
+
+[node name="LedLight" type="MeshInstance3D" parent="BodyCarrier/VisualDisc"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.27, -0.06)
+mesh = SubResource("Mesh_led")
+
+[node name="FrontSensor" type="MeshInstance3D" parent="BodyCarrier/VisualDisc"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, -0.58)
+mesh = SubResource("Mesh_sensor")
+
+[node name="Hitbox" type="Area3D" parent="BodyCarrier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BodyCarrier/Hitbox"]
+shape = SubResource("Shape_hitbox")

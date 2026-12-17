@@ -1,0 +1,275 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/zone_3_house.gd" id="1_house_script"]
+[ext_resource type="PackedScene" path="res://scenes/player_cat.tscn" id="2_player_cat"]
+[ext_resource type="PackedScene" path="res://scenes/checkpoint.tscn" id="3_checkpoint"]
+[ext_resource type="PackedScene" path="res://scenes/traps/roomba_trap.tscn" id="4_trap_roomba"]
+[ext_resource type="PackedScene" path="res://scenes/traps/office_chair_trap.tscn" id="5_trap_chair"]
+[ext_resource type="PackedScene" path="res://scenes/traps/spray_bottle_trap.tscn" id="6_trap_spray"]
+[ext_resource type="PackedScene" path="res://scenes/traps/toaster_trap.tscn" id="7_trap_toaster"]
+[ext_resource type="PackedScene" path="res://scenes/finish_box.tscn" id="8_finish_box"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_indoor"]
+sky_top_color = Color(0.95, 0.9, 0.8, 1)
+sky_horizon_color = Color(0.99, 0.96, 0.9, 1)
+ground_bottom_color = Color(0.76, 0.62, 0.45, 1)
+ground_horizon_color = Color(0.92, 0.86, 0.76, 1)
+
+[sub_resource type="Sky" id="Sky_indoor"]
+sky_material = SubResource("ProceduralSkyMaterial_indoor")
+
+[sub_resource type="Environment" id="Environment_indoor"]
+background_mode = 2
+sky = SubResource("Sky_indoor")
+ambient_light_source = 3
+ambient_light_color = Color(0.96, 0.87, 0.74, 1)
+ambient_light_sky_contribution = 0.68
+ambient_light_energy = 0.76
+tonemap_mode = 2
+tonemap_exposure = 0.98
+ssao_enabled = false
+glow_enabled = true
+glow_intensity = 0.14
+glow_bloom = 0.03
+adjustment_enabled = true
+adjustment_brightness = 0.98
+adjustment_saturation = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood_floor"]
+albedo_color = Color(0.72, 0.56, 0.39, 1)
+roughness = 0.74
+
+[sub_resource type="BoxShape3D" id="Shape_floor_main"]
+size = Vector3(68, 1, 90)
+
+[sub_resource type="BoxMesh" id="Mesh_floor_main"]
+material = SubResource("Mat_wood_floor")
+size = Vector3(68, 1, 90)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_hud_card"]
+content_margin_left = 16.0
+content_margin_top = 9.0
+content_margin_right = 16.0
+content_margin_bottom = 9.0
+bg_color = Color(0.42, 0.26, 0.13, 0.93)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 5
+border_color = Color(0.25, 0.14, 0.06, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0, 0, 0, 0.22)
+shadow_size = 6
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_hud_btn"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.96, 0.91, 0.78, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 4
+border_color = Color(0.58, 0.38, 0.18, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_hud_btn_hover"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(1, 0.97, 0.86, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 4
+border_color = Color(0.32, 0.72, 0.25, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="Zone3House" type="Node3D"]
+script = ExtResource("1_house_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_indoor")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.394005, 0.307831, 0, 0.615661, 0.788011, -0.5, -0.682437, 0.533178, 0, 16, 0)
+light_color = Color(1, 0.894, 0.71, 1)
+light_energy = 1.12
+shadow_enabled = true
+shadow_opacity = 0.62
+shadow_blur = 1.3
+directional_shadow_mode = 1
+directional_shadow_max_distance = 42.0
+
+[node name="IndoorLights" type="Node3D" parent="."]
+
+[node name="LivingRoomLight" type="OmniLight3D" parent="IndoorLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.5, -4.0)
+light_color = Color(1, 0.94, 0.82, 1)
+light_energy = 2.4
+omni_range = 24.0
+
+[node name="HallBranchLight" type="OmniLight3D" parent="IndoorLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.0, 8.5, -18.0)
+light_color = Color(1, 0.95, 0.84, 1)
+light_energy = 2.4
+omni_range = 24.0
+
+[node name="KitchenLight" type="OmniLight3D" parent="IndoorLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, 8.5, -31.0)
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 2.4
+omni_range = 24.0
+
+[node name="FinalRoomLight" type="OmniLight3D" parent="IndoorLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.5, -54.0)
+light_color = Color(1, 0.93, 0.8, 1)
+light_energy = 2.5
+omni_range = 26.0
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 4.0)
+
+[node name="PlayerCat" parent="." instance=ExtResource("2_player_cat")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 4.0)
+
+[node name="FloorBody" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, -0.5, -28)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FloorBody"]
+shape = SubResource("Shape_floor_main")
+
+[node name="WoodFloorMesh" type="MeshInstance3D" parent="FloorBody"]
+cast_shadow = 0
+mesh = SubResource("Mesh_floor_main")
+
+[node name="LevelProps" type="Node3D" parent="."]
+
+[node name="Checkpoints" type="Node3D" parent="."]
+
+[node name="Checkpoint1" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16.5, 0.02, -9.0)
+checkpoint_id = "z3_cp1"
+checkpoint_label = "Zona 3 - CP 1"
+trigger_width = 7.5
+
+[node name="Checkpoint2" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 0.02, -41.0)
+checkpoint_id = "z3_cp2"
+checkpoint_label = "Zona 3 - CP 2"
+
+[node name="Traps" type="Node3D" parent="."]
+
+[node name="Living_OfficeChair1" parent="Traps" instance=ExtResource("5_trap_chair")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 0.0, 1.2)
+slide_distance = 7.4
+
+[node name="Living_SprayToChair" parent="Traps" instance=ExtResource("6_trap_spray")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.6, 0.02, 1.2)
+
+[node name="Living_Roomba" parent="Traps" instance=ExtResource("4_trap_roomba")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0.02, -7.2)
+patrol_range = 3.4
+
+[node name="Living_OfficeChair2" parent="Traps" instance=ExtResource("5_trap_chair")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10.5, 0.0, -11.3)
+slide_distance = 5.2
+
+[node name="CP1_BlindCornerSpray" parent="Traps" instance=ExtResource("6_trap_spray")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16.5, 0.02, -6.5)
+
+[node name="TrapRoom_Roomba" parent="Traps" instance=ExtResource("4_trap_roomba")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.0, 0.02, -19.8)
+patrol_range = 2.0
+
+[node name="TrapRoom_OfficeChair" parent="Traps" instance=ExtResource("5_trap_chair")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 27.8, 0.0, -16.2)
+slide_distance = 6.2
+
+[node name="TrapRoom_SprayBottle" parent="Traps" instance=ExtResource("6_trap_spray")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 28.2, 0.02, -23.4)
+
+[node name="Kitchen_Toaster1" parent="Traps" instance=ExtResource("7_trap_toaster")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7.2, 0.16, -27.1)
+
+[node name="Kitchen_SprayBottle" parent="Traps" instance=ExtResource("6_trap_spray")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.5, 0.02, -35.6)
+
+[node name="Kitchen_Toaster2" parent="Traps" instance=ExtResource("7_trap_toaster")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -3.8, 0.16, -27.1)
+
+[node name="CP2_KitchenBlindChair" parent="Traps" instance=ExtResource("5_trap_chair")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.3, 0.0, -35.8)
+slide_distance = 6.2
+
+[node name="Final_SprayBottle" parent="Traps" instance=ExtResource("6_trap_spray")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8, 0.02, -47.5)
+
+[node name="Final_OfficeChair" parent="Traps" instance=ExtResource("5_trap_chair")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7.2, 0.0, -49.5)
+slide_distance = 10.5
+
+[node name="Final_Roomba" parent="Traps" instance=ExtResource("4_trap_roomba")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.02, -48.5)
+patrol_range = 5.4
+patrol_speed = 2.4
+chase_speed = 4.2
+max_leash_radius = 8.5
+
+[node name="Final_RoombaGuard2" parent="Traps" instance=ExtResource("4_trap_roomba")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.02, -59.5)
+patrol_range = 5.4
+patrol_speed = 2.4
+chase_speed = 4.2
+max_leash_radius = 8.5
+
+[node name="FinishBox" parent="." instance=ExtResource("8_finish_box")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0.03, -55.8)
+troll_offset = Vector3(4.2, 0, -1.8)
+second_troll_offset = Vector3(-4.2, 0, 3.8)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="TopLeftBar" type="HBoxContainer" parent="HUD"]
+offset_left = 22.0
+offset_top = 18.0
+offset_right = 430.0
+offset_bottom = 66.0
+theme_override_constants/separation = 12
+
+[node name="DeathsCard" type="PanelContainer" parent="HUD/TopLeftBar"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_hud_card")
+
+[node name="DeathsLabel" type="Label" parent="HUD/TopLeftBar/DeathsCard"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0.2, 0.1, 0.04, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = "Deaths: 0"
+
+[node name="BtnMenu" type="Button" parent="HUD/TopLeftBar"]
+layout_mode = 2
+focus_mode = 0
+cursor_shape = 2
+theme_override_colors/font_color = Color(0.26, 0.16, 0.07, 1)
+theme_override_colors/font_hover_color = Color(0.15, 0.45, 0.12, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBox_hud_btn")
+theme_override_styles/pressed = SubResource("StyleBox_hud_btn")
+theme_override_styles/hover = SubResource("StyleBox_hud_btn_hover")
+text = "[ESC] Main Menu"

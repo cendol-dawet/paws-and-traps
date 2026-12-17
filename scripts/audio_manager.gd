@@ -1,0 +1,208 @@
+extends Node
+
+const SAMPLE_RATE: int = 22050
+
+var _sfx_jump: AudioStreamWAV
+var _sfx_checkpoint: AudioStreamWAV
+var _sfx_hit: AudioStreamWAV
+var _sfx_tree_fall: AudioStreamWAV
+var _sfx_troll: AudioStreamWAV
+var _sfx_victory: AudioStreamWAV
+var _bgm_stream: AudioStreamWAV
+
+var _bgm_player: AudioStreamPlayer
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _sfx_index: int = 0
+
+
+func _ready() -> void:
+	_generate_all_streams()
+
+	# Pool 6 AudioStreamPlayer agar beberapa SFX bisa berbunyi bersamaan tanpa saling memotong
+	for i in range(6):
+		var p := AudioStreamPlayer.new()
+		p.bus = "Master"
+		add_child(p)
+		_sfx_players.append(p)
+
+	_bgm_player = AudioStreamPlayer.new()
+	_bgm_player.bus = "Master"
+	_bgm_player.volume_db = -14.0
+	_bgm_player.stream = _bgm_stream
+	add_child(_bgm_player)
+	_bgm_player.play()
+
+
+func play_jump() -> void:
+	_play_sfx(_sfx_jump, -6.0)
+
+
+func play_checkpoint() -> void:
+	_play_sfx(_sfx_checkpoint, -4.0)
+
+
+func play_hit() -> void:
+	_play_sfx(_sfx_hit, -3.5)
+
+
+func play_tree_fall() -> void:
+	_play_sfx(_sfx_tree_fall, -2.5)
+
+
+func play_troll() -> void:
+	_play_sfx(_sfx_troll, -4.0)
+
+
+func play_victory() -> void:
+	_play_sfx(_sfx_victory, -3.0)
+
+
+func _play_sfx(stream: AudioStreamWAV, volume_db: float = -5.0) -> void:
+	if stream == null or _sfx_players.is_empty():
+		return
+	var p := _sfx_players[_sfx_index]
+	_sfx_index = (_sfx_index + 1) % _sfx_players.size()
+	p.stream = stream
+	p.volume_db = volume_db
+	p.play()
+
+
+func _generate_all_streams() -> void:
+	_sfx_jump = _synth_sweep(340.0, 680.0, 0.12, 0.55)
+	_sfx_checkpoint = _synth_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.085, 0.5)
+	_sfx_hit = _synth_bonk(0.24)
+	_sfx_tree_fall = _synth_thud(0.30)
+	_sfx_troll = _synth_boing(0.32)
+	_sfx_victory = _synth_arpeggio([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.13, 0.55)
+	_bgm_stream = _synth_bgm_loop()
+
+
+func _make_wav(samples: PackedFloat32Array, loop: bool = false) -> AudioStreamWAV:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+
+	var bytes := PackedByteArray()
+	bytes.resize(samples.size() * 2)
+	for i in range(samples.size()):
+		var s := clampf(samples[i], -1.0, 1.0)
+		var v := int(round(s * 32767.0))
+		bytes.encode_s16(i * 2, v)
+	wav.data = bytes
+
+	if loop:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = samples.size()
+	return wav
+
+
+func _synth_sweep(f0: float, f1: float, duration: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * duration)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var freq := lerpf(f0, f1, t)
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var env := sin(t * PI) * (1.0 - t * 0.35)
+		buf[i] = sin(phase) * env * amp
+	return _make_wav(buf)
+
+
+func _synth_arpeggio(freqs: Array, note_dur: float, amp: float) -> AudioStreamWAV:
+	var note_samples := int(SAMPLE_RATE * note_dur)
+	var total := note_samples * freqs.size()
+	var buf := PackedFloat32Array()
+	buf.resize(total)
+	for n in range(freqs.size()):
+		var freq := float(freqs[n])
+		var start_idx := n * note_samples
+		for i in range(note_samples):
+			var t := float(i) / float(note_samples)
+			var env := minf(t * 18.0, 1.0) * pow(1.0 - t, 1.35)
+			var wave := sin(TAU * freq * float(i) / float(SAMPLE_RATE)) * 0.75 + sin(TAU * freq * 2.0 * float(i) / float(SAMPLE_RATE)) * 0.25
+			buf[start_idx + i] = wave * env * amp
+	return _make_wav(buf)
+
+
+func _synth_bonk(duration: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * duration)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var freq := lerpf(280.0, 82.0, pow(t, 0.55))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var env := pow(1.0 - t, 1.8)
+		var pop := sin(phase) * 0.78 + randf_range(-0.22, 0.22) * pow(1.0 - t, 4.0)
+		buf[i] = pop * env * 0.75
+	return _make_wav(buf)
+
+
+func _synth_thud(duration: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * duration)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	var smooth_noise := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var freq := lerpf(115.0, 38.0, pow(t, 0.65))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		smooth_noise = lerpf(smooth_noise, randf_range(-1.0, 1.0), 0.16)
+		var env := minf(t * 35.0, 1.0) * pow(1.0 - t, 1.65)
+		buf[i] = (sin(phase) * 0.7 + smooth_noise * 0.45) * env * 0.85
+	return _make_wav(buf)
+
+
+func _synth_boing(duration: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * duration)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var wobble := sin(t * TAU * 4.5) * 140.0 * (1.0 - t * 0.4)
+		var freq := lerpf(240.0, 620.0, t) + wobble
+		phase += TAU * maxf(freq, 80.0) / float(SAMPLE_RATE)
+		var env := minf(t * 24.0, 1.0) * pow(1.0 - t, 1.2)
+		buf[i] = sin(phase) * env * 0.62
+	return _make_wav(buf)
+
+
+func _synth_bgm_loop() -> AudioStreamWAV:
+	# Melodi ceria santai 16 ketukan (C mayor pentatonik) dengan bass lembut
+	var melody := [
+		523.25, 659.25, 783.99, 659.25,
+		587.33, 659.25, 523.25, 392.00,
+		440.00, 523.25, 659.25, 587.33,
+		523.25, 392.00, 440.00, 523.25
+	]
+	var bass := [
+		130.81, 130.81, 196.00, 196.00,
+		146.83, 146.83, 130.81, 130.81,
+		174.61, 174.61, 196.00, 196.00,
+		130.81, 196.00, 146.83, 130.81
+	]
+	var step_dur := 0.28
+	var step_samples := int(SAMPLE_RATE * step_dur)
+	var total := step_samples * melody.size()
+	var buf := PackedFloat32Array()
+	buf.resize(total)
+
+	for s in range(melody.size()):
+		var mf := float(melody[s])
+		var bf := float(bass[s])
+		var base_idx := s * step_samples
+		for i in range(step_samples):
+			var t := float(i) / float(step_samples)
+			var m_env := minf(t * 20.0, 1.0) * pow(1.0 - t, 1.5)
+			var b_env := minf(t * 12.0, 1.0) * (1.0 - t * 0.45)
+			var m_wave := sin(TAU * mf * float(i) / float(SAMPLE_RATE)) * 0.28 + sin(TAU * mf * 2.0 * float(i) / float(SAMPLE_RATE)) * 0.06
+			var b_wave := sin(TAU * bf * float(i) / float(SAMPLE_RATE)) * 0.22
+			buf[base_idx + i] = m_wave * m_env + b_wave * b_env
+	return _make_wav(buf, true)

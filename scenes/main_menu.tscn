@@ -1,0 +1,857 @@
+[gd_scene format=3 uid="uid://cdjclb0okaik8"]
+
+[ext_resource type="Script" uid="uid://cfb1qxec1iiyh" path="res://scripts/main_menu.gd" id="1_menu_script"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_menu"]
+sky_top_color = Color(0.52, 0.68, 0.78, 1)
+sky_horizon_color = Color(0.98, 0.84, 0.6, 1)
+ground_bottom_color = Color(0.35, 0.48, 0.21, 1)
+ground_horizon_color = Color(0.92, 0.8, 0.58, 1)
+sun_angle_max = 38.0
+
+[sub_resource type="Sky" id="Sky_menu"]
+sky_material = SubResource("ProceduralSkyMaterial_menu")
+
+[sub_resource type="Environment" id="Environment_menu"]
+background_mode = 2
+sky = SubResource("Sky_menu")
+ambient_light_source = 3
+ambient_light_color = Color(0.92, 0.82, 0.68, 1)
+ambient_light_sky_contribution = 0.62
+ambient_light_energy = 0.72
+tonemap_mode = 2
+tonemap_exposure = 0.98
+ssao_enabled = false
+glow_enabled = true
+glow_intensity = 0.14
+glow_bloom = 0.03
+adjustment_enabled = true
+adjustment_brightness = 0.98
+adjustment_saturation = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Mat_grass"]
+albedo_color = Color(0.38, 0.56, 0.2, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+material = SubResource("Mat_grass")
+size = Vector3(70, 0.5, 70)
+
+[sub_resource type="StandardMaterial3D" id="Mat_grass_stripe"]
+albedo_color = Color(0.34, 0.5, 0.18, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_stripe"]
+material = SubResource("Mat_grass_stripe")
+size = Vector3(2.4, 0.02, 24)
+
+[sub_resource type="StandardMaterial3D" id="Mat_road"]
+albedo_color = Color(0.27, 0.26, 0.25, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_road"]
+material = SubResource("Mat_road")
+size = Vector3(60, 0.08, 4.6)
+
+[sub_resource type="StandardMaterial3D" id="Mat_road_line"]
+albedo_color = Color(0.88, 0.84, 0.76, 1)
+roughness = 0.78
+
+[sub_resource type="BoxMesh" id="BoxMesh_dash"]
+material = SubResource("Mat_road_line")
+size = Vector3(1.8, 0.02, 0.22)
+
+[sub_resource type="StandardMaterial3D" id="Mat_sidewalk"]
+albedo_color = Color(0.72, 0.67, 0.59, 1)
+roughness = 0.86
+
+[sub_resource type="BoxMesh" id="BoxMesh_sidewalk"]
+material = SubResource("Mat_sidewalk")
+size = Vector3(60, 0.18, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="Mat_stone"]
+albedo_color = Color(0.68, 0.64, 0.57, 1)
+roughness = 0.84
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_stone"]
+material = SubResource("Mat_stone")
+top_radius = 0.62
+bottom_radius = 0.68
+height = 0.1
+
+[sub_resource type="StandardMaterial3D" id="Mat_house_wall"]
+albedo_color = Color(0.87, 0.81, 0.71, 1)
+roughness = 0.84
+
+[sub_resource type="BoxMesh" id="BoxMesh_house"]
+material = SubResource("Mat_house_wall")
+size = Vector3(8.5, 4.2, 6.2)
+
+[sub_resource type="StandardMaterial3D" id="Mat_roof"]
+albedo_color = Color(0.75, 0.35, 0.24, 1)
+roughness = 0.78
+
+[sub_resource type="PrismMesh" id="PrismMesh_roof"]
+material = SubResource("Mat_roof")
+size = Vector3(9.6, 2.5, 7.2)
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood_door"]
+albedo_color = Color(0.55, 0.34, 0.18, 1)
+roughness = 0.75
+
+[sub_resource type="BoxMesh" id="BoxMesh_door"]
+material = SubResource("Mat_wood_door")
+size = Vector3(1.3, 2.3, 0.18)
+
+[sub_resource type="StandardMaterial3D" id="Mat_fence"]
+albedo_color = Color(0.84, 0.79, 0.71, 1)
+roughness = 0.78
+
+[sub_resource type="BoxMesh" id="BoxMesh_fence_wall"]
+material = SubResource("Mat_fence")
+size = Vector3(9, 1.15, 0.28)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pillar"]
+material = SubResource("Mat_fence")
+size = Vector3(0.65, 1.55, 0.65)
+
+[sub_resource type="StandardMaterial3D" id="Mat_trunk"]
+albedo_color = Color(0.42, 0.28, 0.17, 1)
+roughness = 0.86
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_trunk"]
+material = SubResource("Mat_trunk")
+top_radius = 0.2
+bottom_radius = 0.32
+
+[sub_resource type="StandardMaterial3D" id="Mat_mailbox_red"]
+albedo_color = Color(0.91, 0.22, 0.22, 1)
+roughness = 0.5
+
+[sub_resource type="BoxMesh" id="BoxMesh_mailbox"]
+material = SubResource("Mat_mailbox_red")
+size = Vector3(0.42, 0.32, 0.58)
+
+[sub_resource type="StandardMaterial3D" id="Mat_leaves_deep"]
+albedo_color = Color(0.24, 0.48, 0.17, 1)
+roughness = 0.84
+
+[sub_resource type="SphereMesh" id="SphereMesh_crown_big"]
+material = SubResource("Mat_leaves_deep")
+radius = 1.25
+height = 2.2
+
+[sub_resource type="StandardMaterial3D" id="Mat_leaves_bright"]
+albedo_color = Color(0.36, 0.59, 0.21, 1)
+roughness = 0.82
+
+[sub_resource type="SphereMesh" id="SphereMesh_crown_top"]
+material = SubResource("Mat_leaves_bright")
+radius = 0.95
+height = 1.75
+
+[sub_resource type="SphereMesh" id="SphereMesh_bush"]
+material = SubResource("Mat_leaves_bright")
+radius = 0.55
+height = 0.9
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_sign_post"]
+bg_color = Color(0.45, 0.27, 0.13, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.24, 0.13, 0.05, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+shadow_color = Color(0.05, 0.02, 0.01, 0.42)
+shadow_size = 8
+shadow_offset = Vector2(2, 4)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_sign_normal"]
+content_margin_left = 20.0
+content_margin_top = 8.0
+content_margin_right = 20.0
+content_margin_bottom = 9.0
+bg_color = Color(0.61, 0.37, 0.18, 0.98)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 6
+border_color = Color(0.25, 0.13, 0.05, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 8
+shadow_color = Color(0.06, 0.03, 0.01, 0.4)
+shadow_size = 7
+shadow_offset = Vector2(2, 4)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_sign_pressed"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 7.0
+bg_color = Color(0.48, 0.28, 0.13, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.22, 0.11, 0.04, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 8
+shadow_color = Color(0.06, 0.03, 0.01, 0.3)
+shadow_size = 4
+shadow_offset = Vector2(1, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_sign_hover"]
+content_margin_left = 20.0
+content_margin_top = 8.0
+content_margin_right = 20.0
+content_margin_bottom = 9.0
+bg_color = Color(0.72, 0.46, 0.22, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 6
+border_color = Color(0.98, 0.83, 0.4, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 8
+shadow_color = Color(0.06, 0.03, 0.01, 0.48)
+shadow_size = 9
+shadow_offset = Vector2(3, 5)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_sign_disabled"]
+content_margin_left = 20.0
+content_margin_top = 8.0
+content_margin_right = 20.0
+content_margin_bottom = 9.0
+bg_color = Color(0.42, 0.31, 0.22, 0.78)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 5
+border_color = Color(0.24, 0.16, 0.09, 0.75)
+corner_radius_top_left = 8
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 8
+shadow_color = Color(0, 0, 0, 0.22)
+shadow_size = 4
+shadow_offset = Vector2(1, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_wood_board"]
+content_margin_left = 26.0
+content_margin_top = 24.0
+content_margin_right = 26.0
+content_margin_bottom = 26.0
+bg_color = Color(0.46, 0.29, 0.15, 0.96)
+border_width_left = 5
+border_width_top = 5
+border_width_right = 5
+border_width_bottom = 9
+border_color = Color(0.29, 0.17, 0.08, 1)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+shadow_color = Color(0, 0, 0, 0.28)
+shadow_size = 12
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_btn_normal"]
+content_margin_left = 18.0
+content_margin_top = 11.0
+content_margin_right = 18.0
+content_margin_bottom = 11.0
+bg_color = Color(0.96, 0.91, 0.78, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 6
+border_color = Color(0.68, 0.46, 0.23, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_btn_pressed"]
+content_margin_left = 18.0
+content_margin_top = 13.0
+content_margin_right = 18.0
+content_margin_bottom = 9.0
+bg_color = Color(0.88, 0.82, 0.67, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.55, 0.36, 0.17, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_btn_hover"]
+content_margin_left = 18.0
+content_margin_top = 11.0
+content_margin_right = 18.0
+content_margin_bottom = 11.0
+bg_color = Color(1, 0.96, 0.84, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 6
+border_color = Color(0.34, 0.74, 0.26, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="MainMenu" type="Node3D" unique_id=533527024]
+script = ExtResource("1_menu_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1172625987]
+environment = SubResource("Environment_menu")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1175865255]
+transform = Transform3D(0.819152, -0.426251, 0.383797, 0, 0.669131, 0.743145, -0.573576, -0.608749, 0.54812, 0, 12, 0)
+light_color = Color(1, 0.894, 0.71, 1)
+light_energy = 1.18
+shadow_enabled = true
+shadow_opacity = 0.72
+shadow_blur = 1.25
+directional_shadow_mode = 1
+directional_shadow_max_distance = 36.0
+
+[node name="MenuCamera" type="Camera3D" parent="." unique_id=332547863]
+transform = Transform3D(1, 0, 0, 0, 0.996, 0.088, 0, -0.088, 0.996, 0.15, 1.85, 5.4)
+current = true
+fov = 44.0
+
+[node name="Environment3D" type="Node3D" parent="." unique_id=67860651]
+
+[node name="GrassGround" type="MeshInstance3D" parent="Environment3D" unique_id=1688152140]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+mesh = SubResource("BoxMesh_ground")
+
+[node name="LawnStripe1" type="MeshInstance3D" parent="Environment3D" unique_id=908057564]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.005, -6)
+mesh = SubResource("BoxMesh_stripe")
+
+[node name="LawnStripe2" type="MeshInstance3D" parent="Environment3D" unique_id=1921754520]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0.005, -6)
+mesh = SubResource("BoxMesh_stripe")
+
+[node name="LawnStripe3" type="MeshInstance3D" parent="Environment3D" unique_id=709341928]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.1, 0.005, -6)
+mesh = SubResource("BoxMesh_stripe")
+
+[node name="LawnStripe4" type="MeshInstance3D" parent="Environment3D" unique_id=1588268540]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.9, 0.005, -6)
+mesh = SubResource("BoxMesh_stripe")
+
+[node name="FrontRoad" type="MeshInstance3D" parent="Environment3D" unique_id=434193807]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 3.8)
+mesh = SubResource("BoxMesh_road")
+
+[node name="RoadDash1" type="MeshInstance3D" parent="Environment3D" unique_id=472064780]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.075, 3.8)
+mesh = SubResource("BoxMesh_dash")
+
+[node name="RoadDash2" type="MeshInstance3D" parent="Environment3D" unique_id=166949300]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.075, 3.8)
+mesh = SubResource("BoxMesh_dash")
+
+[node name="RoadDash3" type="MeshInstance3D" parent="Environment3D" unique_id=892014358]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.075, 3.8)
+mesh = SubResource("BoxMesh_dash")
+
+[node name="RoadDash4" type="MeshInstance3D" parent="Environment3D" unique_id=369702167]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.075, 3.8)
+mesh = SubResource("BoxMesh_dash")
+
+[node name="RoadDash5" type="MeshInstance3D" parent="Environment3D" unique_id=169186233]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.075, 3.8)
+mesh = SubResource("BoxMesh_dash")
+
+[node name="SidewalkNear" type="MeshInstance3D" parent="Environment3D" unique_id=681027541]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, 0.9)
+mesh = SubResource("BoxMesh_sidewalk")
+
+[node name="SidewalkFar" type="MeshInstance3D" parent="Environment3D" unique_id=1443287265]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, 6.7)
+mesh = SubResource("BoxMesh_sidewalk")
+
+[node name="StonePath" type="Node3D" parent="Environment3D" unique_id=675157093]
+
+[node name="Stone1" type="MeshInstance3D" parent="Environment3D/StonePath" unique_id=1207929955]
+transform = Transform3D(1.3, 0, 0, 0, 1, 0, 0, 0, 0.95, 1.2, 0.05, -0.3)
+mesh = SubResource("CylinderMesh_stone")
+
+[node name="Stone2" type="MeshInstance3D" parent="Environment3D/StonePath" unique_id=2082533323]
+transform = Transform3D(1.2, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 0.05, -1.5)
+mesh = SubResource("CylinderMesh_stone")
+
+[node name="Stone3" type="MeshInstance3D" parent="Environment3D/StonePath" unique_id=331394818]
+transform = Transform3D(1.25, 0, 0, 0, 1, 0, 0, 0, 0.95, 1.35, 0.05, -2.75)
+mesh = SubResource("CylinderMesh_stone")
+
+[node name="Stone4" type="MeshInstance3D" parent="Environment3D/StonePath" unique_id=775268719]
+transform = Transform3D(1.15, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 0.05, -4)
+mesh = SubResource("CylinderMesh_stone")
+
+[node name="Stone5" type="MeshInstance3D" parent="Environment3D/StonePath" unique_id=1449607760]
+transform = Transform3D(1.3, 0, 0, 0, 1, 0, 0, 0, 0.95, 1.85, 0.05, -5.25)
+mesh = SubResource("CylinderMesh_stone")
+
+[node name="Stone6" type="MeshInstance3D" parent="Environment3D/StonePath" unique_id=805604056]
+transform = Transform3D(1.4, 0, 0, 0, 1, 0, 0, 0, 1.05, 2, 0.05, -6.5)
+mesh = SubResource("CylinderMesh_stone")
+
+[node name="SuburbanHouse" type="Node3D" parent="Environment3D" unique_id=1195643228]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 0, -7.8)
+
+[node name="HouseBody" type="MeshInstance3D" parent="Environment3D/SuburbanHouse" unique_id=278378689]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+mesh = SubResource("BoxMesh_house")
+
+[node name="HouseRoof" type="MeshInstance3D" parent="Environment3D/SuburbanHouse" unique_id=1718876284]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.45, 0)
+mesh = SubResource("PrismMesh_roof")
+
+[node name="FrontDoor" type="MeshInstance3D" parent="Environment3D/SuburbanHouse" unique_id=2007530864]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 3.12)
+mesh = SubResource("BoxMesh_door")
+
+[node name="FenceLeft" type="MeshInstance3D" parent="Environment3D" unique_id=1191737431]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 0.58, -1.2)
+mesh = SubResource("BoxMesh_fence_wall")
+
+[node name="FenceRight" type="MeshInstance3D" parent="Environment3D" unique_id=299775501]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.6, 0.58, -1.2)
+mesh = SubResource("BoxMesh_fence_wall")
+
+[node name="GatePillarLeft" type="MeshInstance3D" parent="Environment3D" unique_id=1986959856]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.78, -1.2)
+mesh = SubResource("BoxMesh_pillar")
+
+[node name="GatePillarRight" type="MeshInstance3D" parent="Environment3D" unique_id=698452012]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9, 0.78, -1.2)
+mesh = SubResource("BoxMesh_pillar")
+
+[node name="MailboxPost" type="MeshInstance3D" parent="Environment3D" unique_id=1470114041]
+transform = Transform3D(0.3, 0, 0, 0, 0.55, 0, 0, 0, 0.3, 3.6, 0.55, 0.1)
+mesh = SubResource("CylinderMesh_trunk")
+
+[node name="MailboxTop" type="MeshInstance3D" parent="Environment3D" unique_id=1864437472]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 1.18, 0.1)
+mesh = SubResource("BoxMesh_mailbox")
+
+[node name="Trees" type="Node3D" parent="Environment3D" unique_id=1151120006]
+
+[node name="Tree1" type="Node3D" parent="Environment3D/Trees" unique_id=1538410785]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, -2.4, 0, -4.2)
+
+[node name="Trunk" type="MeshInstance3D" parent="Environment3D/Trees/Tree1" unique_id=468150158]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("CylinderMesh_trunk")
+
+[node name="CrownLower" type="MeshInstance3D" parent="Environment3D/Trees/Tree1" unique_id=891972056]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+mesh = SubResource("SphereMesh_crown_big")
+
+[node name="CrownUpper" type="MeshInstance3D" parent="Environment3D/Trees/Tree1" unique_id=1774499148]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 3.3, -0.1)
+mesh = SubResource("SphereMesh_crown_top")
+
+[node name="Tree2" type="Node3D" parent="Environment3D/Trees" unique_id=266475712]
+transform = Transform3D(1.25, 0, 0, 0, 1.25, 0, 0, 0, 1.25, 5.6, 0, -4.5)
+
+[node name="Trunk" type="MeshInstance3D" parent="Environment3D/Trees/Tree2" unique_id=489336666]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("CylinderMesh_trunk")
+
+[node name="CrownLower" type="MeshInstance3D" parent="Environment3D/Trees/Tree2" unique_id=1867139504]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+mesh = SubResource("SphereMesh_crown_big")
+
+[node name="CrownUpper" type="MeshInstance3D" parent="Environment3D/Trees/Tree2" unique_id=2000218369]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.18, 3.3, 0.12)
+mesh = SubResource("SphereMesh_crown_top")
+
+[node name="Tree3" type="Node3D" parent="Environment3D/Trees" unique_id=235399190]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, -5.8, 0, -7.8)
+
+[node name="Trunk" type="MeshInstance3D" parent="Environment3D/Trees/Tree3" unique_id=1119125925]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("CylinderMesh_trunk")
+
+[node name="CrownLower" type="MeshInstance3D" parent="Environment3D/Trees/Tree3" unique_id=1787448874]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+mesh = SubResource("SphereMesh_crown_big")
+
+[node name="CrownUpper" type="MeshInstance3D" parent="Environment3D/Trees/Tree3" unique_id=1621609748]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 3.25, 0)
+mesh = SubResource("SphereMesh_crown_top")
+
+[node name="Tree4" type="Node3D" parent="Environment3D/Trees" unique_id=1089618510]
+transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 9.2, 0, -8.5)
+
+[node name="Trunk" type="MeshInstance3D" parent="Environment3D/Trees/Tree4" unique_id=2025808465]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("CylinderMesh_trunk")
+
+[node name="CrownLower" type="MeshInstance3D" parent="Environment3D/Trees/Tree4" unique_id=967799468]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+mesh = SubResource("SphereMesh_crown_big")
+
+[node name="CrownUpper" type="MeshInstance3D" parent="Environment3D/Trees/Tree4" unique_id=260041384]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 3.3, -0.15)
+mesh = SubResource("SphereMesh_crown_top")
+
+[node name="Bush1" type="MeshInstance3D" parent="Environment3D" unique_id=37809254]
+transform = Transform3D(1.2, 0, 0, 0, 0.9, 0, 0, 0, 1.1, -0.7, 0.35, -2)
+mesh = SubResource("SphereMesh_bush")
+
+[node name="Bush2" type="MeshInstance3D" parent="Environment3D" unique_id=1054203599]
+transform = Transform3D(1, 0, 0, 0, 0.85, 0, 0, 0, 1, 3.7, 0.32, -2.1)
+mesh = SubResource("SphereMesh_bush")
+
+[node name="Bush3" type="MeshInstance3D" parent="Environment3D" unique_id=42161877]
+transform = Transform3D(1.3, 0, 0, 0, 1, 0, 0, 0, 1.2, -2.8, 0.4, -6.2)
+mesh = SubResource("SphereMesh_bush")
+
+[node name="UILayer" type="CanvasLayer" parent="." unique_id=1971581354]
+
+[node name="LeftMenuColumn" type="Control" parent="UILayer" unique_id=1814676429]
+layout_mode = 3
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 54.0
+offset_top = -286.0
+offset_right = 374.0
+offset_bottom = 294.0
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TitleBox" type="Control" parent="UILayer/LeftMenuColumn" unique_id=797425357]
+layout_mode = 0
+offset_top = 0.0
+offset_right = 310.0
+offset_bottom = 186.0
+mouse_filter = 2
+
+[node name="TitlePaws" type="Label" parent="UILayer/LeftMenuColumn/TitleBox" unique_id=1020434484]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 310.0
+offset_bottom = 86.0
+theme_override_colors/font_color = Color(0.99, 0.8, 0.32, 1)
+theme_override_colors/font_shadow_color = Color(0.14, 0.06, 0.02, 0.88)
+theme_override_colors/font_outline_color = Color(0.28, 0.14, 0.05, 1)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 6
+theme_override_constants/outline_size = 18
+theme_override_constants/shadow_outline_size = 8
+theme_override_font_sizes/font_size = 66
+text = "PAWS"
+horizontal_alignment = 1
+
+[node name="TitleAmp" type="Label" parent="UILayer/LeftMenuColumn/TitleBox" unique_id=278845280]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 66.0
+offset_right = 310.0
+offset_bottom = 114.0
+theme_override_colors/font_color = Color(0.98, 0.74, 0.25, 1)
+theme_override_colors/font_shadow_color = Color(0.14, 0.06, 0.02, 0.85)
+theme_override_colors/font_outline_color = Color(0.28, 0.14, 0.05, 1)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 4
+theme_override_constants/outline_size = 12
+theme_override_constants/shadow_outline_size = 5
+theme_override_font_sizes/font_size = 34
+text = "&"
+horizontal_alignment = 1
+
+[node name="TitleTraps" type="Label" parent="UILayer/LeftMenuColumn/TitleBox" unique_id=1020434485]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 96.0
+offset_right = 310.0
+offset_bottom = 182.0
+theme_override_colors/font_color = Color(0.96, 0.69, 0.24, 1)
+theme_override_colors/font_shadow_color = Color(0.14, 0.06, 0.02, 0.88)
+theme_override_colors/font_outline_color = Color(0.28, 0.14, 0.05, 1)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 6
+theme_override_constants/outline_size = 18
+theme_override_constants/shadow_outline_size = 8
+theme_override_font_sizes/font_size = 64
+text = "TRAPS"
+horizontal_alignment = 1
+
+[node name="SignPostPole" type="Panel" parent="UILayer/LeftMenuColumn" unique_id=386963730]
+layout_mode = 0
+offset_left = 142.0
+offset_top = 188.0
+offset_right = 168.0
+offset_bottom = 542.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBox_sign_post")
+
+[node name="SignButtons" type="VBoxContainer" parent="UILayer/LeftMenuColumn" unique_id=386963731]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 204.0
+offset_right = 286.0
+offset_bottom = 504.0
+mouse_filter = 2
+theme_override_constants/separation = 11
+
+[node name="Slot1" type="Control" parent="UILayer/LeftMenuColumn/SignButtons" unique_id=801358502]
+custom_minimum_size = Vector2(262, 46)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BtnNewGame" type="Button" parent="UILayer/LeftMenuColumn/SignButtons/Slot1" unique_id=1259769216]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.86, 1)
+theme_override_colors/font_focus_color = Color(1, 0.98, 0.74, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.88, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.98, 0.74, 1)
+theme_override_colors/font_outline_color = Color(0.22, 0.11, 0.04, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBox_sign_normal")
+theme_override_styles/pressed = SubResource("StyleBox_sign_pressed")
+theme_override_styles/hover = SubResource("StyleBox_sign_hover")
+theme_override_styles/focus = SubResource("StyleBox_sign_hover")
+text = "NEW GAME"
+
+[node name="Slot2" type="Control" parent="UILayer/LeftMenuColumn/SignButtons" unique_id=1574333202]
+custom_minimum_size = Vector2(262, 46)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BtnContinue" type="Button" parent="UILayer/LeftMenuColumn/SignButtons/Slot2" unique_id=1680105194]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.86, 1)
+theme_override_colors/font_focus_color = Color(1, 0.98, 0.74, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.88, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.98, 0.74, 1)
+theme_override_colors/font_disabled_color = Color(0.8, 0.74, 0.66, 0.62)
+theme_override_colors/font_outline_color = Color(0.22, 0.11, 0.04, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBox_sign_normal")
+theme_override_styles/pressed = SubResource("StyleBox_sign_pressed")
+theme_override_styles/hover = SubResource("StyleBox_sign_hover")
+theme_override_styles/disabled = SubResource("StyleBox_sign_disabled")
+theme_override_styles/focus = SubResource("StyleBox_sign_hover")
+text = "CONTINUE"
+
+[node name="Slot3" type="Control" parent="UILayer/LeftMenuColumn/SignButtons" unique_id=779119408]
+custom_minimum_size = Vector2(262, 46)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BtnSelectCheckpoint" type="Button" parent="UILayer/LeftMenuColumn/SignButtons/Slot3" unique_id=1284767196]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.86, 1)
+theme_override_colors/font_focus_color = Color(1, 0.98, 0.74, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.88, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.98, 0.74, 1)
+theme_override_colors/font_disabled_color = Color(0.8, 0.74, 0.66, 0.62)
+theme_override_colors/font_outline_color = Color(0.22, 0.11, 0.04, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBox_sign_normal")
+theme_override_styles/pressed = SubResource("StyleBox_sign_pressed")
+theme_override_styles/hover = SubResource("StyleBox_sign_hover")
+theme_override_styles/disabled = SubResource("StyleBox_sign_disabled")
+theme_override_styles/focus = SubResource("StyleBox_sign_hover")
+text = "CHECKPOINTS"
+
+[node name="Slot4" type="Control" parent="UILayer/LeftMenuColumn/SignButtons" unique_id=595013009]
+custom_minimum_size = Vector2(262, 46)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BtnSettings" type="Button" parent="UILayer/LeftMenuColumn/SignButtons/Slot4" unique_id=1058759846]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.86, 1)
+theme_override_colors/font_focus_color = Color(1, 0.98, 0.74, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.88, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.98, 0.74, 1)
+theme_override_colors/font_outline_color = Color(0.22, 0.11, 0.04, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBox_sign_normal")
+theme_override_styles/pressed = SubResource("StyleBox_sign_pressed")
+theme_override_styles/hover = SubResource("StyleBox_sign_hover")
+theme_override_styles/focus = SubResource("StyleBox_sign_hover")
+text = "OPTIONS"
+
+[node name="Slot5" type="Control" parent="UILayer/LeftMenuColumn/SignButtons" unique_id=297918150]
+custom_minimum_size = Vector2(262, 46)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BtnQuit" type="Button" parent="UILayer/LeftMenuColumn/SignButtons/Slot5" unique_id=1799592189]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.89, 0.8, 1)
+theme_override_colors/font_focus_color = Color(1, 0.82, 0.7, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.76, 0.66, 1)
+theme_override_colors/font_hover_color = Color(1, 0.82, 0.7, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.09, 0.04, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBox_sign_normal")
+theme_override_styles/pressed = SubResource("StyleBox_sign_pressed")
+theme_override_styles/hover = SubResource("StyleBox_sign_hover")
+theme_override_styles/focus = SubResource("StyleBox_sign_hover")
+text = "QUIT"
+
+[node name="SettingsPanel" type="PanelContainer" parent="UILayer" unique_id=1330638047]
+visible = false
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 428.0
+offset_top = -115.0
+offset_right = 758.0
+offset_bottom = 115.0
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBox_wood_board")
+
+[node name="MarginContainer" type="MarginContainer" parent="UILayer/SettingsPanel" unique_id=37119710]
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="UILayer/SettingsPanel/MarginContainer" unique_id=1663279928]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="SettingsTitle" type="Label" parent="UILayer/SettingsPanel/MarginContainer/VBoxContainer" unique_id=1186120028]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.93, 0.68, 1)
+theme_override_colors/font_outline_color = Color(0.22, 0.11, 0.04, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 22
+text = "Settings"
+horizontal_alignment = 1
+
+[node name="VolumeRow" type="HBoxContainer" parent="UILayer/SettingsPanel/MarginContainer/VBoxContainer" unique_id=1533887532]
+layout_mode = 2
+
+[node name="VolumeLabel" type="Label" parent="UILayer/SettingsPanel/MarginContainer/VBoxContainer/VolumeRow" unique_id=1427502737]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.98, 0.95, 0.88, 1)
+theme_override_font_sizes/font_size = 16
+text = "Master Volume"
+
+[node name="VolumeValueLabel" type="Label" parent="UILayer/SettingsPanel/MarginContainer/VBoxContainer/VolumeRow" unique_id=1492405318]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.96, 0.68, 1)
+theme_override_font_sizes/font_size = 16
+text = "85%"
+
+[node name="VolumeSlider" type="HSlider" parent="UILayer/SettingsPanel/MarginContainer/VBoxContainer" unique_id=624935367]
+layout_mode = 2
+max_value = 1.0
+step = 0.01
+value = 0.85
+
+[node name="BtnBackSettings" type="Button" parent="UILayer/SettingsPanel/MarginContainer/VBoxContainer" unique_id=1211791844]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.26, 0.16, 0.07, 1)
+theme_override_colors/font_hover_color = Color(0.15, 0.45, 0.12, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBox_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBox_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBox_btn_hover")
+theme_override_styles/focus = SubResource("StyleBox_btn_hover")
+text = "Kembali"
+
+[node name="CheckpointPanel" type="PanelContainer" parent="UILayer" unique_id=1537376476]
+visible = false
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 428.0
+offset_top = -195.0
+offset_right = 788.0
+offset_bottom = 195.0
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBox_wood_board")
+
+[node name="MarginContainer" type="MarginContainer" parent="UILayer/CheckpointPanel" unique_id=1056464179]
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="UILayer/CheckpointPanel/MarginContainer" unique_id=291477710]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CPTitle" type="Label" parent="UILayer/CheckpointPanel/MarginContainer/VBoxContainer" unique_id=1653053001]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.93, 0.68, 1)
+theme_override_colors/font_outline_color = Color(0.22, 0.11, 0.04, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 22
+text = "Pilih Checkpoint"
+horizontal_alignment = 1
+
+[node name="ScrollContainer" type="ScrollContainer" parent="UILayer/CheckpointPanel/MarginContainer/VBoxContainer" unique_id=1467328996]
+custom_minimum_size = Vector2(0, 230)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CheckpointList" type="VBoxContainer" parent="UILayer/CheckpointPanel/MarginContainer/VBoxContainer/ScrollContainer" unique_id=527344849]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="BtnBackCP" type="Button" parent="UILayer/CheckpointPanel/MarginContainer/VBoxContainer" unique_id=739844327]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.26, 0.16, 0.07, 1)
+theme_override_colors/font_hover_color = Color(0.15, 0.45, 0.12, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBox_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBox_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBox_btn_hover")
+theme_override_styles/focus = SubResource("StyleBox_btn_hover")
+text = "Kembali"

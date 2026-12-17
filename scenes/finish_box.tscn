@@ -1,0 +1,393 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/finish_box.gd" id="1_finish_script"]
+
+[sub_resource type="CylinderShape3D" id="Shape_troll_radius"]
+height = 2.2
+radius = 3.5
+
+[sub_resource type="BoxShape3D" id="Shape_goal_touch"]
+size = Vector3(1.6, 1.4, 1.6)
+
+[sub_resource type="StandardMaterial3D" id="Mat_cardboard"]
+albedo_color = Color(0.76, 0.55, 0.32, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_cardboard_dark"]
+albedo_color = Color(0.62, 0.43, 0.23, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_cushion_cozy"]
+albedo_color = Color(0.98, 0.93, 0.82, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_confetti"]
+albedo_color = Color(1, 0.84, 0.22, 1)
+emission_enabled = true
+emission = Color(1, 0.78, 0.18, 1)
+emission_energy_multiplier = 0.6
+
+[sub_resource type="BoxMesh" id="Mesh_box_floor"]
+material = SubResource("Mat_cardboard_dark")
+size = Vector3(1.45, 0.08, 1.45)
+
+[sub_resource type="BoxMesh" id="Mesh_box_wall_x"]
+material = SubResource("Mat_cardboard")
+size = Vector3(1.45, 0.62, 0.08)
+
+[sub_resource type="BoxMesh" id="Mesh_box_wall_z"]
+material = SubResource("Mat_cardboard")
+size = Vector3(0.08, 0.62, 1.45)
+
+[sub_resource type="BoxMesh" id="Mesh_flap_x"]
+material = SubResource("Mat_cardboard_dark")
+size = Vector3(1.42, 0.06, 0.42)
+
+[sub_resource type="BoxMesh" id="Mesh_flap_z"]
+material = SubResource("Mat_cardboard_dark")
+size = Vector3(0.42, 0.06, 1.42)
+
+[sub_resource type="BoxMesh" id="Mesh_cushion"]
+material = SubResource("Mat_cushion_cozy")
+size = Vector3(1.18, 0.16, 1.18)
+
+[sub_resource type="BoxMesh" id="Mesh_confetti"]
+material = SubResource("Mat_confetti")
+size = Vector3(0.14, 0.14, 0.04)
+
+[sub_resource type="StandardMaterial3D" id="Mat_confetti_pink"]
+albedo_color = Color(1, 0.34, 0.62, 1)
+emission_enabled = true
+emission = Color(1, 0.3, 0.58, 1)
+emission_energy_multiplier = 0.5
+
+[sub_resource type="BoxMesh" id="Mesh_confetti_pink"]
+material = SubResource("Mat_confetti_pink")
+size = Vector3(0.14, 0.14, 0.04)
+
+[sub_resource type="StandardMaterial3D" id="Mat_confetti_cyan"]
+albedo_color = Color(0.24, 0.88, 1, 1)
+emission_enabled = true
+emission = Color(0.22, 0.84, 1, 1)
+emission_energy_multiplier = 0.5
+
+[sub_resource type="BoxMesh" id="Mesh_confetti_cyan"]
+material = SubResource("Mat_confetti_cyan")
+size = Vector3(0.14, 0.14, 0.04)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_toast"]
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
+bg_color = Color(0.92, 0.32, 0.18, 0.96)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 5
+border_color = Color(1, 0.94, 0.74, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_victory_card"]
+content_margin_left = 36.0
+content_margin_top = 30.0
+content_margin_right = 36.0
+content_margin_bottom = 30.0
+bg_color = Color(0.46, 0.29, 0.15, 0.98)
+border_width_left = 5
+border_width_top = 5
+border_width_right = 5
+border_width_bottom = 9
+border_color = Color(0.98, 0.88, 0.56, 1)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+shadow_color = Color(0, 0, 0, 0.35)
+shadow_size = 16
+shadow_offset = Vector2(0, 8)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_btn_normal"]
+content_margin_left = 22.0
+content_margin_top = 12.0
+content_margin_right = 22.0
+content_margin_bottom = 12.0
+bg_color = Color(0.96, 0.91, 0.78, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 6
+border_color = Color(0.68, 0.46, 0.23, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_btn_hover"]
+content_margin_left = 22.0
+content_margin_top = 12.0
+content_margin_right = 22.0
+content_margin_bottom = 12.0
+bg_color = Color(1, 0.97, 0.86, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 6
+border_color = Color(0.32, 0.76, 0.26, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_btn_play_normal"]
+content_margin_left = 22.0
+content_margin_top = 12.0
+content_margin_right = 22.0
+content_margin_bottom = 12.0
+bg_color = Color(0.18, 0.49, 0.2, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 6
+border_color = Color(0.11, 0.32, 0.12, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_btn_play_hover"]
+content_margin_left = 22.0
+content_margin_top = 12.0
+content_margin_right = 22.0
+content_margin_bottom = 12.0
+bg_color = Color(0.24, 0.6, 0.26, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 6
+border_color = Color(0.86, 0.94, 0.68, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="FinishBox" type="Node3D"]
+script = ExtResource("1_finish_script")
+
+[node name="TrollApproachZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TrollApproachZone"]
+shape = SubResource("Shape_troll_radius")
+
+[node name="GoalTouchZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GoalTouchZone"]
+shape = SubResource("Shape_goal_touch")
+
+[node name="BoxVisual" type="Node3D" parent="."]
+
+[node name="Floor" type="MeshInstance3D" parent="BoxVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+mesh = SubResource("Mesh_box_floor")
+
+[node name="CozyCushion" type="MeshInstance3D" parent="BoxVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, 0)
+mesh = SubResource("Mesh_cushion")
+
+[node name="WallNorth" type="MeshInstance3D" parent="BoxVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, -0.7)
+mesh = SubResource("Mesh_box_wall_x")
+
+[node name="WallSouth" type="MeshInstance3D" parent="BoxVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0.7)
+mesh = SubResource("Mesh_box_wall_x")
+
+[node name="WallWest" type="MeshInstance3D" parent="BoxVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.34, 0)
+mesh = SubResource("Mesh_box_wall_z")
+
+[node name="WallEast" type="MeshInstance3D" parent="BoxVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.34, 0)
+mesh = SubResource("Mesh_box_wall_z")
+
+[node name="FlapNorth" type="MeshInstance3D" parent="BoxVisual"]
+transform = Transform3D(1, 0, 0, 0, 0.906308, -0.422618, 0, 0.422618, 0.906308, 0, 0.72, -0.9)
+mesh = SubResource("Mesh_flap_x")
+
+[node name="FlapSouth" type="MeshInstance3D" parent="BoxVisual"]
+transform = Transform3D(1, 0, 0, 0, 0.906308, 0.422618, 0, -0.422618, 0.906308, 0, 0.72, 0.9)
+mesh = SubResource("Mesh_flap_x")
+
+[node name="FlapWest" type="MeshInstance3D" parent="BoxVisual"]
+transform = Transform3D(0.906308, 0.422618, 0, -0.422618, 0.906308, 0, 0, 0, 1, -0.9, 0.72, 0)
+mesh = SubResource("Mesh_flap_z")
+
+[node name="FlapEast" type="MeshInstance3D" parent="BoxVisual"]
+transform = Transform3D(0.906308, -0.422618, 0, 0.422618, 0.906308, 0, 0, 0, 1, 0.9, 0.72, 0)
+mesh = SubResource("Mesh_flap_z")
+
+[node name="ConfettiParticles" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+emitting = false
+amount = 42
+lifetime = 1.4
+one_shot = false
+explosiveness = 0.65
+mesh = SubResource("Mesh_confetti")
+direction = Vector3(0, 1, 0)
+spread = 70.0
+gravity = Vector3(0, -6.5, 0)
+initial_velocity_min = 4.0
+initial_velocity_max = 8.5
+angular_velocity_min = -180.0
+angular_velocity_max = 180.0
+scale_amount_min = 0.7
+scale_amount_max = 1.4
+
+[node name="ConfettiPink" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+emitting = false
+amount = 40
+lifetime = 1.45
+one_shot = false
+explosiveness = 0.65
+mesh = SubResource("Mesh_confetti_pink")
+direction = Vector3(0, 1, 0)
+spread = 72.0
+gravity = Vector3(0, -6.5, 0)
+initial_velocity_min = 4.2
+initial_velocity_max = 8.6
+angular_velocity_min = -200.0
+angular_velocity_max = 200.0
+scale_amount_min = 0.7
+scale_amount_max = 1.4
+
+[node name="ConfettiCyan" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+emitting = false
+amount = 40
+lifetime = 1.45
+one_shot = false
+explosiveness = 0.65
+mesh = SubResource("Mesh_confetti_cyan")
+direction = Vector3(0, 1, 0)
+spread = 72.0
+gravity = Vector3(0, -6.5, 0)
+initial_velocity_min = 4.2
+initial_velocity_max = 8.6
+angular_velocity_min = -200.0
+angular_velocity_max = 200.0
+scale_amount_min = 0.7
+scale_amount_max = 1.4
+
+[node name="TrollToastLayer" type="CanvasLayer" parent="."]
+layer = 18
+visible = false
+
+[node name="CenterContainer" type="CenterContainer" parent="TrollToastLayer"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 64.0
+offset_bottom = 140.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="ToastPanel" type="PanelContainer" parent="TrollToastLayer/CenterContainer"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBox_toast")
+
+[node name="Label" type="Label" parent="TrollToastLayer/CenterContainer/ToastPanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.35, 0.08, 0.04, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 26
+text = "EITS! Hampir aja!"
+horizontal_alignment = 1
+
+[node name="VictoryLayer" type="CanvasLayer" parent="."]
+layer = 25
+visible = false
+
+[node name="DimOverlay" type="ColorRect" parent="VictoryLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.06, 0.08, 0.1, 0.56)
+
+[node name="CenterContainer" type="CenterContainer" parent="VictoryLayer/DimOverlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VictoryCard" type="PanelContainer" parent="VictoryLayer/DimOverlay/CenterContainer"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_victory_card")
+
+[node name="MarginContainer" type="MarginContainer" parent="VictoryLayer/DimOverlay/CenterContainer/VictoryCard"]
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="VictoryLayer/DimOverlay/CenterContainer/VictoryCard/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="TitleLabel" type="Label" parent="VictoryLayer/DimOverlay/CenterContainer/VictoryCard/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.62, 1)
+theme_override_colors/font_outline_color = Color(0.22, 0.11, 0.04, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 32
+text = "SELAMAT! KUCING BERHASIL PULANG!"
+horizontal_alignment = 1
+
+[node name="DeathsSummaryLabel" type="Label" parent="VictoryLayer/DimOverlay/CenterContainer/VictoryCard/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.97, 0.8, 1)
+theme_override_font_sizes/font_size = 22
+text = "Total Deaths: 0"
+horizontal_alignment = 1
+
+[node name="ButtonRow" type="HBoxContainer" parent="VictoryLayer/DimOverlay/CenterContainer/VictoryCard/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="BtnPlayAgain" type="Button" parent="VictoryLayer/DimOverlay/CenterContainer/VictoryCard/MarginContainer/VBoxContainer/ButtonRow"]
+layout_mode = 2
+cursor_shape = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_focus_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.95, 0.9, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 0.96, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBox_btn_play_normal")
+theme_override_styles/pressed = SubResource("StyleBox_btn_play_normal")
+theme_override_styles/hover = SubResource("StyleBox_btn_play_hover")
+theme_override_styles/focus = SubResource("StyleBox_btn_play_hover")
+text = "Play Again"
+
+[node name="BtnMainMenu" type="Button" parent="VictoryLayer/DimOverlay/CenterContainer/VictoryCard/MarginContainer/VBoxContainer/ButtonRow"]
+layout_mode = 2
+cursor_shape = 2
+theme_override_colors/font_color = Color(0.23, 0.14, 0.08, 1)
+theme_override_colors/font_focus_color = Color(0.23, 0.14, 0.08, 1)
+theme_override_colors/font_pressed_color = Color(0.23, 0.14, 0.08, 1)
+theme_override_colors/font_hover_color = Color(0.16, 0.42, 0.14, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBox_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBox_btn_normal")
+theme_override_styles/hover = SubResource("StyleBox_btn_hover")
+theme_override_styles/focus = SubResource("StyleBox_btn_hover")
+text = "Main Menu"

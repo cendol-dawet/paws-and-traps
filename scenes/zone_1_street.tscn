@@ -1,0 +1,371 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/zone_1_street.gd" id="1_zone_script"]
+[ext_resource type="PackedScene" path="res://scenes/player_cat.tscn" id="2_player_cat"]
+[ext_resource type="PackedScene" path="res://scenes/checkpoint.tscn" id="3_checkpoint"]
+[ext_resource type="PackedScene" path="res://scenes/traps/rolling_trash_can.tscn" id="4_trap_trash"]
+[ext_resource type="PackedScene" path="res://scenes/traps/falling_pot.tscn" id="5_trap_pot"]
+[ext_resource type="PackedScene" path="res://scenes/traps/water_hose_trap.tscn" id="6_trap_hose"]
+[ext_resource type="PackedScene" path="res://scenes/traps/manhole_trap.tscn" id="7_trap_manhole"]
+[ext_resource type="PackedScene" path="res://scenes/traps/moving_tree_trap.tscn" id="8_trap_tree"]
+[ext_resource type="PackedScene" path="res://scenes/traps/falling_tree_trap.tscn" id="9_trap_fall_tree"]
+[ext_resource type="PackedScene" path="res://scenes/traps/sky_drop_tree_trap.tscn" id="10_trap_sky_tree"]
+[ext_resource type="PackedScene" path="res://scenes/traps/wall_shoot_tree_trap.tscn" id="11_trap_wall_tree"]
+[ext_resource type="PackedScene" path="res://scenes/traps/ground_popup_tree_trap.tscn" id="12_trap_ground_tree"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_zone1"]
+sky_top_color = Color(0.36, 0.55, 0.74, 1)
+sky_horizon_color = Color(0.95, 0.83, 0.66, 1)
+ground_bottom_color = Color(0.33, 0.47, 0.2, 1)
+ground_horizon_color = Color(0.84, 0.76, 0.6, 1)
+sun_angle_max = 32.0
+
+[sub_resource type="Sky" id="Sky_zone1"]
+sky_material = SubResource("ProceduralSkyMaterial_zone1")
+
+[sub_resource type="Environment" id="Environment_zone1"]
+background_mode = 2
+sky = SubResource("Sky_zone1")
+ambient_light_source = 3
+ambient_light_color = Color(0.92, 0.82, 0.68, 1)
+ambient_light_sky_contribution = 0.62
+ambient_light_energy = 0.72
+tonemap_mode = 2
+tonemap_exposure = 0.98
+ssao_enabled = false
+glow_enabled = true
+glow_intensity = 0.14
+glow_bloom = 0.03
+adjustment_enabled = true
+adjustment_brightness = 0.98
+adjustment_saturation = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Mat_grass_fresh"]
+albedo_color = Color(0.38, 0.56, 0.2, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_pillar_stone"]
+albedo_color = Color(0.87, 0.84, 0.77, 1)
+roughness = 0.78
+
+[sub_resource type="StandardMaterial3D" id="Mat_iron_dark"]
+albedo_color = Color(0.16, 0.18, 0.21, 1)
+metallic = 0.45
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Mat_gold_accent"]
+albedo_color = Color(1, 0.82, 0.22, 1)
+metallic = 0.55
+roughness = 0.28
+emission_enabled = true
+emission = Color(1, 0.82, 0.2, 1)
+emission_energy_multiplier = 0.2
+
+[sub_resource type="StandardMaterial3D" id="Mat_exit_glow"]
+transparency = 1
+albedo_color = Color(0.28, 0.92, 0.42, 0.48)
+emission_enabled = true
+emission = Color(0.25, 0.9, 0.38, 1)
+emission_energy_multiplier = 0.45
+
+[sub_resource type="BoxShape3D" id="Shape_ground"]
+size = Vector3(150, 1, 150)
+
+[sub_resource type="BoxMesh" id="Mesh_grass_all"]
+material = SubResource("Mat_grass_fresh")
+size = Vector3(150, 1, 150)
+
+[sub_resource type="BoxShape3D" id="Shape_grand_pillar"]
+size = Vector3(1.6, 5.6, 1.6)
+
+[sub_resource type="BoxMesh" id="Mesh_grand_pillar"]
+material = SubResource("Mat_pillar_stone")
+size = Vector3(1.6, 5.4, 1.6)
+
+[sub_resource type="SphereMesh" id="Mesh_grand_orb"]
+material = SubResource("Mat_gold_accent")
+radius = 0.48
+height = 0.96
+
+[sub_resource type="BoxMesh" id="Mesh_grand_arch"]
+material = SubResource("Mat_iron_dark")
+size = Vector3(8.6, 0.65, 0.55)
+
+[sub_resource type="BoxShape3D" id="Shape_grand_gate_closed"]
+size = Vector3(7.4, 4.6, 0.45)
+
+[sub_resource type="BoxMesh" id="Mesh_gate_leaf"]
+material = SubResource("Mat_iron_dark")
+size = Vector3(3.15, 4.2, 0.22)
+
+[sub_resource type="BoxShape3D" id="Shape_zone_exit"]
+size = Vector3(6.8, 2.8, 2.4)
+
+[sub_resource type="BoxMesh" id="Mesh_exit_mat"]
+material = SubResource("Mat_exit_glow")
+size = Vector3(6.0, 0.05, 1.8)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_hud_card"]
+content_margin_left = 16.0
+content_margin_top = 9.0
+content_margin_right = 16.0
+content_margin_bottom = 9.0
+bg_color = Color(0.42, 0.26, 0.13, 0.93)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 5
+border_color = Color(0.25, 0.14, 0.06, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0, 0, 0, 0.22)
+shadow_size = 6
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_hud_btn"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.96, 0.91, 0.78, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 4
+border_color = Color(0.58, 0.38, 0.18, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_hud_btn_hover"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(1, 0.97, 0.86, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 4
+border_color = Color(0.32, 0.72, 0.25, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="Zone1Street" type="Node3D"]
+script = ExtResource("1_zone_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_zone1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, -0.426251, 0.383797, 0, 0.669131, 0.743145, -0.573576, -0.608749, 0.54812, 0, 18, 0)
+light_color = Color(1, 0.894, 0.71, 1)
+light_energy = 1.18
+shadow_enabled = true
+shadow_opacity = 0.72
+shadow_blur = 1.25
+directional_shadow_mode = 1
+directional_shadow_max_distance = 42.0
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 6.2)
+
+[node name="PlayerCat" parent="." instance=ExtResource("2_player_cat")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 6.2)
+
+[node name="GroundBody" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, -0.5, -32)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GroundBody"]
+shape = SubResource("Shape_ground")
+
+[node name="GrassMesh" type="MeshInstance3D" parent="GroundBody"]
+cast_shadow = 0
+mesh = SubResource("Mesh_grass_all")
+
+[node name="LevelProps" type="Node3D" parent="."]
+
+[node name="Checkpoints" type="Node3D" parent="."]
+
+[node name="Checkpoint1" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.02, -18.5)
+checkpoint_id = "z1_cp1"
+checkpoint_label = "Zona 1 - CP 1"
+
+[node name="Checkpoint2" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.0, 0.02, -23.5)
+checkpoint_id = "z1_cp2"
+checkpoint_label = "Zona 1 - CP 2"
+
+[node name="Traps" type="Node3D" parent="."]
+
+[node name="Seg1_RollingTrashCan" parent="Traps" instance=ExtResource("4_trap_trash")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0.02, -1.2)
+roll_distance = 5.6
+
+[node name="Seg1_FallingTree" parent="Traps" instance=ExtResource("9_trap_fall_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 0.0, -6.8)
+
+[node name="Seg1_ManholeTrap" parent="Traps" instance=ExtResource("7_trap_manhole")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.02, -14.2)
+slide_direction = Vector3(-1, 0, 0)
+
+[node name="CP1_TrollPopup" parent="Traps" instance=ExtResource("12_trap_ground_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.02, -16.8)
+
+[node name="Seg2_FallingPot1" parent="Traps" instance=ExtResource("5_trap_pot")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0.02, -17.8)
+perch_height = 3.4
+
+[node name="Seg2_WallShootTree" parent="Traps" instance=ExtResource("11_trap_wall_tree")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 12.2, 0.0, -21.8)
+
+[node name="Seg2_WaterHose" parent="Traps" instance=ExtResource("6_trap_hose")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 19.6, 0.02, -21.0)
+push_strength = 11.8
+
+[node name="Seg2_ManholeCombo" parent="Traps" instance=ExtResource("7_trap_manhole")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.6, 0.02, -16.8)
+slide_direction = Vector3(1, 0, 0)
+
+[node name="CP2_BlindCornerSkyDrop" parent="Traps" instance=ExtResource("10_trap_sky_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.6, 0.02, -20.6)
+
+[node name="ForkMiddle_SkyDrop" parent="Traps" instance=ExtResource("10_trap_sky_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.0, 0.02, -35.5)
+
+[node name="ForkMiddle_GroundPopup" parent="Traps" instance=ExtResource("12_trap_ground_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.0, 0.02, -41.8)
+
+[node name="ForkRight_SkyDrop" parent="Traps" instance=ExtResource("10_trap_sky_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.0, 0.02, -27.5)
+
+[node name="FakeBranch_MovingTree1" parent="Traps" instance=ExtResource("8_trap_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.2, 0.0, -36.5)
+chase_mode = true
+
+[node name="FakeBranch_MovingTree2" parent="Traps" instance=ExtResource("8_trap_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39.8, 0.0, -43.5)
+chase_mode = true
+
+[node name="Seg3_GroundPopupTree" parent="Traps" instance=ExtResource("12_trap_ground_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.0, 0.02, -33.0)
+
+[node name="Seg3_TrashCanLeftToRight" parent="Traps" instance=ExtResource("4_trap_trash")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 0.02, -39.5)
+roll_distance = 5.6
+
+[node name="Seg3_HosePushCombo" parent="Traps" instance=ExtResource("6_trap_hose")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14.6, 0.02, -46.0)
+push_strength = 11.8
+
+[node name="Seg3_ManholeLeftCombo" parent="Traps" instance=ExtResource("7_trap_manhole")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 0.02, -46.0)
+slide_direction = Vector3(0, 0, 1)
+
+[node name="Seg3_FallingTree" parent="Traps" instance=ExtResource("9_trap_fall_tree")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14.9, 0.0, -52.5)
+
+[node name="Seg3_MovingTreeAmbush" parent="Traps" instance=ExtResource("8_trap_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0.02, -57.2)
+
+[node name="Seg3_FallingPotGate" parent="Traps" instance=ExtResource("5_trap_pot")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0.02, -66.5)
+perch_height = 4.4
+
+[node name="GrandEstateGate" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.0, 0, -70.0)
+
+[node name="GrandPillarLeft" type="StaticBody3D" parent="GrandEstateGate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.9, 2.7, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GrandEstateGate/GrandPillarLeft"]
+shape = SubResource("Shape_grand_pillar")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="GrandEstateGate/GrandPillarLeft"]
+mesh = SubResource("Mesh_grand_pillar")
+
+[node name="GoldenOrbLeft" type="MeshInstance3D" parent="GrandEstateGate/GrandPillarLeft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.15, 0)
+mesh = SubResource("Mesh_grand_orb")
+
+[node name="GrandPillarRight" type="StaticBody3D" parent="GrandEstateGate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.9, 2.7, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GrandEstateGate/GrandPillarRight"]
+shape = SubResource("Shape_grand_pillar")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="GrandEstateGate/GrandPillarRight"]
+mesh = SubResource("Mesh_grand_pillar")
+
+[node name="GoldenOrbRight" type="MeshInstance3D" parent="GrandEstateGate/GrandPillarRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.15, 0)
+mesh = SubResource("Mesh_grand_orb")
+
+[node name="ArchHeaderBeam" type="MeshInstance3D" parent="GrandEstateGate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.95, 0)
+mesh = SubResource("Mesh_grand_arch")
+
+[node name="GateDoorCollider" type="StaticBody3D" parent="GrandEstateGate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GrandEstateGate/GateDoorCollider"]
+shape = SubResource("Shape_grand_gate_closed")
+
+[node name="GateLeafLeft" type="MeshInstance3D" parent="GrandEstateGate"]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -1.62, 2.15, -0.25)
+mesh = SubResource("Mesh_gate_leaf")
+
+[node name="GateLeafRight" type="MeshInstance3D" parent="GrandEstateGate"]
+transform = Transform3D(0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, 0.984808, 1.62, 2.15, -0.25)
+mesh = SubResource("Mesh_gate_leaf")
+
+[node name="ZoneExit" type="Area3D" parent="GrandEstateGate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 1.45)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GrandEstateGate/ZoneExit"]
+shape = SubResource("Shape_zone_exit")
+
+[node name="ExitZoneMarker" type="MeshInstance3D" parent="GrandEstateGate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 1.45)
+mesh = SubResource("Mesh_exit_mat")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="TopLeftBar" type="HBoxContainer" parent="HUD"]
+offset_left = 22.0
+offset_top = 18.0
+offset_right = 430.0
+offset_bottom = 66.0
+theme_override_constants/separation = 12
+
+[node name="DeathsCard" type="PanelContainer" parent="HUD/TopLeftBar"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_hud_card")
+
+[node name="DeathsLabel" type="Label" parent="HUD/TopLeftBar/DeathsCard"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0.2, 0.1, 0.04, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = "Deaths: 0"
+
+[node name="BtnMenu" type="Button" parent="HUD/TopLeftBar"]
+layout_mode = 2
+focus_mode = 0
+cursor_shape = 2
+theme_override_colors/font_color = Color(0.26, 0.16, 0.07, 1)
+theme_override_colors/font_hover_color = Color(0.15, 0.45, 0.12, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBox_hud_btn")
+theme_override_styles/pressed = SubResource("StyleBox_hud_btn")
+theme_override_styles/hover = SubResource("StyleBox_hud_btn_hover")
+text = "[ESC] Main Menu"

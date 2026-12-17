@@ -1,0 +1,15 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Godot-specific ignores
+*.translation
+export_presets.cfg
+
+# Ignore unused Unity reference build in assets/ (heavy >200MB binaries)
+assets/D3D12/
+assets/MonoBleedingEdge/
+assets/Trees Hate You_Data/
+assets/Trees Hate You.exe
+assets/UnityCrashHandler64.exe
+assets/UnityPlayer.dll

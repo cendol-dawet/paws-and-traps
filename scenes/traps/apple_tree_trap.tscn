@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/traps/apple_tree_trap.gd" id="1_tree_script"]
+
+[sub_resource type="CylinderShape3D" id="Shape_detect"]
+height = 3.0
+radius = 7.4
+
+[sub_resource type="CylinderShape3D" id="Shape_trunk_col"]
+height = 2.6
+radius = 0.44
+
+[sub_resource type="StandardMaterial3D" id="Mat_trunk"]
+albedo_color = Color(0.41, 0.27, 0.16, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_leaves_deep"]
+albedo_color = Color(0.25, 0.48, 0.17, 1)
+roughness = 0.84
+
+[sub_resource type="StandardMaterial3D" id="Mat_leaves_bright"]
+albedo_color = Color(0.35, 0.57, 0.2, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Mat_apple_red"]
+albedo_color = Color(0.86, 0.18, 0.18, 1)
+roughness = 0.32
+
+[sub_resource type="CylinderMesh" id="Mesh_root_flare"]
+material = SubResource("Mat_trunk")
+top_radius = 0.38
+bottom_radius = 0.55
+height = 0.46
+
+[sub_resource type="CylinderMesh" id="Mesh_trunk"]
+material = SubResource("Mat_trunk")
+top_radius = 0.26
+bottom_radius = 0.4
+height = 2.5
+
+[sub_resource type="SphereMesh" id="Mesh_cluster_center"]
+material = SubResource("Mat_leaves_deep")
+radius = 1.35
+height = 2.1
+
+[sub_resource type="SphereMesh" id="Mesh_cluster_side"]
+material = SubResource("Mat_leaves_bright")
+radius = 1.05
+height = 1.75
+
+[sub_resource type="SphereMesh" id="Mesh_cluster_top"]
+material = SubResource("Mat_leaves_bright")
+radius = 0.95
+height = 1.65
+
+[sub_resource type="SphereMesh" id="Mesh_apple"]
+material = SubResource("Mat_apple_red")
+radius = 0.23
+height = 0.44
+
+[node name="AppleTreeTrap" type="Node3D"]
+script = ExtResource("1_tree_script")
+
+[node name="DetectZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="DetectZone"]
+shape = SubResource("Shape_detect")
+
+[node name="TrunkBody" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TrunkBody"]
+shape = SubResource("Shape_trunk_col")
+
+[node name="RootFlare" type="MeshInstance3D" parent="TrunkBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.02, 0)
+mesh = SubResource("Mesh_root_flare")
+
+[node name="TrunkMesh" type="MeshInstance3D" parent="TrunkBody"]
+mesh = SubResource("Mesh_trunk")
+
+[node name="CrownPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.85, 0)
+
+[node name="CrownDeepCenter" type="MeshInstance3D" parent="CrownPivot"]
+mesh = SubResource("Mesh_cluster_center")
+
+[node name="CrownBrightLeft" type="MeshInstance3D" parent="CrownPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.82, 0.15, 0.25)
+mesh = SubResource("Mesh_cluster_side")
+
+[node name="CrownBrightRight" type="MeshInstance3D" parent="CrownPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.85, 0.12, -0.2)
+mesh = SubResource("Mesh_cluster_side")
+
+[node name="CrownDeepBack" type="MeshInstance3D" parent="CrownPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.18, -0.78)
+mesh = SubResource("Mesh_cluster_side")
+
+[node name="CrownBrightTop" type="MeshInstance3D" parent="CrownPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, 1.0, 0.12)
+mesh = SubResource("Mesh_cluster_top")
+
+[node name="AppleDecor1" type="MeshInstance3D" parent="CrownPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.48, -0.1, 0.35)
+mesh = SubResource("Mesh_apple")
+
+[node name="AppleDecor2" type="MeshInstance3D" parent="CrownPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.45, 0.08, 0.55)
+mesh = SubResource("Mesh_apple")
+
+[node name="AppleDecor3" type="MeshInstance3D" parent="CrownPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.45, 1.25)
+mesh = SubResource("Mesh_apple")
+
+[node name="AppleDecor4" type="MeshInstance3D" parent="CrownPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.65, -0.2, -1.35)
+mesh = SubResource("Mesh_apple")
+
+[node name="AppleDecor5" type="MeshInstance3D" parent="CrownPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 0.45, -1.1)
+mesh = SubResource("Mesh_apple")
+
+[node name="LaunchPoint" type="Marker3D" parent="CrownPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)

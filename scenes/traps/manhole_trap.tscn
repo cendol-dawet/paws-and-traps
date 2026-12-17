@@ -1,0 +1,101 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/traps/manhole_trap.gd" id="1_manhole_script"]
+
+[sub_resource type="CylinderShape3D" id="Shape_trigger"]
+height = 2.0
+radius = 3.4
+
+[sub_resource type="CylinderShape3D" id="Shape_pit"]
+height = 1.2
+radius = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_rim"]
+albedo_color = Color(0.2, 0.22, 0.26, 1)
+metallic = 0.45
+roughness = 0.55
+
+[sub_resource type="StandardMaterial3D" id="Mat_abyss"]
+shading_mode = 0
+albedo_color = Color(0.015, 0.015, 0.02, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_lid_iron"]
+albedo_color = Color(0.31, 0.34, 0.39, 1)
+metallic = 0.52
+roughness = 0.44
+
+[sub_resource type="StandardMaterial3D" id="Mat_lid_detail"]
+albedo_color = Color(0.22, 0.25, 0.29, 1)
+metallic = 0.55
+roughness = 0.4
+
+[sub_resource type="CylinderMesh" id="Mesh_rim"]
+material = SubResource("Mat_rim")
+top_radius = 1.06
+bottom_radius = 1.1
+height = 0.03
+
+[sub_resource type="CylinderMesh" id="Mesh_abyss"]
+material = SubResource("Mat_abyss")
+top_radius = 0.94
+bottom_radius = 0.94
+height = 0.036
+
+[sub_resource type="CylinderMesh" id="Mesh_lid"]
+material = SubResource("Mat_lid_iron")
+top_radius = 0.96
+bottom_radius = 0.97
+height = 0.05
+
+[sub_resource type="BoxMesh" id="Mesh_lid_bar"]
+material = SubResource("Mat_lid_detail")
+size = Vector3(1.5, 0.02, 0.14)
+
+[sub_resource type="CylinderMesh" id="Mesh_lid_hub"]
+material = SubResource("Mat_lid_detail")
+top_radius = 0.32
+bottom_radius = 0.32
+height = 0.025
+
+[node name="ManholeTrap" type="Node3D"]
+script = ExtResource("1_manhole_script")
+
+[node name="TriggerZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TriggerZone"]
+shape = SubResource("Shape_trigger")
+
+[node name="PitZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PitZone"]
+shape = SubResource("Shape_pit")
+
+[node name="OuterRim" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
+mesh = SubResource("Mesh_rim")
+
+[node name="BlackHoleDisc" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.018, 0)
+mesh = SubResource("Mesh_abyss")
+
+[node name="LidPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.038, 0)
+
+[node name="LidDisc" type="MeshInstance3D" parent="LidPivot"]
+mesh = SubResource("Mesh_lid")
+
+[node name="GripBar1" type="MeshInstance3D" parent="LidPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.028, 0)
+mesh = SubResource("Mesh_lid_bar")
+
+[node name="GripBar2" type="MeshInstance3D" parent="LidPivot"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0.028, 0)
+mesh = SubResource("Mesh_lid_bar")
+
+[node name="CenterHub" type="MeshInstance3D" parent="LidPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.029, 0)
+mesh = SubResource("Mesh_lid_hub")

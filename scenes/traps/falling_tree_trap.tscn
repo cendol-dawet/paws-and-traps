@@ -1,0 +1,131 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/traps/falling_tree_trap.gd" id="1_fall_tree_script"]
+
+[sub_resource type="BoxShape3D" id="Shape_trigger"]
+size = Vector3(7.6, 2.8, 3.6)
+
+[sub_resource type="BoxShape3D" id="Shape_hitbox"]
+size = Vector3(1.75, 5.2, 1.75)
+
+[sub_resource type="BoxShape3D" id="Shape_fallen_blocker"]
+size = Vector3(1.35, 5.0, 1.35)
+
+[sub_resource type="StandardMaterial3D" id="Mat_trunk"]
+albedo_color = Color(0.41, 0.27, 0.16, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_foliage_deep"]
+albedo_color = Color(0.25, 0.48, 0.17, 1)
+roughness = 0.84
+
+[sub_resource type="StandardMaterial3D" id="Mat_foliage_bright"]
+albedo_color = Color(0.35, 0.57, 0.2, 1)
+roughness = 0.82
+
+[sub_resource type="CylinderMesh" id="Mesh_root_flare"]
+material = SubResource("Mat_trunk")
+top_radius = 0.34
+bottom_radius = 0.5
+height = 0.44
+
+[sub_resource type="CylinderMesh" id="Mesh_trunk"]
+material = SubResource("Mat_trunk")
+top_radius = 0.2
+bottom_radius = 0.36
+height = 2.4
+
+[sub_resource type="CylinderMesh" id="Mesh_cone_1"]
+material = SubResource("Mat_foliage_deep")
+top_radius = 0.28
+bottom_radius = 1.62
+height = 1.35
+
+[sub_resource type="CylinderMesh" id="Mesh_cone_2"]
+material = SubResource("Mat_foliage_bright")
+top_radius = 0.22
+bottom_radius = 1.34
+height = 1.28
+
+[sub_resource type="CylinderMesh" id="Mesh_cone_3"]
+material = SubResource("Mat_foliage_deep")
+top_radius = 0.15
+bottom_radius = 1.02
+height = 1.18
+
+[sub_resource type="CylinderMesh" id="Mesh_cone_4"]
+material = SubResource("Mat_foliage_bright")
+top_radius = 0.04
+bottom_radius = 0.68
+height = 1.05
+
+[sub_resource type="BoxMesh" id="Mesh_leaf_dust"]
+material = SubResource("Mat_foliage_bright")
+size = Vector3(0.18, 0.09, 0.18)
+
+[node name="FallingTreeTrap" type="Node3D"]
+script = ExtResource("1_fall_tree_script")
+
+[node name="TriggerZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 1.2, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TriggerZone"]
+shape = SubResource("Shape_trigger")
+
+[node name="FallPivot" type="Node3D" parent="."]
+transform = Transform3D(1.12, 0, 0, 0, 1.48, 0, 0, 0, 1.12, 0, 0, 0)
+
+[node name="RootFlare" type="MeshInstance3D" parent="FallPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, 0)
+mesh = SubResource("Mesh_root_flare")
+
+[node name="Trunk" type="MeshInstance3D" parent="FallPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+mesh = SubResource("Mesh_trunk")
+
+[node name="ConeDeep1" type="MeshInstance3D" parent="FallPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+mesh = SubResource("Mesh_cone_1")
+
+[node name="ConeBright2" type="MeshInstance3D" parent="FallPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.85, 0)
+mesh = SubResource("Mesh_cone_2")
+
+[node name="ConeDeep3" type="MeshInstance3D" parent="FallPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.65, 0)
+mesh = SubResource("Mesh_cone_3")
+
+[node name="ConeBright4" type="MeshInstance3D" parent="FallPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, 0)
+mesh = SubResource("Mesh_cone_4")
+
+[node name="FallHitbox" type="Area3D" parent="FallPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.65, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FallPivot/FallHitbox"]
+shape = SubResource("Shape_hitbox")
+
+[node name="FallenBlocker" type="StaticBody3D" parent="FallPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.55, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FallPivot/FallenBlocker"]
+shape = SubResource("Shape_fallen_blocker")
+disabled = true
+
+[node name="ImpactParticles" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.0, 0.35, 0)
+emitting = false
+amount = 22
+lifetime = 0.65
+one_shot = true
+explosiveness = 0.92
+mesh = SubResource("Mesh_leaf_dust")
+direction = Vector3(0, 1, 0)
+spread = 80.0
+gravity = Vector3(0, -10, 0)
+initial_velocity_min = 2.6
+initial_velocity_max = 5.5
+scale_amount_min = 0.7
+scale_amount_max = 1.4

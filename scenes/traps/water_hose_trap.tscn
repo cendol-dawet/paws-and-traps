@@ -1,0 +1,143 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/traps/water_hose_trap.gd" id="1_hose_script"]
+
+[sub_resource type="BoxShape3D" id="Shape_proximity"]
+size = Vector3(11.5, 2.4, 5.2)
+
+[sub_resource type="BoxShape3D" id="Shape_spray_area"]
+size = Vector3(9.6, 1.3, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="Mat_hose_green"]
+albedo_color = Color(0.16, 0.72, 0.34, 1)
+roughness = 0.45
+
+[sub_resource type="StandardMaterial3D" id="Mat_hose_dark"]
+albedo_color = Color(0.11, 0.54, 0.25, 1)
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="Mat_brass"]
+albedo_color = Color(0.98, 0.78, 0.2, 1)
+metallic = 0.55
+roughness = 0.28
+
+[sub_resource type="StandardMaterial3D" id="Mat_water_beam"]
+transparency = 1
+albedo_color = Color(0.24, 0.76, 1, 0.68)
+roughness = 0.15
+emission_enabled = true
+emission = Color(0.25, 0.78, 1, 1)
+emission_energy_multiplier = 0.35
+
+[sub_resource type="StandardMaterial3D" id="Mat_water_drop"]
+transparency = 1
+albedo_color = Color(0.65, 0.92, 1, 0.88)
+roughness = 0.1
+emission_enabled = true
+emission = Color(0.45, 0.86, 1, 1)
+emission_energy_multiplier = 0.3
+
+[sub_resource type="CylinderMesh" id="Mesh_coil_bottom"]
+material = SubResource("Mat_hose_dark")
+top_radius = 0.44
+bottom_radius = 0.46
+height = 0.12
+
+[sub_resource type="CylinderMesh" id="Mesh_coil_mid"]
+material = SubResource("Mat_hose_green")
+top_radius = 0.38
+bottom_radius = 0.41
+height = 0.12
+
+[sub_resource type="CylinderMesh" id="Mesh_coil_top"]
+material = SubResource("Mat_hose_dark")
+top_radius = 0.31
+bottom_radius = 0.35
+height = 0.11
+
+[sub_resource type="CylinderMesh" id="Mesh_neck"]
+material = SubResource("Mat_hose_green")
+top_radius = 0.075
+bottom_radius = 0.085
+height = 0.42
+
+[sub_resource type="CylinderMesh" id="Mesh_nozzle"]
+material = SubResource("Mat_brass")
+top_radius = 0.065
+bottom_radius = 0.11
+height = 0.28
+
+[sub_resource type="CylinderMesh" id="Mesh_water_jet"]
+material = SubResource("Mat_water_beam")
+top_radius = 0.3
+bottom_radius = 0.09
+height = 9.4
+
+[sub_resource type="SphereMesh" id="Mesh_water_drop"]
+material = SubResource("Mat_water_drop")
+radius = 0.085
+height = 0.17
+
+[node name="WaterHoseTrap" type="Node3D"]
+script = ExtResource("1_hose_script")
+
+[node name="ProximityZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 1.0, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ProximityZone"]
+shape = SubResource("Shape_proximity")
+
+[node name="SprayArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.25, 0.45, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SprayArea"]
+shape = SubResource("Shape_spray_area")
+
+[node name="HoseBase" type="Node3D" parent="."]
+
+[node name="Coil1" type="MeshInstance3D" parent="HoseBase"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)
+mesh = SubResource("Mesh_coil_bottom")
+
+[node name="Coil2" type="MeshInstance3D" parent="HoseBase"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.17, 0)
+mesh = SubResource("Mesh_coil_mid")
+
+[node name="Coil3" type="MeshInstance3D" parent="HoseBase"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.27, 0)
+mesh = SubResource("Mesh_coil_top")
+
+[node name="NozzlePivot" type="Node3D" parent="HoseBase"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 0.34, 0)
+
+[node name="HoseNeck" type="MeshInstance3D" parent="HoseBase/NozzlePivot"]
+transform = Transform3D(0.5, 0.866025, 0, -0.866025, 0.5, 0, 0, 0, 1, 0.08, 0.05, 0)
+mesh = SubResource("Mesh_neck")
+
+[node name="BrassNozzle" type="MeshInstance3D" parent="HoseBase/NozzlePivot"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0.34, 0.12, 0)
+mesh = SubResource("Mesh_nozzle")
+
+[node name="JetPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, 0.46, 0)
+visible = false
+
+[node name="WaterBeam" type="MeshInstance3D" parent="JetPivot"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 4.7, 0, 0)
+mesh = SubResource("Mesh_water_jet")
+
+[node name="WaterParticles" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0.46, 0)
+emitting = false
+amount = 36
+lifetime = 0.62
+mesh = SubResource("Mesh_water_drop")
+direction = Vector3(1, 0.04, 0)
+spread = 7.0
+gravity = Vector3(0, -1.8, 0)
+initial_velocity_min = 13.0
+initial_velocity_max = 16.5
+scale_amount_min = 0.65
+scale_amount_max = 1.45

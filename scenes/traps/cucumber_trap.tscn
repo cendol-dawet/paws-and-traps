@@ -1,0 +1,138 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/traps/cucumber_trap.gd" id="1_cuc_script"]
+
+[sub_resource type="CylinderShape3D" id="Shape_trigger"]
+height = 2.0
+radius = 2.6
+
+[sub_resource type="CapsuleShape3D" id="Shape_hitbox"]
+radius = 0.44
+height = 1.45
+
+[sub_resource type="StandardMaterial3D" id="Mat_soil"]
+albedo_color = Color(0.42, 0.27, 0.15, 1)
+roughness = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Mat_cucumber"]
+albedo_color = Color(0.16, 0.62, 0.2, 1)
+roughness = 0.38
+
+[sub_resource type="StandardMaterial3D" id="Mat_cucumber_bump"]
+albedo_color = Color(0.24, 0.72, 0.25, 1)
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Mat_stem"]
+albedo_color = Color(0.38, 0.56, 0.16, 1)
+roughness = 0.7
+
+[sub_resource type="SphereMesh" id="Mesh_mound"]
+material = SubResource("Mat_soil")
+radius = 0.62
+height = 0.32
+
+[sub_resource type="SphereMesh" id="Mesh_pebble"]
+material = SubResource("Mat_soil")
+radius = 0.14
+height = 0.18
+
+[sub_resource type="CapsuleMesh" id="Mesh_cucumber_body"]
+material = SubResource("Mat_cucumber")
+radius = 0.34
+height = 1.45
+
+[sub_resource type="SphereMesh" id="Mesh_bump"]
+material = SubResource("Mat_cucumber_bump")
+radius = 0.075
+height = 0.15
+
+[sub_resource type="CylinderMesh" id="Mesh_stem"]
+material = SubResource("Mat_stem")
+top_radius = 0.035
+bottom_radius = 0.06
+height = 0.18
+
+[sub_resource type="BoxMesh" id="Mesh_dirt_clod"]
+material = SubResource("Mat_soil")
+size = Vector3(0.11, 0.11, 0.11)
+
+[node name="CucumberTrap" type="Node3D"]
+script = ExtResource("1_cuc_script")
+
+[node name="TriggerZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TriggerZone"]
+shape = SubResource("Shape_trigger")
+
+[node name="SoilMound" type="Node3D" parent="."]
+
+[node name="MainMound" type="MeshInstance3D" parent="SoilMound"]
+transform = Transform3D(1, 0, 0, 0, 0.65, 0, 0, 0, 1, 0, 0.06, 0)
+mesh = SubResource("Mesh_mound")
+
+[node name="Pebble1" type="MeshInstance3D" parent="SoilMound"]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 1, 0.45, 0.05, 0.25)
+mesh = SubResource("Mesh_pebble")
+
+[node name="Pebble2" type="MeshInstance3D" parent="SoilMound"]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 1, -0.42, 0.05, -0.22)
+mesh = SubResource("Mesh_pebble")
+
+[node name="Pebble3" type="MeshInstance3D" parent="SoilMound"]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 1, -0.2, 0.05, 0.48)
+mesh = SubResource("Mesh_pebble")
+
+[node name="CucumberPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.35, 0)
+visible = false
+
+[node name="CucumberBody" type="MeshInstance3D" parent="CucumberPivot"]
+mesh = SubResource("Mesh_cucumber_body")
+
+[node name="Bump1" type="MeshInstance3D" parent="CucumberPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.31, 0.25, 0.1)
+mesh = SubResource("Mesh_bump")
+
+[node name="Bump2" type="MeshInstance3D" parent="CucumberPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, -0.1, 0.14)
+mesh = SubResource("Mesh_bump")
+
+[node name="Bump3" type="MeshInstance3D" parent="CucumberPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, 0.42, -0.3)
+mesh = SubResource("Mesh_bump")
+
+[node name="Bump4" type="MeshInstance3D" parent="CucumberPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.18, 0.12, -0.26)
+mesh = SubResource("Mesh_bump")
+
+[node name="Bump5" type="MeshInstance3D" parent="CucumberPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, -0.28, -0.2)
+mesh = SubResource("Mesh_bump")
+
+[node name="StemTop" type="MeshInstance3D" parent="CucumberPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.78, 0)
+mesh = SubResource("Mesh_stem")
+
+[node name="Hitbox" type="Area3D" parent="CucumberPivot"]
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CucumberPivot/Hitbox"]
+shape = SubResource("Shape_hitbox")
+
+[node name="DirtParticles" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)
+emitting = false
+amount = 14
+lifetime = 0.5
+one_shot = true
+explosiveness = 0.92
+mesh = SubResource("Mesh_dirt_clod")
+direction = Vector3(0, 1, 0)
+spread = 55.0
+gravity = Vector3(0, -14, 0)
+initial_velocity_min = 3.0
+initial_velocity_max = 5.5
+scale_amount_min = 0.6
+scale_amount_max = 1.3
