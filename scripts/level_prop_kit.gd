@@ -500,10 +500,25 @@ static func add_cobble_path_batch(parent: Node3D, positions: Array, path_radius:
 			var xf := Transform3D(_yaw_scale(yaw, sc, 0.45, sc), Vector3(p.x + off.x, -0.015, p.z + off.z))
 			(per_model[model] as Array).append(xf)
 			centers.append(xf)
+	var path_mat := get_path_stone_material()
 	for m in models:
 		var mmi := add_model_multimesh(holder, m, per_model[m], false, 0.0)
-		mmi.set_meta("scatter_block_radius", 0.55 * (path_radius / 1.25))
+		mmi.material_override = path_mat
+		# scatter rumput/bunga menjauh dari batu pijakan supaya jalur tetap terbaca
+		mmi.set_meta("scatter_block_radius", 0.85 * (path_radius / 1.25))
 	return holder
+
+
+## Batu pijakan terang hangat (kontras jelas terhadap rumput, seperti versi lama yang krem)
+static func get_path_stone_material() -> Material:
+	if _tex_mat_cache.has("path_stone"):
+		return _tex_mat_cache["path_stone"]
+	var m := NatureKit.kaykit_material(2).duplicate() as ShaderMaterial
+	m.set_shader_parameter("rock_tint", Color(1.55, 1.48, 1.34))
+	m.set_shader_parameter("moss_amount", 0.12)
+	m.set_shader_parameter("rock_tex_scale", 0.8)
+	_tex_mat_cache["path_stone"] = m
+	return m
 
 
 static func add_flowers_batch(parent: Node3D, positions: Array) -> void:

@@ -13,6 +13,7 @@ const QUAT_TEX := "res://assets/nature/quaternius/textures/"
 const TEX := "res://assets/textures/"
 
 const SH_KAYKIT = preload("res://shaders/nature/kaykit_nature.gdshader")
+const SH_CARD = preload("res://shaders/nature/foliage_card.gdshader")
 const SH_GROUND = preload("res://shaders/nature/ground_terrain.gdshader")
 const SH_SURFACE = preload("res://shaders/nature/world_surface.gdshader")
 const SH_HEDGE = preload("res://shaders/nature/hedge.gdshader")
@@ -78,29 +79,33 @@ static func kaykit_trap_material() -> ShaderMaterial:
 	return m
 
 
-## Kartu daun/bunga ber-alpha (Quaternius). Memakai StandardMaterial3D (alpha scissor, dua sisi,
-## backlight) karena shader kustom ber-alpha memicu DEVICE_REMOVED di D3D12 pada Intel Iris Xe.
+## Kartu daun/bunga ber-alpha (Quaternius): shader kustom dengan tint palet sore, variasi rona
+## per instance, angin halus, dan tembus cahaya. (Driver Windows proyek = Vulkan; shader ini
+## pernah memicu DEVICE_REMOVED di D3D12 pada Intel Iris Xe.)
 static func card_material(albedo_path: String, tint: Color = Color.WHITE, wind: float = 0.035, ref_h: float = 1.2, sat: float = 1.0, bright: float = 1.0, hue_var: float = 0.4) -> Material:
-	var key := "card_%s_%s_%.2f" % [albedo_path, tint.to_html(false), bright]
+	var key := "card_%s_%s_%.3f_%.2f_%.2f_%.2f" % [albedo_path, tint.to_html(false), wind, ref_h, sat, bright]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
-	var sm := StandardMaterial3D.new()
-	sm.albedo_texture = tex(albedo_path)
-	sm.albedo_color = Color(tint.r * bright, tint.g * bright, tint.b * bright)
-	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	sm.alpha_scissor_threshold = 0.45
-	sm.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_OFF
-	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	sm.roughness = 0.72
-	sm.metallic_specular = 0.3
-	sm.backlight_enabled = true
-	sm.backlight = Color(0.32, 0.36, 0.18)
-	sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	if sm.albedo_texture == null:
-		sm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-		sm.albedo_color = Color(0.36, 0.56, 0.2)
-	_mat_cache[key] = sm
-	return sm
+	var albedo := tex(albedo_path)
+	if albedo == null:
+		# fallback bila tekstur hilang: daun hijau polos tanpa alpha
+		var fm := StandardMaterial3D.new()
+		fm.albedo_color = Color(0.36, 0.56, 0.2)
+		fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mat_cache[key] = fm
+		return fm
+	var m := ShaderMaterial.new()
+	m.shader = SH_CARD
+	m.set_shader_parameter("albedo_tex", albedo)
+	_set_tex(m, "detail_normal", TEX + "nature/leaf_canopy_normal.png")
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("wind_strength", wind)
+	m.set_shader_parameter("wind_ref_height", ref_h)
+	m.set_shader_parameter("saturation", sat)
+	m.set_shader_parameter("brightness", bright)
+	m.set_shader_parameter("hue_variation", hue_var)
+	_mat_cache[key] = m
+	return m
 
 
 static func grass_blade_material() -> ShaderMaterial:
@@ -298,8 +303,8 @@ static func build_grass_clump(tall: bool) -> ArrayMesh:
 	rng.seed = 7331 if tall else 1337
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var blades := 7 if tall else 9
-	var segs := 3
+	var blades := 9 if tall else 13
+	var segs := 4
 	for b in range(blades):
 		var ang := rng.randf() * TAU
 		var r := rng.randf_range(0.0, 0.16 if tall else 0.3)

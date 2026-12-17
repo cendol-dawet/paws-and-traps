@@ -39,7 +39,3 @@ joypads/ignore_joypad_on_unfocused_application=true
 
 3d/physics_engine="Jolt Physics"
 common/physics_interpolation=true
-
-[rendering]
-
-rendering_device/driver.windows="d3d12"

@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back;
 
-uniform vec4 shallow_color : source_color = vec4(0.20, 0.68, 0.74, 0.74);
-uniform vec4 deep_color : source_color = vec4(0.07, 0.38, 0.52, 0.88);
+uniform vec4 shallow_color : source_color = vec4(0.14, 0.50, 0.54, 0.82);
+uniform vec4 deep_color : source_color = vec4(0.04, 0.25, 0.34, 0.92);
 uniform vec3 foam_color : source_color = vec3(0.92, 0.97, 0.99);
 uniform float wave_speed : hint_range(0.1, 3.0) = 0.85;
 uniform float wave_scale : hint_range(1.0, 16.0) = 6.2;
@@ -33,13 +33,14 @@ void fragment() {
 	// Transparansi kedalaman & buih putih tipis di tepian batu
 	float edge = clamp(length(v_uv - vec2(0.5)) * 2.0, 0.0, 1.0);
 	vec4 col = mix(deep_color, shallow_color, clamp(edge * 0.52 + combined * 0.48, 0.0, 1.0));
-	float edge_foam = smoothstep(0.84, 0.98, edge + r1 * 0.06) * 0.62;
-	float sparkle = smoothstep(0.78, 0.95, combined) * 0.24;
+	// buih tipis hanya di garis tepi (sebelumnya menutupi sebagian besar permukaan dan membuat air pucat)
+	float edge_foam = smoothstep(0.93, 0.995, edge + r1 * 0.03) * 0.45;
+	float sparkle = smoothstep(0.82, 0.97, combined) * 0.12;
 
 	ALBEDO = mix(col.rgb + vec3(sparkle * 0.9, sparkle * 0.95, sparkle), foam_color, edge_foam);
 	ALPHA = clamp(col.a + edge_foam * 0.25, 0.0, 0.96);
-	ROUGHNESS = 0.08;
-	SPECULAR = 0.85;
+	ROUGHNESS = 0.16;
+	SPECULAR = 0.45;
 	METALLIC = 0.05;
 	NORMAL_MAP = vec3(0.5 + r1 * 0.11, 0.5 + r2 * 0.11, 1.0);
 }

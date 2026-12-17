@@ -24,11 +24,6 @@ static func _load_tex(path: String) -> Texture2D:
 
 
 static func _make_sky() -> Sky:
-	if OS.has_environment("PAWS_DBG_PSKY"):
-		var ps := Sky.new()
-		var pm := ProceduralSkyMaterial.new()
-		ps.sky_material = pm
-		return ps
 	var mat := ShaderMaterial.new()
 	mat.shader = SKY_SHADER
 	var noise := _load_tex(MACRO_NOISE_PATH)
@@ -90,11 +85,6 @@ static func get_outdoor_environment() -> Environment:
 	e.adjustment_brightness = 1.0
 	e.adjustment_contrast = 1.06
 	e.adjustment_saturation = 1.06
-	if OS.has_environment("PAWS_DBG_NOSSAO"):
-		e.ssao_enabled = false
-	if OS.has_environment("PAWS_DBG_NOFOG"):
-		e.fog_enabled = false
-		e.glow_enabled = false
 	_outdoor_env = e
 	return e
 
@@ -150,9 +140,6 @@ static func setup_sun(sun: DirectionalLight3D, indoor: bool = false) -> void:
 	sun.directional_shadow_fade_start = 0.85
 	sun.directional_shadow_max_distance = 60.0
 	sun.directional_shadow_pancake_size = 20.0
-	if OS.has_environment("PAWS_DBG_2SPLIT"):
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_max_distance = 45.0
 
 
 static func apply_outdoor(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
