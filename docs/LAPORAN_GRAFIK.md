@@ -1,6 +1,6 @@
 # Laporan Akhir Fase Grafik — PAWS & TRAPS
 
-Tanggal: 18 Desember 2026. Branch `mudin`, semua perubahan fase ini **belum di-commit** (commit dilakukan user). Detail teknis ada di `docs/HANDOFF_GRAFIK.md`.
+Tanggal: 18 Desember 2026. Branch `mudin`. Semua perubahan fase ini sudah di-commit user dan ter-push dalam commit `7116d57` (commit dilakukan user, bukan agen). Detail teknis ada di `docs/HANDOFF_GRAFIK.md`.
 
 Lembar bukti ada di `docs/laporan/` (JPG). Screenshot asli PNG dan log ada di `d:\tmp\paws_shots\` dan `d:\tmp\paws_tools\` (di luar repo).
 
@@ -64,7 +64,7 @@ Hal yang dicek dan berfungsi:
 - Animasi kucing, gerak air, dan kemungkinan berkedip (aliasing) karpet/keramik saat kamera bergerak. Semua baru dilihat dari screenshot.
 - Driver Vulkan belum dikunci di `project.godot` (menunggu keputusan user, lihat handoff §3).
 
-## 6. File yang berubah (belum di-commit)
+## 6. File yang berubah (sudah masuk commit `7116d57`)
 
 - Diubah:
   - `scripts/visual/cat_rig.gd`

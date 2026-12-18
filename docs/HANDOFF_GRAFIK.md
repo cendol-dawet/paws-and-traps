@@ -10,14 +10,15 @@
 
 ## 2. Sudah ter-commit
 
-- Branch `mudin`, dua commit dari user (diverifikasi tahap 1):
+- Branch `mudin`, tiga commit dari user. Dua commit pertama diverifikasi tahap 1, commit ketiga adalah HEAD saat cleanup ini dikerjakan:
   - `540bab1`: aset KayKit/Quaternius + tekstur, `nature_kit.gd`, `nature_scatter.gd`, `trap_tree_visual.gd`, `world_look.gd`, shader `nature/*` dan `sky_afternoon`, 6 scene pohon trap, `level_prop_kit.gd`, zone 1/2/3, `tools/texture_gen/`. 183 file.
-  - `534fbd0` (HEAD, sama dengan `origin/mudin`): kucing prosedural (`cat_rig.gd`, `cat_mesh_builder.gd`, 3 shader kucing), `foliage_card.gdshader`, `player_cat.tscn` disederhanakan, tuning air, `nature_kit.gd`, `world_look.gd`, dan **penghapusan section `[rendering]` dari `project.godot`** (lihat §3).
+  - `534fbd0` (commit kedua, bukan lagi HEAD): kucing prosedural (`cat_rig.gd`, `cat_mesh_builder.gd`, 3 shader kucing), `foliage_card.gdshader`, `player_cat.tscn` disederhanakan, tuning air, `nature_kit.gd`, `world_look.gd`, dan **penghapusan section `[rendering]` dari `project.godot`** (lihat §3).
+  - `7116d57` (HEAD, sama dengan `origin/mudin`, sudah ter-push): hasil tahap 2 sampai 6. Isinya model kucing "Black Cat" (`assets/characters/cat/`, `cat_pose_modifier.gd`, perubahan `cat_rig.gd`, shader `cat_*_model*`, `tools/cat/prepare_black_cat.py`), shader interior (`shaders/interior/`) dan air (`realistic_water.gdshader`, `water_veil.gdshader`) beserta perubahan `level_prop_kit.gd`, `zone_3_house.gd`, `world_look.gd`, dekorasi visual dua pohon trap (`ground_popup_tree_trap.tscn`, `sky_drop_tree_trap.tscn`), `CREDITS.md`, `docs/HANDOFF_GRAFIK.md`, `docs/LAPORAN_GRAFIK.md`, dan 8 lembar bukti `docs/laporan/*.jpg`.
 - `main` = `b25bcef` (versi asli).
 
 ## 3. Status working tree (diverifikasi tahap 1)
 
-Semua perubahan kode di bawah **sudah ter-commit** (`540bab1`, `534fbd0`). `git status` hanya menampilkan `docs/` (folder ini) sebagai untracked. Tidak ada `savegame.cfg`. `SH_CARD` dipakai di `nature_kit.gd` baris 16 dan 98, dan `foliage_card.gdshader` ada.
+Semua perubahan kode di bawah **sudah ter-commit** (`540bab1`, `534fbd0`, dan sesudahnya `7116d57`). Saat tahap 1, `git status` hanya menampilkan `docs/` (folder ini) sebagai untracked. Status sesudah `7116d57` ada di paragraf "Sudah ter-commit di `7116d57`" di bawah. Tidak ada `savegame.cfg`. `SH_CARD` dipakai di `nature_kit.gd` baris 16 dan 98, dan `foliage_card.gdshader` ada.
 
 - **Perhatian: `project.godot` tidak lagi memuat setelan driver.** Handoff lama menulis `driver.windows="vulkan"` + `fallback_to_d3d12=true`, tetapi `534fbd0` menghapus seluruh section `[rendering]` (pesan commit: "Remove Windows-specific graphics driver configuration"). Versi `b25bcef` punya `driver.windows="d3d12"`. Saat dijalankan di laptop user, Godot 4.8 memilih Vulkan sendiri (`Vulkan 1.3.280 - Forward+ - Intel(R) Iris(R) Xe Graphics`). Vulkan aktif secara default, tetapi tidak dikunci di project. Mengunci `rendering_device/driver.windows="vulkan"` menunggu keputusan user.
 - Daftar di bawah adalah catatan lama. Kodenya sudah ter-commit, hanya hasil visualnya yang belum dilihat.
@@ -28,7 +29,7 @@ Semua perubahan kode di bawah **sudah ter-commit** (`540bab1`, `534fbd0`). `git 
 - `level_prop_kit.gd`: `get_path_stone_material()` membuat batu pijakan lebih terang. **Hasilnya belum dilihat.**
 - **Kucing:** `scenes/player_cat.tscn` (mesh lama dihapus, pivot dan transform tetap), `scripts/visual/cat_rig.gd`, `cat_mesh_builder.gd`, serta `shaders/characters/cat_fur.gdshader`, `cat_fur_shell.gdshader`, `cat_eye.gdshader`.
 
-**Belum ter-commit setelah tahap 6** (diverifikasi `git status` dan `git diff --numstat`):
+**Sudah ter-commit di `7116d57`** (sebelumnya dicatat sebagai belum ter-commit setelah tahap 6, diverifikasi `git status` dan `git diff --numstat`). Daftar per tahap di bawah semuanya masuk commit itu. Satu-satunya perubahan sesudahnya adalah cleanup dokumentasi dan file sampah (status docs, `docs/.gdignore`, aturan `__pycache__/` dan `*.pyc` di `.gitignore`, penghapusan `tools/texture_gen/__pycache__/gltf_to_glb.cpython-310.pyc`), yang belum di-commit sampai user melakukannya.
 
 - Diubah (tahap 2): `scripts/visual/cat_rig.gd` (+298/−6).
 - Diubah (tahap 3): `scripts/level_prop_kit.gd` (+45/−5), `scripts/zone_3_house.gd` (+16/−3), `scripts/visual/world_look.gd` (+2/−2, hanya `get_indoor_environment`), `shaders/realistic_water.gdshader` (+62/−33).
