@@ -21,7 +21,8 @@ func _ready() -> void:
 	preload("res://scripts/visual/world_look.gd").apply_indoor($WorldEnvironment, directional_light)
 
 	# Lantai kayu bergaris (wood planks) bertekstur NoiseTexture2D + bump normal
-	wood_floor_mesh.material_override = LevelPropKit.get_wood_plank_material(Color(0.68, 0.51, 0.34))
+	wood_floor_mesh.material_override = LevelPropKit.get_wood_floor_material()
+	_tune_indoor_lights()
 	_build_zone_3_dollhouse()
 
 	if GameManager.has_checkpoint:
@@ -42,6 +43,18 @@ func _ready() -> void:
 	btn_menu.pressed.connect(_return_to_main_menu)
 
 
+## Lampu ruangan di scene (OmniLight tanpa bayangan) dibuat lebih lembut dan meluruh lebih cepat,
+## supaya bayangan matahari dari dinding terbaca dan ruangan tidak rata terang. Hanya visual.
+func _tune_indoor_lights() -> void:
+	for l in $IndoorLights.get_children():
+		var omni := l as OmniLight3D
+		if omni == null:
+			continue
+		omni.light_energy = 1.35
+		omni.omni_attenuation = 1.6
+		omni.light_specular = 0.25
+
+
 func _build_zone_3_dollhouse() -> void:
 	var wall_cream := Color(0.87, 0.81, 0.71)
 	var wall_mint := Color(0.76, 0.83, 0.77)
@@ -53,11 +66,11 @@ func _build_zone_3_dollhouse() -> void:
 	# --- 1. LANTAI KERAMIK DAPUR & KARPET BERMOTIF ---
 	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -3.5), Vector2(7.6, 11.5), Color(0.28, 0.6, 0.62), Color(0.92, 0.87, 0.77))
 	LevelPropKit.add_patterned_rug(level_props, Vector3(26.5, 0.0, -19.5), Vector2(8.5, 8.0), Color(0.66, 0.52, 0.76), Color(0.93, 0.89, 0.82))
-	LevelPropKit.add_box(level_props, Vector3(2.5, 0.012, -31.0), Vector3(22.0, 0.025, 12.5), tile_light, false, 0.0, 0.44)
+	LevelPropKit.add_box_mat(level_props, Vector3(2.5, 0.012, -31.0), Vector3(22.0, 0.025, 12.5), LevelPropKit.get_tile_material(tile_light), false, 0.0, false)
 	for ix in range(-7, 13, 2):
 		for iz in range(-36, -25, 2):
 			if (((ix + iz) >> 1) & 1) == 0:
-				LevelPropKit.add_box(level_props, Vector3(float(ix), 0.02, float(iz)), Vector3(2.0, 0.02, 2.0), tile_pastel, false, 0.0, 0.46)
+				LevelPropKit.add_box_mat(level_props, Vector3(float(ix), 0.02, float(iz)), Vector3(2.0, 0.02, 2.0), LevelPropKit.get_tile_material(tile_pastel), false, 0.0, false)
 	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -53.5), Vector2(14.0, 14.5), Color(0.86, 0.49, 0.38), Color(0.94, 0.88, 0.76))
 
 	# --- 2. TEMBOK RUANGAN BERTEKSTUR PLESTER HALUS + BASEBOARD KAYU + LUKISAN & JENDELA BERGORDEN ---

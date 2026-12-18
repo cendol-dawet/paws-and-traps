@@ -98,10 +98,10 @@ static func get_indoor_environment() -> Environment:
 	e.sky = _make_sky()
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.98, 0.86, 0.70)
-	e.ambient_light_energy = 0.62
+	e.ambient_light_energy = 0.48
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.08
+	e.tonemap_exposure = 1.02
 	e.tonemap_white = 6.0
 	e.ssao_enabled = true
 	e.ssao_radius = 1.2

@@ -1,6 +1,10 @@
 extends RefCounted
 
 const WATER_SHADER = preload("res://shaders/realistic_water.gdshader")
+const WATER_VEIL_SHADER = preload("res://shaders/water_veil.gdshader")
+const WOOD_FLOOR_SHADER = preload("res://shaders/interior/wood_floor.gdshader")
+const TILE_SHADER = preload("res://shaders/interior/ceramic_tile.gdshader")
+const RUG_SHADER = preload("res://shaders/interior/rug_fabric.gdshader")
 const NatureKit = preload("res://scripts/visual/nature_kit.gd")
 
 static var _mat_cache: Dictionary = {}
@@ -199,6 +203,39 @@ static func get_water_material() -> ShaderMaterial:
 		_water_mat = ShaderMaterial.new()
 		_water_mat.shader = WATER_SHADER
 	return _water_mat
+
+
+static func _shader_mat(key: String, shader: Shader, params: Dictionary) -> ShaderMaterial:
+	if _tex_mat_cache.has(key):
+		return _tex_mat_cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	for k in params:
+		m.set_shader_parameter(k, params[k])
+	_tex_mat_cache[key] = m
+	return m
+
+
+## Lantai papan kayu interior (world-space, papan memanjang di sumbu Z)
+static func get_wood_floor_material(light: Color = Color(0.56, 0.41, 0.27), dark: Color = Color(0.34, 0.23, 0.14)) -> ShaderMaterial:
+	return _shader_mat("wood_floor_%s_%s" % [light.to_html(false), dark.to_html(false)], WOOD_FLOOR_SHADER,
+		{"wood_light": light, "wood_dark": dark})
+
+
+## Keramik lantai dengan nat, grid world 1 m
+static func get_tile_material(color: Color) -> ShaderMaterial:
+	return _shader_mat("tile_" + color.to_html(false), TILE_SHADER,
+		{"tile_color": color, "grout_color": color.darkened(0.38)})
+
+
+## Kain karpet tenun
+static func get_rug_material(color: Color, size_xz: Vector2 = Vector2.ZERO) -> ShaderMaterial:
+	var params := {"rug_color": color}
+	var key := "rug_" + color.to_html(false)
+	if size_xz != Vector2.ZERO:
+		params["rug_half"] = size_xz * 0.5
+		key += "_%.2fx%.2f" % [size_xz.x, size_xz.y]
+	return _shader_mat(key, RUG_SHADER, params)
 
 
 ## Dipanggil oleh semua trap pohon di _ready(). Visual pohon kini dibangun oleh node TreeModel
@@ -968,7 +1005,7 @@ static func add_fountain(parent: Node3D, pos: Vector3) -> Node3D:
 	veil_mesh.cap_top = false
 	veil_mesh.cap_bottom = false
 	veil_mesh.radial_segments = 20
-	veil_mesh.material = get_mat(Color(0.42, 0.84, 0.92, 0.42), 0.06, 0.08, 0.15, true)
+	veil_mesh.material = _shader_mat("water_veil", WATER_VEIL_SHADER, {"veil_height": veil_mesh.height})
 	var veil := MeshInstance3D.new()
 	veil.mesh = veil_mesh
 	veil.position = Vector3(0, 1.32, 0)
@@ -1151,7 +1188,8 @@ static func add_garden_lake(parent: Node3D, pos: Vector3, size_xz: Vector2 = Vec
 	var water_mat := get_water_material()
 
 	# Dasar danau gelap terlihat samar di balik air semi-transparan + permukaan air shader luas
-	add_box_mat(root, Vector3(0, 0.015, 0), Vector3(size_xz.x, 0.03, size_xz.y), get_mat(Color(0.18, 0.22, 0.20), 0.94), false, 0.0, false)
+	# warna lumpur berlumut: sisi box ini terlihat di sela batu tepi, jadi jangan abu-abu gelap
+	add_box_mat(root, Vector3(0, 0.015, 0), Vector3(size_xz.x, 0.03, size_xz.y), get_mat(Color(0.23, 0.21, 0.13), 0.94), false, 0.0, false)
 	add_box_mat(root, Vector3(0, 0.07, 0), Vector3(size_xz.x - 0.3, 0.04, size_xz.y - 0.3), water_mat, false, 0.0, false)
 
 	# Pinggiran batu alam (model batu KayKit/Quaternius, visual saja seperti versi lama)
@@ -1355,9 +1393,11 @@ static func add_kitchen_counter_with_sink(parent: Node3D, pos: Vector3, length: 
 
 
 static func add_patterned_rug(parent: Node3D, pos: Vector3, size: Vector2, outer_col: Color, inner_col: Color) -> void:
-	add_box_mat(parent, Vector3(pos.x, 0.015, pos.z), Vector3(size.x, 0.025, size.y), get_fabric_material(outer_col), false, 0.0, false)
-	add_box_mat(parent, Vector3(pos.x, 0.022, pos.z), Vector3(size.x - 1.1, 0.02, size.y - 1.1), get_fabric_material(inner_col), false, 0.0, false)
-	add_box_mat(parent, Vector3(pos.x, 0.028, pos.z), Vector3(size.x * 0.45, 0.018, size.y * 0.45), get_fabric_material(outer_col.lightened(0.12)), false, 0.0, false)
+	var inner_size := size - Vector2(1.1, 1.1)
+	var center_size := size * 0.45
+	add_box_mat(parent, Vector3(pos.x, 0.015, pos.z), Vector3(size.x, 0.025, size.y), get_rug_material(outer_col, size), false, 0.0, false)
+	add_box_mat(parent, Vector3(pos.x, 0.022, pos.z), Vector3(inner_size.x, 0.02, inner_size.y), get_rug_material(inner_col, inner_size), false, 0.0, false)
+	add_box_mat(parent, Vector3(pos.x, 0.028, pos.z), Vector3(center_size.x, 0.018, center_size.y), get_rug_material(outer_col.lightened(0.12), center_size), false, 0.0, false)
 
 
 static func add_sofa(parent: Node3D, pos: Vector3, size: Vector3, color: Color, rot_y_deg: float = 0.0) -> Node3D:

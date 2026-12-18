@@ -23,6 +23,21 @@ const TAIL_SEGMENTS := 7
 const TAIL_SEG_LEN := 0.048
 const TAIL_REST := [1.22, -0.16, -0.2, -0.22, -0.22, -0.2, -0.16]
 
+# ---- model kucing ber-rig (utama). Bila file tidak ada, rig prosedural lama dipakai.
+# "Black Cat" oleh vinish.dev, CC BY 4.0, ditambah kalung lewat tools/cat/prepare_black_cat.py.
+const CAT_MODEL := "res://assets/characters/cat/black_cat.glb"
+const POSE_MODIFIER := preload("res://scripts/visual/cat_pose_modifier.gd")
+const SH_FUR_MODEL = preload("res://shaders/characters/cat_fur_model.gdshader")
+const SH_FUR_MODEL_SHELL = preload("res://shaders/characters/cat_fur_model_shell.gdshader")
+const SH_EYE_MODEL = preload("res://shaders/characters/cat_eye_model.gdshader")
+const MODEL_SCALE := 1.35            # model asli 24 cm di bahu; disamakan dengan ukuran kucing lama
+const MODEL_PITCH_H := 0.20          # tinggi titik putar pitch badan (ruang model, m)
+const BELL_SOCKET := Vector3(0.0, 0.14207, 0.12154)   # titik depan-bawah kalung (ruang model)
+const BELL_OUT := Vector3(0.0, -0.9185, 0.3953)       # arah keluar dari leher di titik itu
+const MENU_SCALE := 1.6
+const LEAP_T := 0.19                 # detik di klip Run saat kaki paling terentang
+const LOCO_POINTS := {"Idle": 0.0, "Walk": 0.7, "Trot": 2.0, "Run": 4.0}
+
 static var _meshes: Dictionary = {}
 static var _mats: Dictionary = {}
 
@@ -51,6 +66,18 @@ var _idle_time := 0.0
 var _base_body_y := 0.23
 var _leg_base_pos: Dictionary = {}
 
+var _model_mode := false
+var _model_pitch: Node3D
+var _anim_tree: AnimationTree
+var _pose: SkeletonModifier3D
+var _bell_mount: Node3D
+var _bell_hang: Node3D
+var _air := 0.0
+var _bell_ang := Vector2.ZERO
+var _bell_vel := Vector2.ZERO
+var _prev_root_pos := Vector3.ZERO
+var _prev_root_vel := Vector3.ZERO
+
 
 func _ready() -> void:
 	_body = get_node_or_null("BodyPivot") as Node3D
@@ -59,7 +86,11 @@ func _ready() -> void:
 	_head = _body.get_node_or_null("HeadPivot") as Node3D
 	_tail_pivot = _body.get_node_or_null("TailPivot") as Node3D
 	_base_body_y = _body.position.y
-	_build()
+	_model_mode = ResourceLoader.exists(CAT_MODEL)
+	if _model_mode:
+		_build_model()
+	else:
+		_build()
 	if Engine.is_editor_hint():
 		return
 	_player = get_parent() as CharacterBody3D
@@ -180,17 +211,17 @@ static func collar_material() -> Material:
 	if _mats.has("collar"):
 		return _mats["collar"]
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.86, 0.10, 0.11)
+	m.albedo_color = Color(0.74, 0.07, 0.08)
 	m.albedo_texture = _tex(TEX_COLLAR)
 	m.normal_enabled = m.albedo_texture != null
 	m.normal_texture = _tex(TEX_COLLAR_N)
 	m.normal_scale = 0.8
-	m.roughness = 0.62
+	m.roughness = 0.72
 	m.rim_enabled = true
-	m.rim = 0.3
+	m.rim = 0.25
 	m.emission_enabled = true
 	m.emission = Color(0.35, 0.02, 0.02)
-	m.emission_energy_multiplier = 0.25
+	m.emission_energy_multiplier = 0.12
 	_mats["collar"] = m
 	return m
 
@@ -310,6 +341,12 @@ func _build() -> void:
 		Vector3(0, 0.092, -0.170), Vector3(-0.62, 0, 0))
 	# lonceng menggantung di depan-bawah kalung (posisi dihitung di ruang BodyPivot agar tegak lurus gravitasi)
 	var bell := _add(_body, "Bell", null, Vector3(0, 0.030, -0.232))
+	_add_bell_parts(bell)
+	collar.set_meta("bell", bell)
+	_build_head_tail_legs(fur)
+
+
+func _add_bell_parts(bell: Node3D) -> void:
 	_add(bell, "BellBody", _sphere("bell_body", 0.021, gold_material(), 28), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.94, 1.0))
 	_add(bell, "BellRidge", _mesh("bell_ridge", func() -> Mesh:
 		var tm := TorusMesh.new()
@@ -333,8 +370,9 @@ func _build() -> void:
 		tm.ring_segments = 6
 		tm.material = gold_material()
 		return tm), Vector3(0, 0.024, 0.002), Vector3(0, 0, PI * 0.5), Vector3.ONE, false)
-	collar.set_meta("bell", bell)
 
+
+func _build_head_tail_legs(fur: Material) -> void:
 	# ---------------- kepala
 	if _head != null:
 		var hc := Vector3(0, 0.035, -0.030)
@@ -427,6 +465,9 @@ func _process(delta: float) -> void:
 
 func _animate(delta: float) -> void:
 	if _body == null:
+		return
+	if _model_mode:
+		_animate_model(delta)
 		return
 	_t += delta
 	var vel := Vector3.ZERO
@@ -562,3 +603,254 @@ func _animate(delta: float) -> void:
 	elif _head != null and _menu_mode:
 		# main_menu.gd menulis rotasi kepala tiap frame; kompensasi badan yang duduk tegak
 		_head.rotation.x += -0.38 * _sit
+
+
+# ================================================================== model ber-rig
+static func fur_model_material(fur_tex: Texture2D, fur_n: Texture2D) -> Material:
+	if _mats.has("fur_model"):
+		return _mats["fur_model"]
+	var strands := _tex(TEX_STRANDS)
+	var fm := ShaderMaterial.new()
+	fm.shader = SH_FUR_MODEL
+	fm.set_shader_parameter("fur_tex", fur_tex)
+	fm.set_shader_parameter("fur_normal", fur_n)
+	fm.set_shader_parameter("strands", strands if strands != null else fur_tex)
+	var shell := ShaderMaterial.new()
+	shell.shader = SH_FUR_MODEL_SHELL
+	shell.set_shader_parameter("strands", strands if strands != null else fur_tex)
+	fm.next_pass = shell
+	_mats["fur_model"] = fm
+	return fm
+
+
+static func _model_surface_material(src: Material) -> Material:
+	var key := "model_" + src.resource_name
+	if _mats.has(key):
+		return _mats[key]
+	var m: Material = src
+	if src.resource_name == "Eye_Gold" and src is StandardMaterial3D:
+		var em := ShaderMaterial.new()
+		em.shader = SH_EYE_MODEL
+		em.set_shader_parameter("iris_tex", (src as StandardMaterial3D).albedo_texture)
+		m = em
+	elif src is StandardMaterial3D:
+		var sm := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+		match src.resource_name:
+			"Nose":
+				# hidung kulit gelap agak lembap, bukan plastik mengilap
+				sm.albedo_color = Color(0.075, 0.058, 0.060)
+				sm.roughness = 0.42
+				sm.metallic_specular = 0.4
+			"Pad":
+				sm.albedo_color = Color(0.20, 0.12, 0.12)
+			"Whisker":
+				sm.roughness = 0.4
+		m = sm
+	_mats[key] = m
+	return m
+
+
+## Animasi satu pose (loop) yang diambil dari klip lain pada waktu t.
+static func _pose_animation(src: Animation, t: float) -> Animation:
+	var a := Animation.new()
+	a.length = 0.1
+	a.loop_mode = Animation.LOOP_LINEAR
+	for i in range(src.get_track_count()):
+		var type := src.track_get_type(i)
+		if type != Animation.TYPE_POSITION_3D and type != Animation.TYPE_ROTATION_3D and type != Animation.TYPE_SCALE_3D:
+			continue
+		var ni := a.add_track(type)
+		a.track_set_path(ni, src.track_get_path(i))
+		match type:
+			Animation.TYPE_POSITION_3D:
+				a.position_track_insert_key(ni, 0.0, src.position_track_interpolate(i, t))
+			Animation.TYPE_ROTATION_3D:
+				a.rotation_track_insert_key(ni, 0.0, src.rotation_track_interpolate(i, t))
+			Animation.TYPE_SCALE_3D:
+				a.scale_track_insert_key(ni, 0.0, src.scale_track_interpolate(i, t))
+	return a
+
+
+func _build_model() -> void:
+	_clear_generated(self)
+	var ps := load(CAT_MODEL) as PackedScene
+	if ps == null:
+		_model_mode = false
+		_build()
+		return
+	_model_pitch = _add(self, "CatPitch", null, Vector3(0, MODEL_PITCH_H * MODEL_SCALE, 0))
+	var model := ps.instantiate() as Node3D
+	model.name = "CatModel"
+	model.position = Vector3(0, -MODEL_PITCH_H * MODEL_SCALE, 0)
+	model.rotation = Vector3(0, PI, 0)      # model menghadap +Z, kucing game menghadap -Z
+	model.scale = Vector3.ONE * MODEL_SCALE
+	_model_pitch.add_child(model)
+	if not (get_parent() is CharacterBody3D):
+		# main menu: proporsi kucing asli berkepala kecil, jadi diperbesar agar tetap menonjol
+		# seperti maskot lama (kaki tetap menapak di titik yang sama)
+		_model_pitch.scale = Vector3.ONE * MENU_SCALE
+		_model_pitch.position.y = MODEL_PITCH_H * MODEL_SCALE * MENU_SCALE
+
+	var skels := model.find_children("*", "Skeleton3D", true, false)
+	var aps := model.find_children("*", "AnimationPlayer", true, false)
+	var skel: Skeleton3D = skels[0] as Skeleton3D if not skels.is_empty() else null
+	var ap: AnimationPlayer = aps[0] as AnimationPlayer if not aps.is_empty() else null
+	# ---- material: bulu shader sendiri, kalung kain merah, mata/hidung dipoles
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for s in range(mi.mesh.get_surface_count()):
+			var src := mi.mesh.surface_get_material(s)
+			if src == null:
+				continue
+			var mat: Material = null
+			match src.resource_name:
+				"Fur":
+					var sm := src as StandardMaterial3D
+					mat = fur_model_material(sm.albedo_texture, sm.normal_texture)
+				"Collar":
+					mat = collar_material()
+				_:
+					mat = _model_surface_material(src)
+			mi.set_surface_override_material(s, mat)
+
+	# ---- klip: loop + pose lompat (diambil dari klip Run saat kaki paling terentang)
+	if ap != null:
+		var lib := ap.get_animation_library("")
+		for n in ["Idle", "Walk", "Trot", "Run", "Sit"]:
+			if lib.has_animation(n):
+				lib.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+		if not lib.has_animation("Leap") and lib.has_animation("Run"):
+			lib.add_animation("Leap", _pose_animation(lib.get_animation("Run"), LEAP_T))
+		ap.stop()
+		_anim_tree = AnimationTree.new()
+		_anim_tree.name = "CatAnimTree"
+		var bt := AnimationNodeBlendTree.new()
+		var bs := AnimationNodeBlendSpace1D.new()
+		bs.min_space = 0.0
+		bs.max_space = 6.0
+		for k in LOCO_POINTS.keys():
+			var an := AnimationNodeAnimation.new()
+			an.animation = k
+			bs.add_blend_point(an, LOCO_POINTS[k], -1, StringName(k))
+		bt.add_node("loco", bs, Vector2(0, 0))
+		bt.add_node("speed", AnimationNodeTimeScale.new(), Vector2(200, 0))
+		var leap := AnimationNodeAnimation.new()
+		leap.animation = "Leap"
+		bt.add_node("leap", leap, Vector2(200, 150))
+		bt.add_node("air", AnimationNodeBlend2.new(), Vector2(400, 0))
+		var sit := AnimationNodeAnimation.new()
+		sit.animation = "Sit"
+		bt.add_node("sit_anim", sit, Vector2(400, 150))
+		bt.add_node("sit", AnimationNodeBlend2.new(), Vector2(600, 0))
+		bt.connect_node("speed", 0, "loco")
+		bt.connect_node("air", 0, "speed")
+		bt.connect_node("air", 1, "leap")
+		bt.connect_node("sit", 0, "air")
+		bt.connect_node("sit", 1, "sit_anim")
+		bt.connect_node("output", 0, "sit")
+		_anim_tree.tree_root = bt
+		model.add_child(_anim_tree)
+		_anim_tree.root_node = _anim_tree.get_path_to(model)
+		_anim_tree.anim_player = _anim_tree.get_path_to(ap)
+		_anim_tree.active = true
+		var start_sit := 0.0 if get_parent() is CharacterBody3D else 1.0
+		_anim_tree.set("parameters/sit/blend_amount", start_sit)
+		_sit = start_sit
+
+	if skel != null:
+		# ---- lapisan pose (kepala/ekor/telinga) di atas klip
+		_pose = POSE_MODIFIER.new()
+		_pose.name = "CatPose"
+		skel.add_child(_pose)
+		# ---- lonceng emas di depan-bawah kalung, ikut tulang leher
+		var neck := skel.find_bone("Neck1")
+		if neck >= 0:
+			var att := BoneAttachment3D.new()
+			att.name = "CollarBell"
+			att.bone_name = "Neck1"
+			skel.add_child(att)
+			_bell_mount = Node3D.new()
+			_bell_mount.name = "BellMount"
+			var sock := BELL_SOCKET + BELL_OUT.normalized() * 0.002
+			_bell_mount.transform = skel.get_bone_global_rest(neck).affine_inverse() * Transform3D(Basis.IDENTITY, sock)
+			att.add_child(_bell_mount)
+			_bell_hang = Node3D.new()
+			_bell_hang.name = "BellHang"
+			_bell_mount.add_child(_bell_hang)
+			var bell := _add(_bell_hang, "Bell", null, Vector3(0, -0.026, 0))
+			_add_bell_parts(bell)
+	model.set_meta("cat_gen", true)
+
+
+func _animate_model(delta: float) -> void:
+	_t += delta
+	var vel := Vector3.ZERO
+	var on_floor := true
+	var dead := false
+	var locked := false
+	if _player != null:
+		vel = _player.velocity
+		on_floor = _player.is_on_floor()
+		dead = _player.get("is_dead") == true
+		locked = _player.get("controls_locked") == true
+	var speed := Vector2(vel.x, vel.z).length()
+	var sit_target := 1.0 if (_menu_mode or (locked and on_floor and not dead and speed < 0.3)) else 0.0
+	_sit = move_toward(_sit, sit_target, delta * 2.0)
+	_dead = move_toward(_dead, 1.0 if dead else 0.0, delta * 8.0)
+	var air_target := 1.0 if (dead or not on_floor) else 0.0
+	_air = move_toward(_air, air_target, delta * (7.0 if air_target > _air else 9.0))
+	if speed < 0.15 and on_floor and not dead:
+		_idle_time += delta
+	else:
+		_idle_time = 0.0
+
+	if _anim_tree != null:
+		var e := _sit * _sit * (3.0 - 2.0 * _sit)
+		_anim_tree.set("parameters/loco/blend_position", speed)
+		# klip berjalan di tempat; laju dipercepat sedikit di kecepatan lari game (5,4 m/s)
+		_anim_tree.set("parameters/speed/scale", lerpf(1.0, 1.75, clampf((speed - 2.0) / 3.4, 0.0, 1.0)))
+		_anim_tree.set("parameters/air/blend_amount", _air)
+		_anim_tree.set("parameters/sit/blend_amount", e)
+
+	# pitch badan saat di udara (dari player_cat.gd), sisanya dari klip
+	if _model_pitch != null:
+		_model_pitch.rotation.x = _body.rotation.x * _air * (1.0 - _dead)
+
+	# kepala menoleh pelan saat diam lama (menu mengatur HeadPivot sendiri)
+	if _head != null and not _menu_mode:
+		var look := clampf((_idle_time - 1.5) * 0.5, 0.0, 1.0) * (1.0 - _dead)
+		_head.rotation.y = lerpf(_head.rotation.y, sin(_t * 0.6) * 0.35 * look, clampf(delta * 4.0, 0.0, 1.0))
+		_head.rotation.z = lerpf(_head.rotation.z, sin(_t * 0.9) * 0.08 * look, clampf(delta * 4.0, 0.0, 1.0))
+	if _pose != null:
+		if _head != null:
+			_pose.set("head_pitch", _head.rotation.x * 0.6)
+			_pose.set("head_yaw", _head.rotation.y)
+			_pose.set("head_roll", -_head.rotation.z)
+		if _tail_pivot != null:
+			_pose.set("tail_yaw", _tail_pivot.rotation.y * 0.55 * (1.0 - _sit * 0.4))
+			_pose.set("tail_lift", clampf(0.3 - _tail_pivot.rotation.x, -0.2, 0.8) * 0.7 * (1.0 - _sit) + _dead * 0.4)
+		_pose.set("ear_back", maxf(_dead, 0.25 if (not on_floor and vel.y < -1.0) else 0.0))
+
+	# lonceng: menggantung mengikuti gravitasi + ayunan pegas dari percepatan badan
+	if _bell_hang != null:
+		var gp := global_position
+		var v := (gp - _prev_root_pos) / maxf(delta, 0.0001)
+		var acc := (v - _prev_root_vel) / maxf(delta, 0.0001)
+		_prev_root_pos = gp
+		_prev_root_vel = v
+		var up_basis := global_transform.basis.orthonormalized()
+		if delta > 0.0 and acc.length() < 200.0:
+			var a_local := up_basis.inverse() * acc
+			_bell_vel += Vector2(-a_local.z, a_local.x) * 0.02 * delta
+		_bell_vel += (-_bell_ang * 140.0 - _bell_vel * 9.0) * delta
+		_bell_ang += _bell_vel * delta
+		_bell_ang = _bell_ang.clampf(-0.6, 0.6)
+		var hang := Basis.IDENTITY
+		if _dead < 0.5:
+			# ruang VisualRoot: lonceng tegak, sedikit condong ke depan supaya tidak masuk dada
+			hang = up_basis * Basis.from_euler(Vector3(0.28 + _bell_ang.x, 0.0, _bell_ang.y))
+		else:
+			hang = _bell_mount.global_transform.basis.orthonormalized()
+		var sc := _model_pitch.global_transform.basis.get_scale().x * 0.85
+		_bell_hang.global_basis = hang * Basis.from_scale(Vector3.ONE * sc)

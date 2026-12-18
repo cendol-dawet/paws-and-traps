@@ -54,6 +54,9 @@ script = ExtResource("2_tree_visual")
 model = "kay_Tree_1_A"
 world_height = 4.7
 yaw_deg = 35.0
+extra_models = Array[String](["kay_Bush_3_A", "kay_Bush_3_A", "kay_Bush_3_A", "kay_Rock_3_A", "kay_Rock_3_E", "kay_Bush_1_B"])
+extra_offsets = Array[Vector3]([Vector3(0.72, 0, 0.2), Vector3(-0.6, 0, 0.5), Vector3(-0.25, 0, -0.72), Vector3(0.45, 0.25, -0.55), Vector3(-0.7, 0.3, -0.25), Vector3(0.15, 0, 0.78)])
+extra_scales = Array[float]([1.05, 1.0, 1.1, 0.9, 0.7, 1.1])
 
 [node name="Hitbox" type="Area3D" parent="TreeCarrier"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
