@@ -1,6 +1,8 @@
 extends Node3D
 
 const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
+const WorldLook = preload("res://scripts/visual/world_look.gd")
+const NatureScatter = preload("res://scripts/visual/nature_scatter.gd")
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
 const ZONE_2_SCENE: String = "res://scenes/zone_2_garden.tscn"
 
@@ -21,10 +23,11 @@ func _ready() -> void:
 	GameManager.current_scene_path = "res://scenes/zone_1_street.tscn"
 	GameManager.initial_spawn_pos = spawn_point.global_position
 
-	directional_light.rotation_degrees = Vector3(-48.0, 35.0, 0.0)
-	directional_light.directional_shadow_max_distance = 45.0
+	# Pencahayaan & atmosfer sore terpadu (visual saja)
+	WorldLook.apply_outdoor($WorldEnvironment, directional_light)
 	grass_mesh.material_override = LevelPropKit.get_grass_material()
 	_build_zone_1_environment()
+	_build_zone_1_nature()
 
 	if GameManager.has_checkpoint:
 		var cp := GameManager.current_checkpoint_pos
@@ -47,7 +50,7 @@ func _ready() -> void:
 
 func _build_zone_1_environment() -> void:
 	var asphalt_mat := LevelPropKit.get_asphalt_material()
-	var stone_mat := LevelPropKit.get_stone_material(false)
+	var stone_mat := LevelPropKit.get_paving_material()  # trotoar paving beton
 	var stone_dark_mat := LevelPropKit.get_stone_material(true)
 	var line_col := Color(0.88, 0.84, 0.75)
 	var wall_tint := Color(0.85, 0.79, 0.69)
@@ -241,6 +244,30 @@ func _build_zone_1_environment() -> void:
 	LevelPropKit.add_mansion(level_props, Vector3(-11.5, 0, -36.0), Color(0.86, 0.79, 0.68), Color(0.74, 0.36, 0.24))
 	LevelPropKit.add_mansion(level_props, Vector3(52.0, 0, -38.0), Color(0.84, 0.78, 0.75), Color(0.38, 0.4, 0.46))
 	LevelPropKit.add_mansion(level_props, Vector3(25.5, 0, -68.5), Color(0.86, 0.81, 0.71), Color(0.74, 0.34, 0.24))
+
+
+func _build_zone_1_nature() -> void:
+	# Dekorasi alam otomatis (tanpa collision): bunga & rumput di kaki pagar semak,
+	# rumput halaman, batu kecil, daun gugur, dan pohon latar di balik pagar.
+	# Area trap & checkpoint otomatis dikosongkan supaya tanda bahaya tetap terlihat.
+	NatureScatter.scatter(self, level_props, {
+		"seed": 101,
+		"bounds": Rect2(Vector2(-16.0, -78.0), Vector2(68.0, 92.0)),
+		"spawn": spawn_point.global_position,
+		"lawn_density": 0.16,
+		"lawn_far_density": 0.05,
+		"lawn_band": 24,
+		"verge_density": 0.06,
+		"verge_on_floor": true,
+		"verge_floor_max": 0.3,
+		"verge_max": 0.6,
+		"rock_density": 0.002,
+		"far_tree_count": 34,
+		"far_tree_min_band": 10,
+		"far_tree_max_band": 60,
+		"falling_leaf_emitters": 8,
+		"trap_clear_radius": 2.0,
+	})
 
 
 func _unhandled_input(event: InputEvent) -> void:

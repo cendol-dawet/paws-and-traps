@@ -1,11 +1,14 @@
 extends RefCounted
 
-const WIND_GRASS_SHADER = preload("res://shaders/wind_grass.gdshader")
 const WATER_SHADER = preload("res://shaders/realistic_water.gdshader")
+const WATER_VEIL_SHADER = preload("res://shaders/water_veil.gdshader")
+const WOOD_FLOOR_SHADER = preload("res://shaders/interior/wood_floor.gdshader")
+const TILE_SHADER = preload("res://shaders/interior/ceramic_tile.gdshader")
+const RUG_SHADER = preload("res://shaders/interior/rug_fabric.gdshader")
+const NatureKit = preload("res://scripts/visual/nature_kit.gd")
 
 static var _mat_cache: Dictionary = {}
 static var _tex_mat_cache: Dictionary = {}
-static var _wind_grass_mat: ShaderMaterial = null
 static var _water_mat: ShaderMaterial = null
 
 
@@ -83,66 +86,24 @@ static func _build_noise_material(
 	return mat
 
 
-static func get_grass_material() -> StandardMaterial3D:
-	return _build_noise_material(
-		"grass_olive_soft",
-		Color(0.32, 0.49, 0.17),
-		Color(0.39, 0.56, 0.21),
-		Color(0.46, 0.63, 0.25),
-		FastNoiseLite.TYPE_SIMPLEX_SMOOTH,
-		0.032,
-		Vector3(0.24, 0.24, 0.24),
-		0.88,
-		1.2,
-		0.12,
-		17
-	)
+## Tanah rumput dunia (tekstur detail + variasi makro). Lihat scripts/visual/nature_kit.gd
+static func get_grass_material() -> Material:
+	return NatureKit.ground_material()
 
 
-static func get_asphalt_material() -> StandardMaterial3D:
-	return _build_noise_material(
-		"asphalt_soft",
-		Color(0.23, 0.22, 0.22),
-		Color(0.28, 0.27, 0.26),
-		Color(0.33, 0.31, 0.30),
-		FastNoiseLite.TYPE_SIMPLEX_SMOOTH,
-		0.055,
-		Vector3(0.5, 0.5, 0.5),
-		0.88,
-		1.6,
-		0.16,
-		33
-	)
+static func get_asphalt_material() -> Material:
+	return NatureKit.surface_material("asphalt", Color(1.0, 1.0, 1.0))
 
 
-static func get_stone_material(darker: bool = false) -> StandardMaterial3D:
+## Paving trotoar beton bersambungan
+static func get_paving_material() -> Material:
+	return NatureKit.surface_material("paving", Color(1.04, 1.02, 0.98))
+
+
+static func get_stone_material(darker: bool = false) -> Material:
 	if darker:
-		return _build_noise_material(
-			"stone_dark_soft",
-			Color(0.50, 0.46, 0.40),
-			Color(0.59, 0.54, 0.47),
-			Color(0.67, 0.62, 0.54),
-			FastNoiseLite.TYPE_SIMPLEX_SMOOTH,
-			0.045,
-			Vector3(0.42, 0.42, 0.42),
-			0.86,
-			1.8,
-			0.18,
-			44
-		)
-	return _build_noise_material(
-		"stone_light_soft",
-		Color(0.64, 0.59, 0.52),
-		Color(0.73, 0.68, 0.60),
-		Color(0.80, 0.75, 0.67),
-		FastNoiseLite.TYPE_SIMPLEX_SMOOTH,
-		0.04,
-		Vector3(0.4, 0.4, 0.4),
-		0.85,
-		1.6,
-		0.16,
-		41
-	)
+		return NatureKit.surface_material("stone", Color(1.02, 0.98, 0.9))
+	return NatureKit.surface_material("stone", Color(1.28, 1.22, 1.1))
 
 
 static func get_wall_plaster_material(base_tint: Color = Color(0.86, 0.81, 0.72)) -> StandardMaterial3D:
@@ -213,57 +174,28 @@ static func get_wood_plank_material(base_wood: Color = Color(0.68, 0.51, 0.34)) 
 	)
 
 
-static func get_bark_material() -> StandardMaterial3D:
-	return _build_noise_material(
-		"tree_bark_soft",
-		Color(0.32, 0.21, 0.12),
-		Color(0.42, 0.29, 0.17),
-		Color(0.50, 0.35, 0.21),
-		FastNoiseLite.TYPE_PERLIN,
-		0.06,
-		Vector3(1.8, 0.3, 1.8),
-		0.88,
-		2.8,
-		0.28,
-		121
-	)
+## Kulit kayu bertekstur (albedo + normal Quaternius CC0, triplanar object-space)
+static func get_bark_material() -> Material:
+	return NatureKit.kaykit_material(1)
 
 
-static func get_pine_foliage_material(bright: bool = false) -> StandardMaterial3D:
+## Dedaunan bertekstur (dipakai tanaman pot / mesh lama). Pagar semak memakai NatureKit.hedge_material().
+static func get_pine_foliage_material(bright: bool = false) -> Material:
+	var key := "foliage_%s" % str(bright)
+	if _tex_mat_cache.has(key):
+		return _tex_mat_cache[key]
+	var m := NatureKit.kaykit_material(0).duplicate() as ShaderMaterial
+	m.set_shader_parameter("leaf_tex_scale", 1.4)
+	m.set_shader_parameter("wind_strength", 0.0)
+	m.set_shader_parameter("flutter_strength", 0.0)
 	if bright:
-		return _build_noise_material(
-			"pine_foliage_bright_soft",
-			Color(0.31, 0.52, 0.18),
-			Color(0.39, 0.60, 0.22),
-			Color(0.48, 0.68, 0.27),
-			FastNoiseLite.TYPE_SIMPLEX_SMOOTH,
-			0.04,
-			Vector3(0.45, 0.45, 0.45),
-			0.84,
-			1.2,
-			0.12,
-			155
-		)
-	return _build_noise_material(
-		"pine_foliage_deep_soft",
-		Color(0.22, 0.41, 0.15),
-		Color(0.29, 0.50, 0.18),
-		Color(0.36, 0.58, 0.22),
-		FastNoiseLite.TYPE_SIMPLEX_SMOOTH,
-		0.04,
-		Vector3(0.45, 0.45, 0.45),
-		0.86,
-		1.2,
-		0.12,
-		151
-	)
+		m.set_shader_parameter("leaf_tint", Color(1.06, 1.06, 0.92))
+	_tex_mat_cache[key] = m
+	return m
 
 
 static func get_wind_grass_material() -> ShaderMaterial:
-	if _wind_grass_mat == null:
-		_wind_grass_mat = ShaderMaterial.new()
-		_wind_grass_mat.shader = WIND_GRASS_SHADER
-	return _wind_grass_mat
+	return NatureKit.grass_blade_material()
 
 
 static func get_water_material() -> ShaderMaterial:
@@ -273,6 +205,42 @@ static func get_water_material() -> ShaderMaterial:
 	return _water_mat
 
 
+static func _shader_mat(key: String, shader: Shader, params: Dictionary) -> ShaderMaterial:
+	if _tex_mat_cache.has(key):
+		return _tex_mat_cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	for k in params:
+		m.set_shader_parameter(k, params[k])
+	_tex_mat_cache[key] = m
+	return m
+
+
+## Lantai papan kayu interior (world-space, papan memanjang di sumbu Z)
+static func get_wood_floor_material(light: Color = Color(0.56, 0.41, 0.27), dark: Color = Color(0.34, 0.23, 0.14)) -> ShaderMaterial:
+	return _shader_mat("wood_floor_%s_%s" % [light.to_html(false), dark.to_html(false)], WOOD_FLOOR_SHADER,
+		{"wood_light": light, "wood_dark": dark})
+
+
+## Keramik lantai dengan nat, grid world 1 m
+static func get_tile_material(color: Color) -> ShaderMaterial:
+	return _shader_mat("tile_" + color.to_html(false), TILE_SHADER,
+		{"tile_color": color, "grout_color": color.darkened(0.38)})
+
+
+## Kain karpet tenun
+static func get_rug_material(color: Color, size_xz: Vector2 = Vector2.ZERO) -> ShaderMaterial:
+	var params := {"rug_color": color}
+	var key := "rug_" + color.to_html(false)
+	if size_xz != Vector2.ZERO:
+		params["rug_half"] = size_xz * 0.5
+		key += "_%.2fx%.2f" % [size_xz.x, size_xz.y]
+	return _shader_mat(key, RUG_SHADER, params)
+
+
+## Dipanggil oleh semua trap pohon di _ready(). Visual pohon kini dibangun oleh node TreeModel
+## (scripts/visual/trap_tree_visual.gd); fungsi ini tetap menangani mesh primitif lama (bila ada)
+## dan mengganti partikel kotak hijau menjadi daun sungguhan. Tidak menyentuh hitbox/timing.
 static func apply_tree_textures(root: Node) -> void:
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -282,6 +250,38 @@ static func apply_tree_textures(root: Node) -> void:
 			mi.material_override = get_pine_foliage_material(true)
 		elif mi.name.begins_with("ConeDeep") or mi.name.begins_with("CrownDeep") or mi.name.begins_with("Crown"):
 			mi.material_override = get_pine_foliage_material(false)
+	for n in root.find_children("*", "CPUParticles3D", true, false):
+		var p := n as CPUParticles3D
+		var pname := String(p.name)
+		if pname.begins_with("Leaf") or pname.begins_with("Trail") or pname.begins_with("Impact"):
+			p.mesh = get_leaf_particle_mesh()
+			p.angular_velocity_min = -280.0
+			p.angular_velocity_max = 280.0
+			p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func get_leaf_particle_mesh() -> Mesh:
+	if _mat_cache.has("_leaf_particle_mesh"):
+		return _mat_cache["_leaf_particle_mesh"]
+	# Daun hijau kecil dua sisi (quad ber-alpha) untuk percikan daun saat pohon trap beraksi
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.26, 0.16)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = NatureKit.tex("res://assets/nature/quaternius/textures/Leaves_NormalTree_C.png")
+	m.albedo_color = Color(1.0, 1.05, 0.85)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.4
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.7
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.uv1_scale = Vector3(0.45, 0.45, 1.0)
+	m.uv1_offset = Vector3(0.3, 0.32, 0.0)
+	if m.albedo_texture == null:
+		m.albedo_color = Color(0.36, 0.58, 0.2)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	qm.material = m
+	_mat_cache["_leaf_particle_mesh"] = qm
+	return qm
 
 
 static func add_box_mat(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, with_collider: bool = true, rot_y_deg: float = 0.0, cast_shadow: bool = true) -> Node3D:
@@ -316,15 +316,146 @@ static func add_box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, w
 	return add_box_mat(parent, pos, size, get_mat(color, roughness, metallic), with_collider, rot_y_deg, cast_shadow)
 
 
-static func add_trimmed_wall(parent: Node3D, pos: Vector3, size: Vector3, wall_tint: Color = Color(0.85, 0.79, 0.69), rot_y_deg: float = 0.0, wood_baseboard: bool = false) -> Node3D:
+static func add_trimmed_wall(parent: Node3D, pos: Vector3, size: Vector3, wall_tint: Color = Color(0.85, 0.79, 0.69), rot_y_deg: float = 0.0, wood_baseboard: bool = false, visual_top: float = 0.0, visual_openings: Array = [], wall_mat_override: Material = null) -> Node3D:
 	# Dinding bertekstur plester halus + trim atas + baseboard kayu (interior) atau plinth batu (eksterior)
-	var wall_mat := get_wall_plaster_material(wall_tint)
+	# Opsi tambahan (semua default mati → Zone 1 identik):
+	#   visual_top: puncak lapis visual tanpa collision (y dunia, parent di y 0)
+	#   visual_openings: bukaan di lapis visual, Vector4(pusat sepanjang sumbu panjang dinding (lokal), lebar, y bawah, y atas)
+	#   wall_mat_override: material dinding pengganti plester prosedural
+	var wall_mat: Material = wall_mat_override if wall_mat_override != null else get_wall_plaster_material(wall_tint)
 	var trim_mat := get_stone_material(false)
 	var base_mat := get_wood_plank_material(Color(0.42, 0.27, 0.16)) if wood_baseboard else trim_mat
 	var root := add_box_mat(parent, pos, size, wall_mat, true, rot_y_deg)
 	add_box_mat(root, Vector3(0, size.y * 0.5 + 0.07, 0), Vector3(size.x + 0.14, 0.14, size.z + 0.14), trim_mat, false, 0.0, false)
 	add_box_mat(root, Vector3(0, -size.y * 0.5 + 0.12, 0), Vector3(size.x + 0.1, 0.24, size.z + 0.1), base_mat, false, 0.0, false)
+	# Lapis visual opsional (default mati, Zone 1 tidak berubah): dinding tanpa collision dari puncak
+	# collider sampai visual_top (y dunia), setebal collider, ikut melempar bayangan.
+	var collider_top := pos.y + size.y * 0.5
+	if visual_top > collider_top + 0.01:
+		if visual_openings.is_empty():
+			var h := visual_top - collider_top
+			var upper := add_box_mat(root, Vector3(0, size.y * 0.5 + h * 0.5, 0), Vector3(size.x, h, size.z), wall_mat, false, 0.0, true)
+			upper.name = "Dinding_Visual"
+		else:
+			var upper_root := Node3D.new()
+			upper_root.name = "Dinding_Visual"
+			root.add_child(upper_root)
+			_add_wall_visual_with_openings(upper_root, pos.y, size, collider_top, visual_top, visual_openings, wall_mat)
 	return root
+
+
+## Lapis visual dinding dipotong-potong di sekitar bukaan (tanpa collision, melempar bayangan).
+static func _add_wall_visual_with_openings(holder: Node3D, center_y: float, size: Vector3, y_lo: float, y_hi: float, openings: Array, mat: Material) -> void:
+	var along_x := size.x >= size.z
+	var length := size.x if along_x else size.z
+	var thick := size.z if along_x else size.x
+	var ops := openings.duplicate()
+	ops.sort_custom(func(p: Vector4, q: Vector4) -> bool: return p.x < q.x)
+	var piece := func(a: float, b: float, ya: float, yb: float) -> void:
+		if b - a < 0.01 or yb - ya < 0.01:
+			return
+		var c := (a + b) * 0.5
+		var lp := Vector3(c, (ya + yb) * 0.5 - center_y, 0.0) if along_x else Vector3(0.0, (ya + yb) * 0.5 - center_y, c)
+		var sz := Vector3(b - a, yb - ya, thick) if along_x else Vector3(thick, yb - ya, b - a)
+		add_box_mat(holder, lp, sz, mat, false, 0.0, true)
+	var cursor := -length * 0.5
+	for op in ops:
+		var o: Vector4 = op
+		var a := clampf(o.x - o.y * 0.5, -length * 0.5, length * 0.5)
+		var b := clampf(o.x + o.y * 0.5, -length * 0.5, length * 0.5)
+		piece.call(cursor, a, y_lo, y_hi)
+		piece.call(a, b, y_lo, clampf(o.z, y_lo, y_hi))
+		piece.call(a, b, clampf(o.w, y_lo, y_hi), y_hi)
+		cursor = b
+	piece.call(cursor, length * 0.5, y_lo, y_hi)
+
+
+## --- Material PBR interior Zone 3 (Poly Haven CC0); fallback prosedural bila file tidak ada ---
+const INTERIOR_MAT_DIR := "res://assets/interior/materials/"
+
+
+static func _load_tex_or_null(path: String) -> Texture2D:
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## Lantai kayu Zone 3: oak_wood_planks, triplanar dunia (1 ulangan = 3.6 m, skala 3x dari 1.2 m nyata).
+## Mengembalikan null bila tekstur tidak ada → pemanggil memakai get_wood_floor_material().
+static func get_interior_floor_material() -> Material:
+	var key := "interior_floor_oak"
+	if _tex_mat_cache.has(key):
+		return _tex_mat_cache[key]
+	var d := INTERIOR_MAT_DIR + "oak_wood_planks/oak_wood_planks_"
+	var diff := _load_tex_or_null(d + "diff_2k.jpg")
+	if diff == null:
+		return null
+	var m := ORMMaterial3D.new()
+	m.albedo_texture = diff
+	m.orm_texture = _load_tex_or_null(d + "arm_2k.jpg")
+	var nor := _load_tex_or_null(d + "nor_gl_2k.jpg")
+	if nor != null:
+		m.normal_enabled = true
+		m.normal_texture = nor
+		m.normal_scale = 0.8
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 3.6
+	m.uv1_triplanar_sharpness = 4.0
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_tex_mat_cache[key] = m
+	return m
+
+
+## Dinding interior Zone 3: beige_wall_001 (albedo tekstur nyaris polos, jadi warna = tint ruangan;
+## relief dari normal + ARM). Fallback: get_wall_plaster_material(tint). Zone 1 tidak memakai ini.
+static func get_interior_wall_material(tint: Color) -> Material:
+	var key := "interior_wall_" + tint.to_html(false)
+	if _tex_mat_cache.has(key):
+		return _tex_mat_cache[key]
+	var d := INTERIOR_MAT_DIR + "beige_wall_001/beige_wall_001_"
+	var nor := _load_tex_or_null(d + "nor_gl_2k.jpg")
+	var arm := _load_tex_or_null(d + "arm_2k.jpg")
+	if nor == null or arm == null:
+		return get_wall_plaster_material(tint)
+	var m := ORMMaterial3D.new()
+	m.albedo_color = tint
+	m.orm_texture = arm
+	m.normal_enabled = true
+	m.normal_texture = nor
+	m.normal_scale = 1.0
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 4.5
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_tex_mat_cache[key] = m
+	return m
+
+
+## Muat scene model (glb/gltf) bila ada; bila tidak ada/gagal, panggil fallback (Callable → Node3D).
+## Tidak pernah melempar error dan selalu mengembalikan Node3D (pemanggil yang memasang ke parent).
+static func load_or_fallback(glb_path: String, fallback: Callable) -> Node3D:
+	if glb_path != "" and ResourceLoader.exists(glb_path):
+		var res := load(glb_path)
+		if res is PackedScene:
+			var inst := (res as PackedScene).instantiate()
+			if inst is Node3D:
+				return inst
+			if inst != null:
+				inst.free()
+	if fallback.is_valid():
+		var n: Variant = fallback.call()
+		if n is Node3D:
+			return n
+	return Node3D.new()
+
+
+## Skala seragam ~3x (dibatasi 2.5–3.5x, K2) untuk akar visual model. Jangan dipakai pada node
+## yang memuat CollisionShape3D (Jolt menolak skala pada body); collider dibuat terpisah.
+static func apply_visual_scale(visual_root: Node3D, factor: float = 3.0) -> void:
+	var f := clampf(factor, 2.5, 3.5)
+	if not visual_root.find_children("*", "CollisionShape3D", true, false).is_empty():
+		push_warning("apply_visual_scale: '%s' memuat CollisionShape3D, skala tidak diterapkan" % visual_root.name)
+		return
+	visual_root.scale = Vector3.ONE * f
 
 
 static func add_wall_painting(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0, art_color: Color = Color(0.32, 0.58, 0.72)) -> Node3D:
@@ -408,26 +539,40 @@ static func add_sphere(parent: Node3D, pos: Vector3, radius: float, height: floa
 	return mesh_inst
 
 
+## Pohon dekorasi: model KayKit yang SAMA dengan pohon trap (pemain tetap tidak bisa membedakan
+## mana pohon biasa dan mana yang jebakan). Collider batang identik dengan versi lama
+## (silinder r 0.36, tinggi 2.4, di y 1.2 x skala).
+const DECOR_TREE_MODELS := [
+	["kay_Tree_1_A", 4.7], ["kay_Tree_4_B", 7.2], ["kay_Tree_1_B", 5.1], ["kay_Tree_1_C", 6.4], ["kay_Tree_4_A", 6.2],
+]
+
+
 static func add_tree(parent: Node3D, pos: Vector3, scale_val: float = 1.0) -> Node3D:
-	# Model Pohon Pinus/Cemara Berlapis (4 susun kerucut lembut, serasi 100% dengan semua jebakan pohon!)
 	var root := Node3D.new()
+	root.name = "DecorTree"
 	root.position = pos
 	root.scale = Vector3.ONE * scale_val
 	parent.add_child(root)
 
-	var bark := get_bark_material()
-	var pine_deep := get_pine_foliage_material(false)
-	var pine_bright := get_pine_foliage_material(true)
+	var body := StaticBody3D.new()
+	body.position = Vector3(0, 1.2, 0)
+	var col := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.36
+	shape.height = 2.4
+	col.shape = shape
+	body.add_child(col)
+	root.add_child(body)
 
-	# Batang utama + pangkal akar melebar
-	add_cylinder_mat(root, Vector3(0, 0.22, 0), 0.34, 0.5, 0.44, bark, false)
-	add_cylinder_mat(root, Vector3(0, 1.2, 0), 0.2, 0.36, 2.4, bark, true)
-
-	# 4 Susun kerucut cemara berlapis
-	add_cylinder_mat(root, Vector3(0, 2.0, 0), 0.28, 1.62, 1.35, pine_deep, false)
-	add_cylinder_mat(root, Vector3(0, 2.85, 0), 0.22, 1.34, 1.28, pine_bright, false)
-	add_cylinder_mat(root, Vector3(0, 3.65, 0), 0.15, 1.02, 1.18, pine_deep, false)
-	add_cylinder_mat(root, Vector3(0, 4.4, 0), 0.04, 0.68, 1.05, pine_bright, false)
+	# Pilih model deterministik dari posisi -> variasi tanpa copy-paste, tetap stabil tiap run
+	var h := absi(int(pos.x * 7.0) * 31 + int(pos.z * 5.0) * 17)
+	var pick: Array = DECOR_TREE_MODELS[h % DECOR_TREE_MODELS.size()]
+	var model: String = pick[0]
+	var mi := NatureKit.make_model(model, 1.0, float(h % 360) * 0.0174533, true)
+	var mh := maxf(mi.mesh.get_aabb().end.y, 0.1)
+	var k := (float(pick[1]) * (0.94 + float(h % 13) * 0.01)) / mh
+	mi.scale = Vector3.ONE * k
+	root.add_child(mi)
 	return root
 
 
@@ -435,152 +580,137 @@ static func add_grass_tuft(parent: Node3D, pos: Vector3, scale_val: float = 1.0)
 	return add_grass_tufts_batch(parent, [pos], scale_val)
 
 
+## Helper: satu MultiMeshInstance3D untuk sekumpulan transform satu model.
+static func add_model_multimesh(parent: Node3D, model: String, xforms: Array, cast_shadow: bool = false, vis_range: float = 0.0) -> MultiMeshInstance3D:
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "MM_" + model
+	if xforms.is_empty():
+		parent.add_child(mmi)
+		return mmi
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = NatureKit.get_mesh(model)
+	mm.instance_count = xforms.size()
+	for i in range(xforms.size()):
+		mm.set_instance_transform(i, xforms[i])
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if vis_range > 0.0:
+		mmi.visibility_range_end = vis_range
+		mmi.visibility_range_end_margin = 2.0
+	parent.add_child(mmi)
+	return mmi
+
+
+static func _yaw_scale(yaw: float, sx: float, sy: float, sz: float) -> Basis:
+	return Basis(Vector3.UP, yaw).scaled(Vector3(sx, sy, sz))
+
+
 static func add_grass_tufts_batch(parent: Node3D, positions: Array, scale_val: float = 1.0) -> Node3D:
-	# Render seluruh helai rumput 3D bergoyang angin dalam 1 MultiMeshInstance3D (ShaderMaterial ringan, shadow OFF)
+	# Rumpun rumput tinggi bergoyang angin (helai prosedural instanced + tuft KayKit), shadow OFF.
 	var holder := Node3D.new()
+	holder.name = "GrassTufts"
 	parent.add_child(holder)
 	if positions.is_empty():
 		return holder
-
-	var blades := [
-		[Vector3(0.0, 0.23, 0.0), Vector3(5, 0, -4), 1.08],
-		[Vector3(0.14, 0.19, 0.08), Vector3(-14, 25, -18), 0.92],
-		[Vector3(-0.14, 0.20, 0.06), Vector3(-11, -30, 18), 0.95],
-		[Vector3(0.07, 0.18, -0.14), Vector3(16, 15, -10), 0.86],
-		[Vector3(-0.09, 0.17, -0.11), Vector3(14, -40, 15), 0.82],
-		[Vector3(0.20, 0.15, -0.05), Vector3(-8, 60, -24), 0.76],
-		[Vector3(-0.19, 0.16, -0.04), Vector3(10, -55, 22), 0.78],
-	]
-
-	var mm_inst := MultiMeshInstance3D.new()
-	mm_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mm_inst.material_override = get_wind_grass_material()
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.008
-	mesh.bottom_radius = 0.068
-	mesh.height = 0.46
-	mesh.radial_segments = 5
-	mesh.rings = 3
-	mm.mesh = mesh
-	mm.instance_count = positions.size() * blades.size()
-
-	var idx := 0
-	for p in positions:
-		var base_pos: Vector3 = p
-		for bd in blades:
-			var offset: Vector3 = bd[0] * scale_val
-			var rot_deg: Vector3 = bd[1]
-			var h_scale: float = float(bd[2]) * scale_val
-			var b := Basis.from_euler(Vector3(deg_to_rad(rot_deg.x), deg_to_rad(rot_deg.y), deg_to_rad(rot_deg.z)))
-			b = b.scaled(Vector3(scale_val, h_scale, scale_val))
-			mm.set_instance_transform(idx, Transform3D(b, base_pos + offset))
-			idx += 1
-
-	mm_inst.multimesh = mm
-	holder.add_child(mm_inst)
+	var blades: Array = []
+	var tufts: Array = []
+	var rng := RandomNumberGenerator.new()
+	for pi in range(positions.size()):
+		var base_pos: Vector3 = positions[pi]
+		rng.seed = hash(Vector2i(int(base_pos.x * 10.0), int(base_pos.z * 10.0)))
+		for k in range(5):
+			var a := rng.randf() * TAU
+			var r := rng.randf_range(0.0, 0.32) * scale_val
+			var p := base_pos + Vector3(cos(a) * r, -0.01, sin(a) * r)
+			var h := rng.randf_range(0.32, 0.52) * scale_val
+			var w := rng.randf_range(0.9, 1.3) * scale_val
+			blades.append(Transform3D(_yaw_scale(rng.randf() * TAU, w, h, w), p))
+		if rng.randf() < 0.55:
+			var s := rng.randf_range(0.4, 0.55) * scale_val
+			tufts.append(Transform3D(_yaw_scale(rng.randf() * TAU, s, s, s), base_pos + Vector3(rng.randf_range(-0.15, 0.15), -0.02, rng.randf_range(-0.15, 0.15))))
+	add_model_multimesh(holder, "grass_tall", blades, false, 40.0)
+	add_model_multimesh(holder, "kay_Grass_2_B", tufts, false, 40.0)
 	return holder
 
 
 static func add_cobble_path_batch(parent: Node3D, positions: Array, path_radius: float = 1.25) -> Node3D:
-	# Batu pijakan taman (flagstones / stepping stones) abu-abu hangat tertanam rapi langsung di atas rumput!
+	# Batu pijakan taman: model batu jalan Quaternius (CC0) bertekstur batu terpadu, tertanam rata di rumput.
+	# Visual saja (tanpa collision) seperti versi lama; tinggi tetap rendah (~2-4 cm di atas tanah).
 	var holder := Node3D.new()
+	holder.name = "StonePath"
 	parent.add_child(holder)
 	if positions.is_empty():
 		return holder
 
 	var stone_offsets := [
-		[Vector3(-0.34, 0.022, -0.26), Vector3(0.56, 1.0, 0.44), 14.0],
-		[Vector3(0.38, 0.022, -0.20), Vector3(0.50, 1.0, 0.42), -16.0],
-		[Vector3(-0.26, 0.022, 0.34), Vector3(0.52, 1.0, 0.44), 22.0],
-		[Vector3(0.34, 0.022, 0.30), Vector3(0.46, 1.0, 0.48), -10.0],
-		[Vector3(0.02, 0.024, 0.02), Vector3(0.44, 1.0, 0.40), 32.0],
+		[Vector3(-0.34, 0.0, -0.26), 0.56, 14.0],
+		[Vector3(0.38, 0.0, -0.20), 0.50, -16.0],
+		[Vector3(-0.26, 0.0, 0.34), 0.52, 22.0],
+		[Vector3(0.34, 0.0, 0.30), 0.48, -10.0],
+		[Vector3(0.02, 0.0, 0.02), 0.44, 32.0],
 	]
-	var stone_colors := [
-		Color(0.62, 0.59, 0.54), Color(0.56, 0.53, 0.49), Color(0.66, 0.63, 0.57),
-		Color(0.52, 0.50, 0.46), Color(0.60, 0.57, 0.52)
-	]
-
-	var stone_inst := MultiMeshInstance3D.new()
-	stone_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var stone_mm := MultiMesh.new()
-	stone_mm.transform_format = MultiMesh.TRANSFORM_3D
-	stone_mm.use_colors = true
-	var stone_mesh := CylinderMesh.new()
-	stone_mesh.top_radius = 0.72
-	stone_mesh.bottom_radius = 0.78
-	stone_mesh.height = 0.05
-	stone_mesh.radial_segments = 7
-	stone_mesh.rings = 1
-	var stone_mat := StandardMaterial3D.new()
-	stone_mat.vertex_color_use_as_albedo = true
-	stone_mat.roughness = 0.88
-	stone_mesh.material = stone_mat
-	stone_mm.mesh = stone_mesh
-	stone_mm.instance_count = positions.size() * stone_offsets.size()
-
-	var idx := 0
+	var models := ["quat_RockPath_Round_Small_1", "quat_RockPath_Round_Small_2", "quat_RockPath_Round_Small_3"]
+	var per_model: Dictionary = {}
+	for m in models:
+		per_model[m] = []
+	var centers: Array = []
 	for pi in range(positions.size()):
 		var p: Vector3 = positions[pi]
 		var rot_base := float((pi * 37) % 360)
 		var base_rot := Basis(Vector3.UP, deg_to_rad(rot_base))
 		for si in range(stone_offsets.size()):
 			var off: Vector3 = base_rot * (stone_offsets[si][0] * (path_radius / 1.25))
-			var sc: Vector3 = stone_offsets[si][1] * (path_radius / 1.25)
+			var sc: float = float(stone_offsets[si][1]) * (path_radius / 1.25) * 1.25
 			var yaw := deg_to_rad(float(stone_offsets[si][2]) + rot_base)
-			var b := Basis(Vector3.UP, yaw).scaled(Vector3(sc.x, 1.0, sc.z))
-			stone_mm.set_instance_transform(idx, Transform3D(b, Vector3(p.x + off.x, off.y, p.z + off.z)))
-			stone_mm.set_instance_color(idx, stone_colors[(pi + si) % stone_colors.size()])
-			idx += 1
-
-	stone_inst.multimesh = stone_mm
-	holder.add_child(stone_inst)
+			var model: String = models[(pi + si) % models.size()]
+			# tinggi batu ~0.11 -> skala Y kecil supaya tetap rata seperti flagstone lama
+			var xf := Transform3D(_yaw_scale(yaw, sc, 0.45, sc), Vector3(p.x + off.x, -0.015, p.z + off.z))
+			(per_model[model] as Array).append(xf)
+			centers.append(xf)
+	var path_mat := get_path_stone_material()
+	for m in models:
+		var mmi := add_model_multimesh(holder, m, per_model[m], false, 0.0)
+		mmi.material_override = path_mat
+		# scatter rumput/bunga menjauh dari batu pijakan supaya jalur tetap terbaca
+		mmi.set_meta("scatter_block_radius", 0.85 * (path_radius / 1.25))
 	return holder
 
 
+## Batu pijakan terang hangat (kontras jelas terhadap rumput, seperti versi lama yang krem)
+static func get_path_stone_material() -> Material:
+	if _tex_mat_cache.has("path_stone"):
+		return _tex_mat_cache["path_stone"]
+	var m := NatureKit.kaykit_material(2).duplicate() as ShaderMaterial
+	m.set_shader_parameter("rock_tint", Color(1.55, 1.48, 1.34))
+	m.set_shader_parameter("moss_amount", 0.12)
+	m.set_shader_parameter("rock_tex_scale", 0.8)
+	_tex_mat_cache["path_stone"] = m
+	return m
+
+
 static func add_flowers_batch(parent: Node3D, positions: Array) -> void:
+	# Petak bunga: grup bunga Quaternius (CC0) + rumput, satu palet warna sore.
 	if positions.is_empty():
 		return
 	add_grass_tufts_batch(parent, positions, 0.78)
-
-	# Bunga kecil lucu warna ungu, kuning cerah, putih krem, & pink lembut (bukan bola besar!)
-	var colors := [
-		Color(0.68, 0.42, 0.86), Color(0.98, 0.82, 0.24),
-		Color(0.96, 0.94, 0.86), Color(0.94, 0.52, 0.66), Color(0.96, 0.76, 0.22)
-	]
-	var offsets := [
-		Vector3(-0.28, 0.14, -0.16), Vector3(0.24, 0.16, -0.14),
-		Vector3(0.04, 0.15, 0.26), Vector3(-0.18, 0.13, 0.22), Vector3(0.16, 0.12, 0.08)
-	]
-
-	var mm_inst := MultiMeshInstance3D.new()
-	mm_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.085
-	mesh.height = 0.12
-	mesh.radial_segments = 8
-	mesh.rings = 4
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.68
-	mesh.material = mat
-	mm.mesh = mesh
-	mm.instance_count = positions.size() * offsets.size()
-
-	var idx := 0
+	var flower_models := ["quat_Flower_3_Group", "quat_Flower_4_Group", "quat_Flower_3_Single", "quat_Flower_4_Single"]
+	var per_model: Dictionary = {}
+	for m in flower_models:
+		per_model[m] = []
+	var clover: Array = []
 	for pi in range(positions.size()):
 		var base_pos: Vector3 = positions[pi]
-		for oi in range(offsets.size()):
-			mm.set_instance_transform(idx, Transform3D(Basis.IDENTITY, base_pos + offsets[oi]))
-			mm.set_instance_color(idx, colors[(oi + pi) % colors.size()])
-			idx += 1
-
-	mm_inst.multimesh = mm
-	parent.add_child(mm_inst)
+		for k in range(3):
+			var m: String = flower_models[(pi + k) % flower_models.size()]
+			var a := float(pi * 2.1 + k * 2.4)
+			var off := Vector3(cos(a), 0.0, sin(a)) * (0.18 + 0.1 * float(k))
+			var s := 0.2 + 0.03 * float((pi + k) % 3)
+			(per_model[m] as Array).append(Transform3D(_yaw_scale(a * 1.3, s, s, s), base_pos + off + Vector3(0, -0.02, 0)))
+		clover.append(Transform3D(_yaw_scale(float(pi), 0.35, 0.3, 0.35), base_pos + Vector3(0.1, -0.02, -0.12)))
+	for m in flower_models:
+		add_model_multimesh(parent, m, per_model[m], false, 45.0)
+	add_model_multimesh(parent, "quat_Clover_1", clover, false, 40.0)
 
 
 static func add_signpost_arrow(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> Node3D:
@@ -644,11 +774,62 @@ static func add_decoy_gate(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0,
 
 
 static func add_hedge(parent: Node3D, pos: Vector3, size: Vector3, bright: bool = false) -> Node3D:
-	var mat_main := get_pine_foliage_material(bright)
-	var mat_top := get_pine_foliage_material(true)
-	var h := add_box_mat(parent, pos, size, mat_main, true)
-	add_box_mat(h, Vector3(0, size.y * 0.5 + 0.05, 0), Vector3(size.x - 0.14, 0.12, size.z - 0.14), mat_top, false)
-	return h
+	# Collider kotak identik dengan versi lama; visual = semak rimbun membulat (shader hedge).
+	var body := StaticBody3D.new()
+	body.name = "Hedge"
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	col.shape = shape
+	body.add_child(col)
+
+	var mesh_inst := MeshInstance3D.new()
+	mesh_inst.name = "HedgeMesh"
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var seg := 0.3
+	mesh.subdivide_width = clampi(int(size.x / seg), 2, 140)
+	mesh.subdivide_height = clampi(int(size.y / seg), 2, 16)
+	mesh.subdivide_depth = clampi(int(size.z / seg), 2, 140)
+	mesh_inst.mesh = mesh
+	mesh_inst.material_override = NatureKit.hedge_material(bright)
+	mesh_inst.set_instance_shader_parameter("half_size", size * 0.5)
+	mesh_inst.extra_cull_margin = 0.4
+	body.add_child(mesh_inst)
+
+	body.position = pos
+	parent.add_child(body)
+	return body
+
+
+## Batu taman ber-collider. Collider = CylinderShape3D(radius, height) di `center`, identik dengan
+## add_cylinder_mat(..., with_collider=true) versi lama; hanya visualnya yang menjadi batu alami.
+static func add_garden_boulder(parent: Node3D, center: Vector3, radius: float, height: float) -> Node3D:
+	var body := StaticBody3D.new()
+	body.name = "GardenBoulder"
+	var col := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = radius
+	sh.height = height
+	col.shape = sh
+	body.add_child(col)
+	body.position = center
+	parent.add_child(body)
+	# Rock_2_C: ~1.3 x 1.33 x 1.3 -> diskalakan agar mengisi tapak collider
+	var model := "kay_Rock_2_C"
+	var mi := NatureKit.make_model(model, 1.0, center.x * 1.7 + center.z, true)
+	var aabb := mi.mesh.get_aabb()
+	var sx := (radius * 2.05) / maxf(aabb.size.x, 0.1)
+	var sz := (radius * 2.05) / maxf(aabb.size.z, 0.1)
+	var sy := (height * 1.05) / maxf(aabb.end.y, 0.1)
+	mi.scale = Vector3(sx, sy, sz)
+	mi.position = Vector3(0, -height * 0.5 - 0.02, 0)
+	body.add_child(mi)
+	# rumput & tanaman kecil di kaki batu
+	var tuft := NatureKit.make_model("quat_Grass_Wispy_Short", 0.32, center.z, false)
+	tuft.position = Vector3(radius * 0.75, -height * 0.5, radius * 0.4)
+	body.add_child(tuft)
+	return body
 
 
 static func add_wooden_arch(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> Node3D:
@@ -744,16 +925,29 @@ static func add_planter_pot(parent: Node3D, pos: Vector3) -> Node3D:
 	col.position = Vector3(0, 0.8, 0)
 	root.add_child(col)
 
-	add_cylinder(root, Vector3(0, 0.4, 0), 0.68, 0.52, 0.8, Color(0.76, 0.4, 0.24), false, 0.78)
-	var foliage := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.65
-	sm.height = 1.1
-	sm.material = get_pine_foliage_material(true)
-	foliage.mesh = sm
-	foliage.position = Vector3(0, 1.05, 0)
-	root.add_child(foliage)
+	# Pot terakota bertekstur + bibir pot + tanah, ditanami semak bulat KayKit & bunga Quaternius
+	var clay := get_terracotta_material()
+	add_cylinder_mat(root, Vector3(0, 0.38, 0), 0.66, 0.5, 0.76, clay, false)
+	add_cylinder_mat(root, Vector3(0, 0.78, 0), 0.72, 0.7, 0.1, clay, false)
+	add_cylinder_mat(root, Vector3(0, 0.8, 0), 0.62, 0.62, 0.06, NatureKit.surface_material("dirt"), false, false)
+	var bush := NatureKit.make_model("kay_Bush_1_D", 0.82, float(int(absf(pos.x * 13.0)) % 6), true)
+	bush.position = Vector3(0, 0.74, 0)
+	root.add_child(bush)
+	var fl := NatureKit.make_model("quat_Flower_4_Group", 0.2, 0.7, false)
+	fl.position = Vector3(0.28, 0.78, 0.22)
+	root.add_child(fl)
 	return root
+
+
+static func get_terracotta_material() -> Material:
+	if _tex_mat_cache.has("terracotta"):
+		return _tex_mat_cache["terracotta"]
+	var m := NatureKit.surface_material("stone", Color(1.35, 0.78, 0.52)).duplicate() as ShaderMaterial
+	m.set_shader_parameter("tile_size", 1.4)
+	m.set_shader_parameter("normal_strength", 0.45)
+	m.set_shader_parameter("macro_contrast", 0.1)
+	_tex_mat_cache["terracotta"] = m
+	return m
 
 
 static func add_street_lamp(parent: Node3D, pos: Vector3) -> Node3D:
@@ -816,11 +1010,8 @@ static func add_bench(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> N
 
 
 static func add_flowers(parent: Node3D, pos: Vector3, seed_offset: int = 0) -> void:
-	var colors := [Color(0.92, 0.44, 0.56), Color(0.96, 0.8, 0.26), Color(0.42, 0.68, 0.92), Color(0.92, 0.54, 0.26)]
-	var offsets := [Vector3(-0.35, 0.16, -0.2), Vector3(0.28, 0.18, -0.15), Vector3(0.05, 0.16, 0.32), Vector3(-0.22, 0.15, 0.28)]
-	add_grass_tuft(parent, pos, 0.85)
-	for i in range(offsets.size()):
-		add_sphere(parent, pos + offsets[i], 0.2, 0.28, colors[(i + seed_offset) % colors.size()], 0.65)
+	# Satu petak bunga (versi tunggal dari add_flowers_batch)
+	add_flowers_batch(parent, [pos + Vector3(0.01 * float(seed_offset), 0.0, 0.0)])
 
 
 static func add_mansion(parent: Node3D, pos: Vector3, wall_color: Color, roof_color: Color, size: Vector3 = Vector3(9.5, 6.8, 12.0)) -> Node3D:
@@ -945,7 +1136,7 @@ static func add_fountain(parent: Node3D, pos: Vector3) -> Node3D:
 	veil_mesh.cap_top = false
 	veil_mesh.cap_bottom = false
 	veil_mesh.radial_segments = 20
-	veil_mesh.material = get_mat(Color(0.42, 0.84, 0.92, 0.42), 0.06, 0.08, 0.15, true)
+	veil_mesh.material = _shader_mat("water_veil", WATER_VEIL_SHADER, {"veil_height": veil_mesh.height})
 	var veil := MeshInstance3D.new()
 	veil.mesh = veil_mesh
 	veil.position = Vector3(0, 1.32, 0)
@@ -1097,9 +1288,25 @@ static func add_pond(parent: Node3D, pos: Vector3, radius: float = 2.8) -> Node3
 	add_cylinder_mat(root, Vector3(0, 0.05, 0), radius + 0.36, radius + 0.42, 0.1, get_stone_material(true), false, false)
 	add_cylinder_mat(root, Vector3(0, 0.03, 0), radius, radius, 0.04, get_mat(Color(0.24, 0.26, 0.22), 0.92), false, false)
 	add_cylinder_mat(root, Vector3(0, 0.095, 0), radius, radius, 0.04, get_water_material(), false, false)
-	add_cylinder(root, Vector3(-radius * 0.4, 0.125, 0.35), 0.4, 0.4, 0.03, Color(0.28, 0.56, 0.22), false, 0.78, 0.0, false)
-	add_cylinder(root, Vector3(radius * 0.35, 0.125, -0.4), 0.34, 0.34, 0.03, Color(0.32, 0.60, 0.25), false, 0.78, 0.0, false)
-	add_sphere(root, Vector3(-radius * 0.4 + 0.08, 0.17, 0.36), 0.09, 0.11, Color(0.96, 0.68, 0.78), 0.55, 0.0, false)
+	_add_lily_pads(root, [Vector3(-radius * 0.4, 0.125, 0.35), Vector3(radius * 0.35, 0.125, -0.4)])
+	# batu & tanaman di bibir kolam (visual saja)
+	var rim_pts: Array = []
+	for i in range(10):
+		var a := TAU * float(i) / 10.0 + 0.2
+		rim_pts.append(Vector3(cos(a), 0.0, sin(a)) * (radius + 0.3))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var rocks: Array = []
+	var plants: Array = []
+	for i in range(rim_pts.size()):
+		var p: Vector3 = rim_pts[i]
+		var s := rng.randf_range(0.45, 0.7)
+		rocks.append(Transform3D(_yaw_scale(rng.randf() * TAU, s, s * 0.6, s), p + Vector3(0, -0.05, 0)))
+		if i % 2 == 0:
+			var ps := rng.randf_range(0.3, 0.4)
+			plants.append(Transform3D(_yaw_scale(rng.randf() * TAU, ps, ps * 1.1, ps), p * 1.18))
+	add_model_multimesh(root, "kay_Rock_2_B", rocks, true, 60.0)
+	add_model_multimesh(root, "quat_Grass_Wispy_Short", plants, false, 45.0)
 	return root
 
 
@@ -1112,36 +1319,77 @@ static func add_garden_lake(parent: Node3D, pos: Vector3, size_xz: Vector2 = Vec
 	var water_mat := get_water_material()
 
 	# Dasar danau gelap terlihat samar di balik air semi-transparan + permukaan air shader luas
-	add_box_mat(root, Vector3(0, 0.015, 0), Vector3(size_xz.x, 0.03, size_xz.y), get_mat(Color(0.18, 0.22, 0.20), 0.94), false, 0.0, false)
+	# warna lumpur berlumut: sisi box ini terlihat di sela batu tepi, jadi jangan abu-abu gelap
+	add_box_mat(root, Vector3(0, 0.015, 0), Vector3(size_xz.x, 0.03, size_xz.y), get_mat(Color(0.23, 0.21, 0.13), 0.94), false, 0.0, false)
 	add_box_mat(root, Vector3(0, 0.07, 0), Vector3(size_xz.x - 0.3, 0.04, size_xz.y - 0.3), water_mat, false, 0.0, false)
 
-	# Pinggiran batu alam mengelilingi tepian danau
+	# Pinggiran batu alam (model batu KayKit/Quaternius, visual saja seperti versi lama)
 	var hx := size_xz.x * 0.5
 	var hz := size_xz.y * 0.5
-	for i in range(9):
-		var t := -1.0 + 2.0 * (float(i) / 8.0)
-		var r_sz := 0.48 + float(i % 3) * 0.14
-		add_cylinder_mat(root, Vector3(t * (hx - 0.2), 0.18, -hz + 0.1), r_sz * 0.85, r_sz, 0.36, stone_dark, false, false)
-		add_cylinder_mat(root, Vector3(t * (hx - 0.2), 0.18, hz - 0.1), r_sz * 0.85, r_sz, 0.36, stone_dark, false, false)
-	for j in range(6):
-		var t := -0.85 + 1.7 * (float(j) / 5.0)
-		var r_sz := 0.50 + float(j % 2) * 0.16
-		add_cylinder_mat(root, Vector3(-hx + 0.1, 0.18, t * (hz - 0.2)), r_sz * 0.85, r_sz, 0.36, stone_dark, false, false)
-		add_cylinder_mat(root, Vector3(hx - 0.1, 0.18, t * (hz - 0.2)), r_sz * 0.85, r_sz, 0.36, stone_dark, false, false)
+	var edge_pts: Array = []
+	for i in range(13):
+		var t := -1.0 + 2.0 * (float(i) / 12.0)
+		edge_pts.append(Vector3(t * (hx - 0.2), 0.0, -hz + 0.1))
+		edge_pts.append(Vector3(t * (hx - 0.2), 0.0, hz - 0.1))
+	for j in range(9):
+		var t := -0.85 + 1.7 * (float(j) / 8.0)
+		edge_pts.append(Vector3(-hx + 0.1, 0.0, t * (hz - 0.2)))
+		edge_pts.append(Vector3(hx - 0.1, 0.0, t * (hz - 0.2)))
+	_add_shoreline(root, edge_pts, Vector2(hx, hz))
 
-	# Beberapa daun teratai (lily pads) & bunga teratai mengapung di permukaan danau
+	# Daun teratai bertekstur & bunga teratai mengapung di permukaan danau
 	var pads := [
 		Vector3(-3.8, 0.105, -2.4), Vector3(-2.6, 0.105, -1.8), Vector3(-4.2, 0.105, 1.9),
 		Vector3(0.8, 0.105, -3.1), Vector3(2.2, 0.105, 2.4), Vector3(3.6, 0.105, 1.6),
 		Vector3(-0.6, 0.105, 0.9), Vector3(4.5, 0.105, -1.8)
 	]
+	_add_lily_pads(root, pads)
+	return root
+
+
+static func _add_lily_pads(root: Node3D, pads: Array) -> void:
+	var pad_mat := get_pine_foliage_material(true)
 	for idx in range(pads.size()):
 		var pad_p: Vector3 = pads[idx]
 		var r_pad := 0.36 + float(idx % 3) * 0.08
-		add_cylinder(root, pad_p, r_pad, r_pad, 0.03, Color(0.27, 0.56, 0.21), false, 0.78, 0.0, false)
+		var pad := add_cylinder_mat(root, pad_p, r_pad, r_pad, 0.03, pad_mat, false, false)
+		pad.rotation.y = float(idx) * 1.3
 		if idx % 3 == 0:
-			add_sphere(root, pad_p + Vector3(0.06, 0.06, 0.04), 0.1, 0.12, Color(0.98, 0.72, 0.82), 0.5, 0.0, false)
-	return root
+			var lotus := NatureKit.make_model("quat_Flower_3_Single", 0.12, float(idx), false)
+			lotus.position = pad_p + Vector3(0.06, -0.08, 0.04)
+			root.add_child(lotus)
+
+
+## Tepi air: batu bulat KayKit + batu medium Quaternius, rumput tepi air, tanaman & semak rendah.
+static func _add_shoreline(root: Node3D, pts: Array, half: Vector2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242 + pts.size()
+	var rocks := {"kay_Rock_2_B": [], "kay_Rock_2_C": [], "quat_Rock_Medium_1": [], "quat_Rock_Medium_2": []}
+	var rock_keys := rocks.keys()
+	var reeds: Array = []
+	var plants: Array = []
+	var low_bush: Array = []
+	for i in range(pts.size()):
+		var p: Vector3 = pts[i]
+		var key: String = rock_keys[i % rock_keys.size()]
+		var s := rng.randf_range(0.55, 0.85) if key.begins_with("kay_") else rng.randf_range(0.2, 0.3)
+		(rocks[key] as Array).append(Transform3D(_yaw_scale(rng.randf() * TAU, s, s * rng.randf_range(0.55, 0.8), s), p + Vector3(0, -0.06, 0)))
+		# arah keluar dari danau -> tanaman di sisi darat batu
+		var out := Vector3(signf(p.x) if absf(absf(p.x) - (half.x - 0.1)) < 0.3 else 0.0, 0.0, signf(p.z) if absf(absf(p.z) - (half.y - 0.1)) < 0.3 else 0.0).normalized()
+		var land := p + out * rng.randf_range(0.55, 0.9) + Vector3(rng.randf_range(-0.3, 0.3), 0.0, rng.randf_range(-0.3, 0.3))
+		var rs := rng.randf_range(0.32, 0.45)
+		reeds.append(Transform3D(_yaw_scale(rng.randf() * TAU, rs, rs * 1.2, rs), land + Vector3(0, -0.02, 0)))
+		if i % 2 == 0:
+			var ps := rng.randf_range(0.35, 0.5)
+			plants.append(Transform3D(_yaw_scale(rng.randf() * TAU, ps, ps, ps), land + out * 0.35))
+		if i % 3 == 1:
+			var bs := rng.randf_range(0.5, 0.7)
+			low_bush.append(Transform3D(_yaw_scale(rng.randf() * TAU, bs, bs, bs), land + out * 0.6))
+	for k in rocks.keys():
+		add_model_multimesh(root, k, rocks[k], true, 80.0)
+	add_model_multimesh(root, "quat_Grass_Wispy_Short", reeds, false, 50.0)
+	add_model_multimesh(root, "quat_Plant_1", plants, false, 50.0)
+	add_model_multimesh(root, "kay_Bush_3_A", low_bush, true, 60.0)
 
 
 static func add_wood_fence(parent: Node3D, pos: Vector3, length: float, rot_y_deg: float = 0.0) -> Node3D:
@@ -1276,9 +1524,11 @@ static func add_kitchen_counter_with_sink(parent: Node3D, pos: Vector3, length: 
 
 
 static func add_patterned_rug(parent: Node3D, pos: Vector3, size: Vector2, outer_col: Color, inner_col: Color) -> void:
-	add_box_mat(parent, Vector3(pos.x, 0.015, pos.z), Vector3(size.x, 0.025, size.y), get_fabric_material(outer_col), false, 0.0, false)
-	add_box_mat(parent, Vector3(pos.x, 0.022, pos.z), Vector3(size.x - 1.1, 0.02, size.y - 1.1), get_fabric_material(inner_col), false, 0.0, false)
-	add_box_mat(parent, Vector3(pos.x, 0.028, pos.z), Vector3(size.x * 0.45, 0.018, size.y * 0.45), get_fabric_material(outer_col.lightened(0.12)), false, 0.0, false)
+	var inner_size := size - Vector2(1.1, 1.1)
+	var center_size := size * 0.45
+	add_box_mat(parent, Vector3(pos.x, 0.015, pos.z), Vector3(size.x, 0.025, size.y), get_rug_material(outer_col, size), false, 0.0, false)
+	add_box_mat(parent, Vector3(pos.x, 0.022, pos.z), Vector3(inner_size.x, 0.02, inner_size.y), get_rug_material(inner_col, inner_size), false, 0.0, false)
+	add_box_mat(parent, Vector3(pos.x, 0.028, pos.z), Vector3(center_size.x, 0.018, center_size.y), get_rug_material(outer_col.lightened(0.12), center_size), false, 0.0, false)
 
 
 static func add_sofa(parent: Node3D, pos: Vector3, size: Vector3, color: Color, rot_y_deg: float = 0.0) -> Node3D:

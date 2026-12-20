@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/traps/ground_popup_tree_trap.gd" id="1_ground_tree_script"]
+[ext_resource type="Script" path="res://scripts/visual/trap_tree_visual.gd" id="2_tree_visual"]
 
 [sub_resource type="CylinderShape3D" id="Shape_trigger"]
 height = 2.4
@@ -11,67 +12,19 @@ height = 4.2
 radius = 1.25
 
 [sub_resource type="StandardMaterial3D" id="Mat_patch"]
-albedo_color = Color(0.28, 0.27, 0.26, 0.35)
 transparency = 1
+albedo_color = Color(0.28, 0.27, 0.26, 0.35)
 roughness = 0.92
 
 [sub_resource type="StandardMaterial3D" id="Mat_dirt"]
 albedo_color = Color(0.45, 0.32, 0.2, 1)
 roughness = 0.92
 
-[sub_resource type="StandardMaterial3D" id="Mat_trunk"]
-albedo_color = Color(0.41, 0.27, 0.16, 1)
-roughness = 0.88
-
-[sub_resource type="StandardMaterial3D" id="Mat_foliage_deep"]
-albedo_color = Color(0.25, 0.48, 0.17, 1)
-roughness = 0.84
-
-[sub_resource type="StandardMaterial3D" id="Mat_foliage_bright"]
-albedo_color = Color(0.35, 0.57, 0.2, 1)
-roughness = 0.82
-
 [sub_resource type="CylinderMesh" id="Mesh_dirt_ring"]
 material = SubResource("Mat_patch")
 top_radius = 0.72
 bottom_radius = 0.74
 height = 0.01
-
-[sub_resource type="CylinderMesh" id="Mesh_root_flare"]
-material = SubResource("Mat_trunk")
-top_radius = 0.34
-bottom_radius = 0.5
-height = 0.44
-
-[sub_resource type="CylinderMesh" id="Mesh_trunk"]
-material = SubResource("Mat_trunk")
-top_radius = 0.2
-bottom_radius = 0.36
-height = 2.4
-
-[sub_resource type="CylinderMesh" id="Mesh_cone_1"]
-material = SubResource("Mat_foliage_deep")
-top_radius = 0.28
-bottom_radius = 1.62
-height = 1.35
-
-[sub_resource type="CylinderMesh" id="Mesh_cone_2"]
-material = SubResource("Mat_foliage_bright")
-top_radius = 0.22
-bottom_radius = 1.34
-height = 1.28
-
-[sub_resource type="CylinderMesh" id="Mesh_cone_3"]
-material = SubResource("Mat_foliage_deep")
-top_radius = 0.15
-bottom_radius = 1.02
-height = 1.18
-
-[sub_resource type="CylinderMesh" id="Mesh_cone_4"]
-material = SubResource("Mat_foliage_bright")
-top_radius = 0.04
-bottom_radius = 0.68
-height = 1.05
 
 [sub_resource type="BoxMesh" id="Mesh_dirt_clod"]
 material = SubResource("Mat_dirt")
@@ -96,29 +49,14 @@ mesh = SubResource("Mesh_dirt_ring")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -4.8, 0)
 visible = false
 
-[node name="RootFlare" type="MeshInstance3D" parent="TreeCarrier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, 0)
-mesh = SubResource("Mesh_root_flare")
-
-[node name="Trunk" type="MeshInstance3D" parent="TreeCarrier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
-mesh = SubResource("Mesh_trunk")
-
-[node name="ConeDeep1" type="MeshInstance3D" parent="TreeCarrier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
-mesh = SubResource("Mesh_cone_1")
-
-[node name="ConeBright2" type="MeshInstance3D" parent="TreeCarrier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.85, 0)
-mesh = SubResource("Mesh_cone_2")
-
-[node name="ConeDeep3" type="MeshInstance3D" parent="TreeCarrier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.65, 0)
-mesh = SubResource("Mesh_cone_3")
-
-[node name="ConeBright4" type="MeshInstance3D" parent="TreeCarrier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, 0)
-mesh = SubResource("Mesh_cone_4")
+[node name="TreeModel" type="Node3D" parent="TreeCarrier"]
+script = ExtResource("2_tree_visual")
+model = "kay_Tree_1_A"
+world_height = 4.7
+yaw_deg = 35.0
+extra_models = Array[String](["kay_Bush_3_A", "kay_Bush_3_A", "kay_Bush_3_A", "kay_Rock_3_A", "kay_Rock_3_E", "kay_Bush_1_B"])
+extra_offsets = Array[Vector3]([Vector3(0.72, 0, 0.2), Vector3(-0.6, 0, 0.5), Vector3(-0.25, 0, -0.72), Vector3(0.45, 0.25, -0.55), Vector3(-0.7, 0.3, -0.25), Vector3(0.15, 0, 0.78)])
+extra_scales = Array[float]([1.05, 1.0, 1.1, 0.9, 0.7, 1.1])
 
 [node name="Hitbox" type="Area3D" parent="TreeCarrier"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
