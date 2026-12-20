@@ -70,7 +70,7 @@ Konvensi uji yang dirujuk di setiap task:
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 3. Tahap 2 — Arsitektur & cahaya
-  - [ ] 3.1 Buat `QualityPreset`
+  - [x] 3.1 Buat `QualityPreset`
     - File baru: `scripts/visual/quality_preset.gd` (`class_name QualityPreset`, static; bukan autoload agar `project.godot` tidak berubah)
     - `enum Preset { HIGH, FALLBACK }`; `detect_from_name(adapter: String) -> Preset` (NVIDIA/GeForce/RTX → HIGH, lainnya FALLBACK); `detect()` memakai `RenderingServer.get_video_adapter_name()` dan menghormati override user arg `--quality=high|fallback`
     - Tidak menyentuh fisika dan tidak menulis section `[rendering]`/D3D12
@@ -79,52 +79,52 @@ Konvensi uji yang dirujuk di setiap task:
   - [ ]\* 3.2 Unit test `QualityPreset.detect_from_name`
     - Skrip `d:\tmp\paws_tools\test_quality_preset.gd`: "NVIDIA GeForce RTX 3060" → HIGH, "Intel(R) Iris(R) Xe Graphics" → FALLBACK, "" → FALLBACK, "AMD Radeon" → FALLBACK
     - _Requirements: 7.1_
-  - [ ] 3.3 Perluas `WorldLook.apply_indoor` dengan parameter preset
+  - [x] 3.3 Perluas `WorldLook.apply_indoor` dengan parameter preset
     - File: `scripts/visual/world_look.gd`; signature `apply_indoor(world_env, sun, preset := QualityPreset.Preset.FALLBACK)`
     - Cache `Environment` per preset (sekarang satu `_indoor_env`). HIGH: SDFGI (`sdfgi_use_occlusion = true`, `sdfgi_read_sky_light = false`), volumetric fog tipis, SSAO, SSIL. FALLBACK: SDFGI/fog/SSIL off, SSAO radius kecil. Ambient sumber warna (bukan sky). Tonemap tetap Filmic dengan white point sama seperti Zone 1–2; eksposur tetap per preset, tanpa auto exposure
     - Hanya `get_indoor_environment()` yang berubah, sehingga Zone 1–2 tidak terpengaruh
     - Uji: import sehat; screenshot Zone 2 satu titik identik dengan before; luminans kucing di spawn Zone 3 ±15% dari akhir Zone 2 di kedua preset
     - _Requirements: 7.1, 7.3, 7.4_
-  - [ ] 3.4 Pakai preset di Zone 3
+  - [x] 3.4 Pakai preset di Zone 3
     - File: `scripts/zone_3_house.gd` (`_ready()`): `var preset := QualityPreset.detect()`, teruskan ke `WorldLook.apply_indoor` dan simpan untuk builder berikutnya
     - Uji: screenshot ruang tamu dengan `--quality=high` dan `--quality=fallback`
     - _Requirements: 7.1_
-  - [ ] 3.5 Material PBR lantai kayu dan dinding plester
+  - [x] 3.5 Material PBR lantai kayu dan dinding plester
     - Unduh `oak_wood_planks` (atau `laminate_floor_02`) dan `beige_wall_001` (atau `plastered_wall_04`) resolusi 1k–2k ke `assets/interior/materials/<id>/`
     - File: `scripts/level_prop_kit.gd` fungsi baru khusus interior (mis. `get_interior_wall_material()`), sehingga `get_wall_plaster_material` dan Zone 1 tidak berubah; lantai di `scripts/zone_3_house.gd` (`_ready()`)
     - Fallback bila file tidak ada: shader `shaders/interior/wood_floor.gdshader` dan `get_wall_plaster_material`
     - CREDITS: entri untuk kedua material
     - Uji: import sehat; screenshot ruang tamu; rename sementara folder asset → scene tetap jalan dengan fallback
     - _Requirements: 3.1, 8.1, 8.2, 8.3, 8.4_
-  - [ ] 3.6 Detail setinggi mata: wainscoting, skirting, outlet, bayangan kontak, crown molding
+  - [x] 3.6 Detail setinggi mata: wainscoting, skirting, outlet, bayangan kontak, crown molding
     - File: `scripts/zone_3_house.gd`, fungsi baru `_build_crown_and_baseboard()`
     - Prioritas detail di 0–3.2 m: panel kayu wainscoting di bawah chair rail, skirting ±0.35 m, outlet listrik (pelat ±0.24×0.36 m di y ≈ 0.9 m) rata dinding, decal gelap lembut di bawah perabot sebagai bayangan kontak. Crown molding sederhana di y ≈ 8 m. Semuanya tanpa collider
     - Uji: screenshot ruang tamu dan lorong pada pitch default
     - _Requirements: 3.1, 3.2_
-  - [ ] 3.7 Bukaan jendela besar dan backdrop luar
+  - [x] 3.7 Bukaan jendela besar dan backdrop luar
     - File: `scripts/level_prop_kit.gd` (opsi bukaan pada lapis visual) dan `scripts/zone_3_house.gd`
     - Buat bukaan di lapis `Dinding_Visual` (di atas 3.2 m, collider tidak disentuh) minimal satu per ruangan yang menghadap matahari; di belakangnya kartu emissive backdrop dari HDRI Poly Haven (`rosendal_park_sunset`/`rooitou_park`/`sisulu`) di `assets/interior/backdrop/`
     - Fallback: kartu warna gradien sore prosedural
     - CREDITS: entri HDRI yang dipakai
     - Uji: screenshot 10 titik; pastikan bukaan tidak memperlihatkan background langit
     - _Requirements: 3.3, 4.1, 8.3, 8.4_
-  - [ ] 3.8 Arah matahari dan bayangan interior
+  - [x] 3.8 Arah matahari dan bayangan interior
     - File: `scenes/zone_3_house.tscn` (transform `DirectionalLight3D`, warna tetap ±1.0, 0.89, 0.71); bayangan plafon/`Dinding_Visual` sudah ON sejak Tahap 1
     - Sinar masuk lewat bukaan jendela dan pintu teras, membentuk kolam cahaya di lantai ruang tamu dan ruang akhir (ruang akhir: kolam cahaya jatuh di area kardus, lihat task 7.4)
     - FALLBACK: 2–3 OmniLight hangat tanpa bayangan, energi rendah, di dekat kolam sinar sebagai _fake bounce_
     - Uji: screenshot ruang tamu dan ruang akhir di kedua preset; kolam cahaya dan bayangan terbaca, tanpa garis cahaya bocor di sambungan
     - _Requirements: 3.3_
-  - [ ] 3.9 God rays dan debu
+  - [x] 3.9 God rays dan debu
     - File: `scripts/zone_3_house.gd`
     - HIGH: `FogVolume` di volume berkas jendela + `GPUParticles3D` dust motes. FALLBACK: mesh cone/billboard transparan emissive + partikel ringan atau off
     - Uji: screenshot ruang tamu di kedua preset
     - _Requirements: 3.3, 7.1_
-  - [ ] 3.10 ReflectionProbe per ruangan
+  - [x] 3.10 ReflectionProbe per ruangan
     - File: `scripts/zone_3_house.gd`, fungsi baru `_place_reflection_probes()`
     - HIGH: satu probe per ruangan (`interior = true`, update ONCE). FALLBACK: satu probe atau off
     - Uji: screenshot dapur dan ruang akhir
     - _Requirements: 7.1_
-  - [ ] 3.11 Pola `LevelPropKit.load_or_fallback`
+  - [x] 3.11 Pola `LevelPropKit.load_or_fallback`
     - File: `scripts/level_prop_kit.gd`; `static func load_or_fallback(glb_path: String, fallback: Callable) -> Node3D` sesuai design; tidak pernah melempar dan selalu mengembalikan `Node3D`
     - Helper skala uniform (~3×, rentang 2.5–3.5×) diterapkan ke anak visual, bukan node ber-shape (jebakan Jolt)
     - Uji: import sehat
@@ -133,7 +133,7 @@ Konvensi uji yang dirujuk di setiap task:
     - **Property 6: Degradasi anggun saat aset hilang**
     - Skrip `d:\tmp\paws_tools\test_fallback.gd`: panggil `load_or_fallback` dengan path yang tidak ada dan path valid; hasil selalu `Node3D`, log tanpa `SCRIPT ERROR`
     - **Validates: Requirements 8.4**
-  - [ ] 3.13 Lampu gantung per ruangan
+  - [x] 3.13 Lampu gantung per ruangan
     - Unduh `Chandelier_03` atau `modern_ceiling_lamp_01` ke `assets/interior/models/<id>/` (`hanging_industrial_lamp` dicoret, aturan gaya §6 rencana)
     - File: `scripts/zone_3_house.gd`, fungsi baru `_place_ceiling_lights()` memakai `load_or_fallback` (fallback lampu prosedural), digantung dari plafon dengan cahaya hangat lembut; titik terendah lampu jauh di atas jalur kamera
     - CREDITS: entri model lampu

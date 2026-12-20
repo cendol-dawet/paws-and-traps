@@ -316,9 +316,13 @@ static func add_box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, w
 	return add_box_mat(parent, pos, size, get_mat(color, roughness, metallic), with_collider, rot_y_deg, cast_shadow)
 
 
-static func add_trimmed_wall(parent: Node3D, pos: Vector3, size: Vector3, wall_tint: Color = Color(0.85, 0.79, 0.69), rot_y_deg: float = 0.0, wood_baseboard: bool = false, visual_top: float = 0.0) -> Node3D:
+static func add_trimmed_wall(parent: Node3D, pos: Vector3, size: Vector3, wall_tint: Color = Color(0.85, 0.79, 0.69), rot_y_deg: float = 0.0, wood_baseboard: bool = false, visual_top: float = 0.0, visual_openings: Array = [], wall_mat_override: Material = null) -> Node3D:
 	# Dinding bertekstur plester halus + trim atas + baseboard kayu (interior) atau plinth batu (eksterior)
-	var wall_mat := get_wall_plaster_material(wall_tint)
+	# Opsi tambahan (semua default mati → Zone 1 identik):
+	#   visual_top: puncak lapis visual tanpa collision (y dunia, parent di y 0)
+	#   visual_openings: bukaan di lapis visual, Vector4(pusat sepanjang sumbu panjang dinding (lokal), lebar, y bawah, y atas)
+	#   wall_mat_override: material dinding pengganti plester prosedural
+	var wall_mat: Material = wall_mat_override if wall_mat_override != null else get_wall_plaster_material(wall_tint)
 	var trim_mat := get_stone_material(false)
 	var base_mat := get_wood_plank_material(Color(0.42, 0.27, 0.16)) if wood_baseboard else trim_mat
 	var root := add_box_mat(parent, pos, size, wall_mat, true, rot_y_deg)
@@ -328,10 +332,130 @@ static func add_trimmed_wall(parent: Node3D, pos: Vector3, size: Vector3, wall_t
 	# collider sampai visual_top (y dunia), setebal collider, ikut melempar bayangan.
 	var collider_top := pos.y + size.y * 0.5
 	if visual_top > collider_top + 0.01:
-		var h := visual_top - collider_top
-		var upper := add_box_mat(root, Vector3(0, size.y * 0.5 + h * 0.5, 0), Vector3(size.x, h, size.z), wall_mat, false, 0.0, true)
-		upper.name = "Dinding_Visual"
+		if visual_openings.is_empty():
+			var h := visual_top - collider_top
+			var upper := add_box_mat(root, Vector3(0, size.y * 0.5 + h * 0.5, 0), Vector3(size.x, h, size.z), wall_mat, false, 0.0, true)
+			upper.name = "Dinding_Visual"
+		else:
+			var upper_root := Node3D.new()
+			upper_root.name = "Dinding_Visual"
+			root.add_child(upper_root)
+			_add_wall_visual_with_openings(upper_root, pos.y, size, collider_top, visual_top, visual_openings, wall_mat)
 	return root
+
+
+## Lapis visual dinding dipotong-potong di sekitar bukaan (tanpa collision, melempar bayangan).
+static func _add_wall_visual_with_openings(holder: Node3D, center_y: float, size: Vector3, y_lo: float, y_hi: float, openings: Array, mat: Material) -> void:
+	var along_x := size.x >= size.z
+	var length := size.x if along_x else size.z
+	var thick := size.z if along_x else size.x
+	var ops := openings.duplicate()
+	ops.sort_custom(func(p: Vector4, q: Vector4) -> bool: return p.x < q.x)
+	var piece := func(a: float, b: float, ya: float, yb: float) -> void:
+		if b - a < 0.01 or yb - ya < 0.01:
+			return
+		var c := (a + b) * 0.5
+		var lp := Vector3(c, (ya + yb) * 0.5 - center_y, 0.0) if along_x else Vector3(0.0, (ya + yb) * 0.5 - center_y, c)
+		var sz := Vector3(b - a, yb - ya, thick) if along_x else Vector3(thick, yb - ya, b - a)
+		add_box_mat(holder, lp, sz, mat, false, 0.0, true)
+	var cursor := -length * 0.5
+	for op in ops:
+		var o: Vector4 = op
+		var a := clampf(o.x - o.y * 0.5, -length * 0.5, length * 0.5)
+		var b := clampf(o.x + o.y * 0.5, -length * 0.5, length * 0.5)
+		piece.call(cursor, a, y_lo, y_hi)
+		piece.call(a, b, y_lo, clampf(o.z, y_lo, y_hi))
+		piece.call(a, b, clampf(o.w, y_lo, y_hi), y_hi)
+		cursor = b
+	piece.call(cursor, length * 0.5, y_lo, y_hi)
+
+
+## --- Material PBR interior Zone 3 (Poly Haven CC0); fallback prosedural bila file tidak ada ---
+const INTERIOR_MAT_DIR := "res://assets/interior/materials/"
+
+
+static func _load_tex_or_null(path: String) -> Texture2D:
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## Lantai kayu Zone 3: oak_wood_planks, triplanar dunia (1 ulangan = 3.6 m, skala 3x dari 1.2 m nyata).
+## Mengembalikan null bila tekstur tidak ada → pemanggil memakai get_wood_floor_material().
+static func get_interior_floor_material() -> Material:
+	var key := "interior_floor_oak"
+	if _tex_mat_cache.has(key):
+		return _tex_mat_cache[key]
+	var d := INTERIOR_MAT_DIR + "oak_wood_planks/oak_wood_planks_"
+	var diff := _load_tex_or_null(d + "diff_2k.jpg")
+	if diff == null:
+		return null
+	var m := ORMMaterial3D.new()
+	m.albedo_texture = diff
+	m.orm_texture = _load_tex_or_null(d + "arm_2k.jpg")
+	var nor := _load_tex_or_null(d + "nor_gl_2k.jpg")
+	if nor != null:
+		m.normal_enabled = true
+		m.normal_texture = nor
+		m.normal_scale = 0.8
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 3.6
+	m.uv1_triplanar_sharpness = 4.0
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_tex_mat_cache[key] = m
+	return m
+
+
+## Dinding interior Zone 3: beige_wall_001 (albedo tekstur nyaris polos, jadi warna = tint ruangan;
+## relief dari normal + ARM). Fallback: get_wall_plaster_material(tint). Zone 1 tidak memakai ini.
+static func get_interior_wall_material(tint: Color) -> Material:
+	var key := "interior_wall_" + tint.to_html(false)
+	if _tex_mat_cache.has(key):
+		return _tex_mat_cache[key]
+	var d := INTERIOR_MAT_DIR + "beige_wall_001/beige_wall_001_"
+	var nor := _load_tex_or_null(d + "nor_gl_2k.jpg")
+	var arm := _load_tex_or_null(d + "arm_2k.jpg")
+	if nor == null or arm == null:
+		return get_wall_plaster_material(tint)
+	var m := ORMMaterial3D.new()
+	m.albedo_color = tint
+	m.orm_texture = arm
+	m.normal_enabled = true
+	m.normal_texture = nor
+	m.normal_scale = 1.0
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 4.5
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_tex_mat_cache[key] = m
+	return m
+
+
+## Muat scene model (glb/gltf) bila ada; bila tidak ada/gagal, panggil fallback (Callable → Node3D).
+## Tidak pernah melempar error dan selalu mengembalikan Node3D (pemanggil yang memasang ke parent).
+static func load_or_fallback(glb_path: String, fallback: Callable) -> Node3D:
+	if glb_path != "" and ResourceLoader.exists(glb_path):
+		var res := load(glb_path)
+		if res is PackedScene:
+			var inst := (res as PackedScene).instantiate()
+			if inst is Node3D:
+				return inst
+			if inst != null:
+				inst.free()
+	if fallback.is_valid():
+		var n: Variant = fallback.call()
+		if n is Node3D:
+			return n
+	return Node3D.new()
+
+
+## Skala seragam ~3x (dibatasi 2.5–3.5x, K2) untuk akar visual model. Jangan dipakai pada node
+## yang memuat CollisionShape3D (Jolt menolak skala pada body); collider dibuat terpisah.
+static func apply_visual_scale(visual_root: Node3D, factor: float = 3.0) -> void:
+	var f := clampf(factor, 2.5, 3.5)
+	if not visual_root.find_children("*", "CollisionShape3D", true, false).is_empty():
+		push_warning("apply_visual_scale: '%s' memuat CollisionShape3D, skala tidak diterapkan" % visual_root.name)
+		return
+	visual_root.scale = Vector3.ONE * f
 
 
 static func add_wall_painting(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0, art_color: Color = Color(0.32, 0.58, 0.72)) -> Node3D:

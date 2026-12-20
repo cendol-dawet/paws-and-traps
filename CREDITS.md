@@ -27,6 +27,38 @@ Aset pihak ketiga yang dipakai di game ini. Semua diunduh pada 17 Desember 2026.
 - Model yang dipakai (22): Flower_3_Group, Flower_3_Single, Flower_4_Group, Flower_4_Single, Bush_Common_Flowers, Fern_1, Plant_1, Plant_7, Clover_1, Grass_Wispy_Short, Mushroom_Common, Rock_Medium_1, Rock_Medium_2, Pebble_Round_1, Pebble_Round_2, Pebble_Round_3, RockPath_Round_Small_1, RockPath_Round_Small_2, RockPath_Round_Small_3, RockPath_Round_Wide, CommonTree_1, CommonTree_3.
 - Tekstur dari pack yang sama (6, di `assets/nature/quaternius/textures/`), termasuk tekstur kulit kayu dan daun.
 
+## Aset interior Zone 3 (Poly Haven, CC0)
+
+Semua diunduh 20 Desember 2026 dari Poly Haven. Lisensi CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/ (atribusi tidak wajib, tetap dicatat). Bila file tidak ada, game memakai fallback prosedural yang disebut di tiap entri.
+
+### Chandelier 03 (`Chandelier_03`) — Kirill Sannikov
+
+- Sumber: https://polyhaven.com/a/Chandelier_03 (glTF 1k)
+- Dipakai sebagai: lampu gantung ruang tamu, dapur, kamar jebakan, ruang akhir (skala 2.8x)
+- Path lokal: `assets/interior/models/Chandelier_03/`
+- Fallback: lampu gantung prosedural (`_make_fallback_chandelier()` di `scripts/zone_3_house.gd`)
+
+### Oak Wood Planks (`oak_wood_planks`) — Dimitrios Savva
+
+- Sumber: https://polyhaven.com/a/oak_wood_planks (diffuse, normal GL, ARM, 2k)
+- Dipakai sebagai: lantai kayu Zone 3
+- Path lokal: `assets/interior/materials/oak_wood_planks/`
+- Fallback: shader `shaders/interior/wood_floor.gdshader` (`LevelPropKit.get_wood_floor_material()`)
+
+### Beige Wall 001 (`beige_wall_001`) — Dimitrios Savva, Rico Cilliers
+
+- Sumber: https://polyhaven.com/a/beige_wall_001 (normal GL, ARM, 2k; warna dari tint ruangan, diffuse tidak dipakai)
+- Dipakai sebagai: dinding, header pintu, dan plafon Zone 3
+- Path lokal: `assets/interior/materials/beige_wall_001/`
+- Fallback: `LevelPropKit.get_wall_plaster_material()`
+
+### Rosendal Park Sunset (`rosendal_park_sunset`) — Dimitrios Savva, Jarod Guest
+
+- Sumber: https://polyhaven.com/a/rosendal_park_sunset (HDRI 2k)
+- Dipakai sebagai: pemandangan luar di balik jendela Zone 3 (shader `shaders/interior/window_backdrop.gdshader`)
+- Path lokal: `assets/interior/backdrop/rosendal_park_sunset_2k.hdr`
+- Fallback: gradien langit sore prosedural di shader yang sama
+
 ## Tekstur dan shader buatan sendiri
 
 - Tekstur di `assets/textures/` (aspal, paving, tanah, rumput, batu, pagar semak, kanopi, bulu, kalung, noise) dibuat secara prosedural oleh `tools/texture_gen/generate_textures.py`.

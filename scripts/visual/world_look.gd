@@ -14,7 +14,7 @@ const SUN_ENERGY := 1.55
 const HAZE_COLOR := Color(0.93, 0.83, 0.68)
 
 static var _outdoor_env: Environment = null
-static var _indoor_env: Environment = null
+static var _indoor_envs: Dictionary = {}
 
 
 static func _load_tex(path: String) -> Texture2D:
@@ -89,24 +89,50 @@ static func get_outdoor_environment() -> Environment:
 	return e
 
 
-static func get_indoor_environment() -> Environment:
-	# Interior Zone 3: suhu warna diselaraskan dengan sore di luar (hangat, kontras lembut)
-	if _indoor_env != null:
-		return _indoor_env
+## Eksposur tetap per preset (K11): disetel agar luminans kucing di spawn Zone 3 ±15% dari akhir Zone 2.
+const INDOOR_EXPOSURE := {QualityPreset.Preset.HIGH: 2.0, QualityPreset.Preset.FALLBACK: 2.0}
+const INDOOR_AMBIENT := {QualityPreset.Preset.HIGH: 0.45, QualityPreset.Preset.FALLBACK: 0.7}
+
+
+static func get_indoor_environment(preset: QualityPreset.Preset = QualityPreset.Preset.FALLBACK) -> Environment:
+	# Interior Zone 3 (satu-satunya pemakai): suhu warna diselaraskan dengan sore di luar.
+	# Satu Environment per preset, di-cache. Tonemap Filmic + white point sama dengan Zone 1–2 (K4).
+	if _indoor_envs.has(preset):
+		return _indoor_envs[preset]
+	var high := preset == QualityPreset.Preset.HIGH
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
 	e.sky = _make_sky()
+	# Ambient warna (bukan sky) agar biru langit tidak merembes ke dalam; pantulan dari ReflectionProbe
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.98, 0.86, 0.70)
-	e.ambient_light_energy = 0.48
-	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	e.ambient_light_energy = INDOOR_AMBIENT[preset]
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.02
+	e.tonemap_exposure = INDOOR_EXPOSURE[preset]
 	e.tonemap_white = 6.0
 	e.ssao_enabled = true
 	e.ssao_radius = 1.2
 	e.ssao_intensity = 1.4
 	e.ssao_power = 1.3
+	if high:
+		# SDFGI untuk geometri runtime (K6); anti-bocor: occlusion on, tanpa cahaya langit
+		e.sdfgi_enabled = true
+		e.sdfgi_use_occlusion = true
+		e.sdfgi_read_sky_light = false
+		e.sdfgi_bounce_feedback = 0.5
+		e.sdfgi_energy = 0.5
+		e.ssil_enabled = true
+		e.ssil_radius = 4.0
+		e.ssil_intensity = 0.6
+		# Volumetric fog global nol; kepadatan hanya dari FogVolume di berkas jendela (god rays)
+		e.volumetric_fog_enabled = true
+		e.volumetric_fog_density = 0.0
+		e.volumetric_fog_albedo = Color(1.0, 0.93, 0.82)
+		e.volumetric_fog_anisotropy = 0.55
+		e.volumetric_fog_length = 48.0
+		e.volumetric_fog_sky_affect = 0.0
+		e.volumetric_fog_gi_inject = 0.0 # tanpa ini SDFGI ikut menerangi kabut → selubung putih di seluruh ruangan
 	e.glow_enabled = true
 	e.glow_intensity = 0.32
 	e.glow_bloom = 0.04
@@ -115,7 +141,7 @@ static func get_indoor_environment() -> Environment:
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.04
 	e.adjustment_saturation = 1.04
-	_indoor_env = e
+	_indoor_envs[preset] = e
 	return e
 
 
@@ -124,11 +150,14 @@ static func setup_sun(sun: DirectionalLight3D, indoor: bool = false) -> void:
 		return
 	sun.rotation_degrees = SUN_ROTATION_DEG
 	sun.light_color = SUN_COLOR
-	sun.light_energy = SUN_ENERGY * (0.82 if indoor else 1.0)
+	# Indoor (Zone 3): matahari hanya masuk lewat jendela; dinaikkan agar kolam sinar jauh lebih terang
+	# dari cahaya pengisi (ambient + lampu), seperti sinar sore sungguhan di dalam rumah
+	sun.light_energy = SUN_ENERGY * (1.9 if indoor else 1.0)
 	sun.light_indirect_energy = 1.0
 	sun.light_specular = 0.6
 	sun.shadow_enabled = true
-	sun.shadow_opacity = 0.86 if not indoor else 0.7
+	# Indoor (Zone 3) kini tertutup plafon: bayangan pekat agar kolam sinar jendela terbaca
+	sun.shadow_opacity = 0.86 if not indoor else 0.97
 	sun.shadow_blur = 1.6
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
@@ -148,7 +177,7 @@ static func apply_outdoor(world_env: WorldEnvironment, sun: DirectionalLight3D) 
 	setup_sun(sun, false)
 
 
-static func apply_indoor(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
+static func apply_indoor(world_env: WorldEnvironment, sun: DirectionalLight3D, preset: QualityPreset.Preset = QualityPreset.Preset.FALLBACK) -> void:
 	if world_env != null:
-		world_env.environment = get_indoor_environment()
+		world_env.environment = get_indoor_environment(preset)
 	setup_sun(sun, true)
