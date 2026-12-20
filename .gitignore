@@ -17,3 +17,5 @@ assets/UnityPlayer.dll
 # Python cache
 __pycache__/
 *.pyc
+
+.kiro/

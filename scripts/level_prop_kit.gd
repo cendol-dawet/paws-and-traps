@@ -316,7 +316,7 @@ static func add_box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, w
 	return add_box_mat(parent, pos, size, get_mat(color, roughness, metallic), with_collider, rot_y_deg, cast_shadow)
 
 
-static func add_trimmed_wall(parent: Node3D, pos: Vector3, size: Vector3, wall_tint: Color = Color(0.85, 0.79, 0.69), rot_y_deg: float = 0.0, wood_baseboard: bool = false) -> Node3D:
+static func add_trimmed_wall(parent: Node3D, pos: Vector3, size: Vector3, wall_tint: Color = Color(0.85, 0.79, 0.69), rot_y_deg: float = 0.0, wood_baseboard: bool = false, visual_top: float = 0.0) -> Node3D:
 	# Dinding bertekstur plester halus + trim atas + baseboard kayu (interior) atau plinth batu (eksterior)
 	var wall_mat := get_wall_plaster_material(wall_tint)
 	var trim_mat := get_stone_material(false)
@@ -324,6 +324,13 @@ static func add_trimmed_wall(parent: Node3D, pos: Vector3, size: Vector3, wall_t
 	var root := add_box_mat(parent, pos, size, wall_mat, true, rot_y_deg)
 	add_box_mat(root, Vector3(0, size.y * 0.5 + 0.07, 0), Vector3(size.x + 0.14, 0.14, size.z + 0.14), trim_mat, false, 0.0, false)
 	add_box_mat(root, Vector3(0, -size.y * 0.5 + 0.12, 0), Vector3(size.x + 0.1, 0.24, size.z + 0.1), base_mat, false, 0.0, false)
+	# Lapis visual opsional (default mati, Zone 1 tidak berubah): dinding tanpa collision dari puncak
+	# collider sampai visual_top (y dunia), setebal collider, ikut melempar bayangan.
+	var collider_top := pos.y + size.y * 0.5
+	if visual_top > collider_top + 0.01:
+		var h := visual_top - collider_top
+		var upper := add_box_mat(root, Vector3(0, size.y * 0.5 + h * 0.5, 0), Vector3(size.x, h, size.z), wall_mat, false, 0.0, true)
+		upper.name = "Dinding_Visual"
 	return root
 
 

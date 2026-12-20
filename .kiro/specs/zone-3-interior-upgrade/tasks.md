@@ -17,42 +17,42 @@ Konvensi uji yang dirujuk di setiap task:
 ## Tasks
 
 - [ ] 1. Tahap 1 — Tutup langit (plafon ~8 m + Dinding_Visual 3.2–8 m + header pintu 6.3–8 m + atap shadow-only, bayangan ON)
-  - [ ] 1.1 Rekam baseline sebelum perubahan apa pun
+  - [x] 1.1 Rekam baseline sebelum perubahan apa pun
     - Simpan definisi 10 titik kamera ke `d:\tmp\paws_tools\zone3_cams.json`; ambil screenshot "before" semua titik
     - Tulis `d:\tmp\paws_tools\snapshot_zone3.gd` yang memuat `scenes/zone_3_house.tscn` headless dan mengekspor ke `baseline_zone3.json`: posisi/jumlah 16 trap, 2 checkpoint, transform & shape `FinishBox`/`TrollApproachZone`/`GoalTouchZone`, shape hitbox + parameter timing tiap trap, jumlah dan ukuran semua `CollisionShape3D`
     - Catat FPS baseline Zone 3 (acuan ≈ 60 rata-rata / 33 1% low)
     - Catat luminans rata-rata piksel kucing di spawn Zone 3 dan di akhir Zone 2 (grey card untuk task 1.6 dan 3.3)
     - Tidak mengubah file repo
     - _Requirements: 4.4, 5.1, 6.1, 6.3_
-  - [ ] 1.2 Tambah lapis visual opsional di `add_trimmed_wall`
+  - [x] 1.2 Tambah lapis visual opsional di `add_trimmed_wall`
     - File: `scripts/level_prop_kit.gd`
     - Parameter baru di akhir signature, mis. `visual_top: float = 0.0`. Bila `visual_top` > tinggi collider, buat `MeshInstance3D` box setebal collider (0.7 m) dari puncak collider sampai `visual_top` dengan material plester yang sama, tanpa `StaticBody3D`/`CollisionShape3D`, `cast_shadow` ON
     - Default 0.0 menjaga Zone 1 identik (Zone 1 juga memanggil fungsi ini)
     - Uji: import sehat; screenshot 1 titik Zone 1 sama dengan before
     - _Requirements: 4.1, 4.2_
-  - [ ] 1.3 Naikkan semua dinding Zone 3 ke 8 m secara visual
+  - [x] 1.3 Naikkan semua dinding Zone 3 ke 8 m secara visual
     - File: `scripts/zone_3_house.gd` (semua panggilan `add_trimmed_wall` di `_build_zone_3_dollhouse()`) dengan `visual_top = 8.0`
     - Trim atas tetap di 3.2 m sebagai chair rail (menutup sambungan collider–visual; 3.2 m ÷ 3 ≈ tinggi chair rail nyata); pastikan tidak z-fighting dengan lapis visual
     - Uji: import sehat; screenshot spawn, Checkpoint 1, depan FinishBox
     - _Requirements: 4.1, 4.2_
-  - [ ] 1.4 Isi area di atas setiap pintu
+  - [x] 1.4 Isi area di atas setiap pintu
     - File: `scripts/zone_3_house.gd`, fungsi baru `_build_ceiling_and_highwalls()` dipanggil dari `_build_zone_3_dollhouse()`
     - Daftar celah pintu dari tata letak dinding (pintu teras spawn, ruang tamu→lorong, percabangan kiri/kanan, dapur→koridor, koridor→ruang akhir); tiap celah diberi header 6.3–8 m (kusen pintu nyata 2.1 m × 3) + kusen kayu vertikal 0–6.3 m (`get_wood_plank_material`), tanpa collision, `cast_shadow` ON. Jangan mengisi mulai 3.2 m: pintu akan terbaca setinggi ±1 m nyata
     - Uji: screenshot ambang pintu lorong dan dapur→koridor; kamera (maks ±3.4 m) tidak menembus header saat melewati pintu
     - _Requirements: 4.2, 4.3_
-  - [ ] 1.5 Tambah plafon per ruangan
+  - [x] 1.5 Tambah plafon per ruangan
     - File: `scripts/zone_3_house.gd` (`_build_ceiling_and_highwalls()`)
     - Box tebal ≥ 0.4 m di y ≈ 8 m menutup footprint tiap ruangan dan lorong termasuk di atas dinding, material plester terang (`get_wall_plaster_material`, prosedural, tanpa asset), tanpa collision, `cast_shadow` ON
     - Tambah satu atap box `SHADOW_CASTING_SETTING_SHADOWS_ONLY` (y ≈ 8.5, tebal ≥ 0.5 m) yang menutup seluruh denah 68×90 agar sambungan antar-panel tidak membocorkan matahari
     - Uji: import sehat; screenshot 10 titik kamera; tidak ada lantai tersinari matahari di bawah plafon kecuali di depan pintu teras
     - _Requirements: 4.1, 4.2_
-  - [ ] 1.6 Turunkan 4 OmniLight interior ke bawah plafon
+  - [x] 1.6 Turunkan 4 OmniLight interior ke bawah plafon
     - File: `scripts/zone_3_house.gd` (`_tune_indoor_lights()`); posisi y baseline 8.5 berada di atas plafon 8 m dan akan tertutup
     - Set y ≈ 7.2 untuk LivingRoom, HallBranch, Kitchen, FinalRoom; sesuaikan energi/range dan ambient agar terang sebanding baseline setelah matahari terblokir
     - Di fungsi yang sama: naikkan `directional_shadow_max_distance` bila lorong terpanjang (±32 m) masih memperlihatkan lantai tersinari di bawah plafon (lewat script, `zone_3_house.tscn` tidak disentuh)
     - Uji: screenshot before/after ruang tamu, dapur, ruang akhir; luminans kucing di spawn ±15% dari baseline task 1.1
     - _Requirements: 3.3, 4.1_
-  - [ ] 1.7 Verifikasi Tahap 1
+  - [x] 1.7 Verifikasi Tahap 1
     - Import sehat; screenshot 10 titik `fresh:true` pada pitch −16° dan +6°: nol langit di semua foto
     - Cek tinggi maksimum kamera gameplay ±3.4 m (pitch −44°) di bawah header 6.3 m dan plafon 8 m; cek sudut ruangan dan sambungan plafon tanpa garis cahaya bocor
     - `git status`: hanya `scripts/level_prop_kit.gd` dan `scripts/zone_3_house.gd` berubah
