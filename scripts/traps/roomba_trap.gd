@@ -33,6 +33,133 @@ func _ready() -> void:
 	detect_zone.body_entered.connect(_on_detect_entered)
 	detect_zone.body_exited.connect(_on_detect_exited)
 	hitbox.body_entered.connect(_on_hitbox_entered)
+	_build_visual()
+
+
+# --- Visual Tahap 4 (Hitbox, DetectZone, dan logika gerak tidak disentuh) ---
+const LED_PATROL := Color(0.2, 1.0, 0.45)
+const LED_CHASE := Color(1.0, 0.1, 0.08)
+const LED_PAUSE := Color(1.0, 0.68, 0.12)
+var _bumper_mat: StandardMaterial3D
+var _pulse_phase: float = 0.0
+var _side_brush: Node3D
+var _zone_root: Node3D
+var _zone_mats: Array[StandardMaterial3D] = []
+var _zone_alpha: float = 0.0
+
+
+func _build_visual() -> void:
+	var shell := DangerLook.body_material(Color(0.09, 0.1, 0.12), 0.28, 0.1, 0.6)
+	var trim := DangerLook.body_material(Color(0.32, 0.34, 0.38), 0.3, 0.5)
+	# Cincin atas merah lama -> panel gelap mengilap; merah khusus bumper (bahaya)
+	(visual_disc.get_node("RedAccent") as MeshInstance3D).material_override = trim
+	(visual_disc.get_node("BaseDisc") as MeshInstance3D).material_override = shell
+	(visual_disc.get_node("CenterCap") as MeshInstance3D).material_override = shell
+	# Bibir atas membulat (bevel)
+	var rim := MeshInstance3D.new()
+	var rm := TorusMesh.new()
+	rm.inner_radius = 0.5
+	rm.outer_radius = 0.61
+	rm.material = shell
+	rim.mesh = rm
+	rim.position.y = 0.19
+	rim.scale = Vector3(1.0, 0.55, 1.0)
+	visual_disc.add_child(rim)
+	# Bumper keliling merah berdenyut
+	_bumper_mat = DangerLook.make_material(0.4)
+	var bumper := MeshInstance3D.new()
+	var bm := TorusMesh.new()
+	bm.inner_radius = 0.58
+	bm.outer_radius = 0.67
+	bm.material = _bumper_mat
+	bumper.mesh = bm
+	bumper.position.y = 0.1
+	bumper.scale = Vector3(1.0, 1.4, 1.0)
+	visual_disc.add_child(bumper)
+	# Bingkai terang di sekitar LED supaya status kontras dengan bodi hitam
+	var bezel := MeshInstance3D.new()
+	var bzm := CylinderMesh.new()
+	bzm.top_radius = 0.13
+	bzm.bottom_radius = 0.14
+	bzm.height = 0.03
+	bzm.material = DangerLook.body_material(Color(0.9, 0.91, 0.93), 0.3)
+	bezel.mesh = bzm
+	bezel.position = led_mesh.position + Vector3(0, -0.05, 0)
+	visual_disc.add_child(bezel)
+	led_mesh.scale = Vector3.ONE * 1.25
+	# Sikat samping di depan-kiri bawah, berputar
+	_side_brush = Node3D.new()
+	_side_brush.position = Vector3(-0.4, 0.025, -0.42)
+	visual_disc.add_child(_side_brush)
+	var bristle := DangerLook.body_material(Color(0.86, 0.84, 0.78), 0.8)
+	for i in range(3):
+		var arm := MeshInstance3D.new()
+		var am := BoxMesh.new()
+		am.size = Vector3(0.3, 0.015, 0.03)
+		am.material = bristle
+		arm.mesh = am
+		arm.rotation.y = TAU * float(i) / 3.0
+		arm.position = Vector3(cos(-arm.rotation.y), 0.0, sin(-arm.rotation.y)) * 0.13
+		_side_brush.add_child(arm)
+	_build_detect_zone_visual()
+
+
+## Zona deteksi transparan di lantai: radius dibaca dari CylinderShape3D DetectZone saat runtime.
+## Muncul (memudar masuk) hanya saat kucing terdeteksi, agar tidak mengotori ruangan.
+func _build_detect_zone_visual() -> void:
+	var cs := detect_zone.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if cs == null or not (cs.shape is CylinderShape3D):
+		return
+	var r := (cs.shape as CylinderShape3D).radius
+	_zone_root = Node3D.new()
+	_zone_root.name = "ZonaDeteksi"
+	_zone_root.position = Vector3(detect_zone.position.x, 0.05, detect_zone.position.z)
+	_zone_root.visible = false
+	add_child(_zone_root)
+	for part in [[r - 0.12, r, 0.55], [0.0, r, 0.035]]:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(DangerLook.DANGER_COLOR, 0.0)
+		mat.set_meta("max_a", part[2])
+		_zone_mats.append(mat)
+		var mi := MeshInstance3D.new()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if float(part[0]) > 0.0:
+			var tm := TorusMesh.new()
+			tm.inner_radius = part[0]
+			tm.outer_radius = part[1]
+			tm.rings = 96
+			tm.material = mat
+			mi.mesh = tm
+			mi.scale = Vector3(1.0, 0.08, 1.0)
+		else:
+			var dm := CylinderMesh.new()
+			dm.top_radius = part[1]
+			dm.bottom_radius = part[1]
+			dm.height = 0.005
+			dm.radial_segments = 64
+			dm.rings = 1
+			dm.material = mat
+			mi.mesh = dm
+		_zone_root.add_child(mi)
+
+
+func _process(delta: float) -> void:
+	var tracking := is_instance_valid(_tracked_player)
+	var pausing := _pause_timer > 0.0
+	var urgency := 1.0 if _was_chasing else (0.6 if pausing else 0.15)
+	_pulse_phase = DangerLook.pulse(_bumper_mat, _pulse_phase, delta, urgency)
+	var led_col := LED_CHASE if _was_chasing else (LED_PAUSE if pausing else LED_PATROL)
+	_led_mat.albedo_color = led_col
+	_led_mat.emission = led_col
+	if _side_brush != null:
+		_side_brush.rotation.y += (22.0 if _was_chasing else 12.0) * delta
+	if _zone_root != null:
+		_zone_alpha = move_toward(_zone_alpha, 1.0 if tracking else 0.0, delta * 2.5)
+		_zone_root.visible = _zone_alpha > 0.001
+		for m in _zone_mats:
+			m.albedo_color.a = _zone_alpha * float(m.get_meta("max_a")) * (0.75 + 0.25 * sin(_pulse_phase))
 
 
 func _physics_process(delta: float) -> void:

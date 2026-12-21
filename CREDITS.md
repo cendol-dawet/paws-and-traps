@@ -147,6 +147,13 @@ Entri Tahap 3 berikut diunduh 21 Desember 2026 (glTF 1k). Semua dipasang lewat `
 
 Tekstur `oak_wood_planks` (di atas) juga dipakai untuk rangka kasur king dan serat cat kabinet konter.
 
+### Multi Cleaner Bottle (`multi_cleaner_bottle`) — James Ray Cock
+
+- Sumber: https://polyhaven.com/a/multi_cleaner_bottle (glTF 1k), diunduh 21 Desember 2026
+- Dipakai sebagai: botol trap semprotan Zone 3 (skala 3.5x, di bawah `BottlePivot`; kepala semprot prosedural tetap)
+- Path lokal: `assets/interior/models/multi_cleaner_bottle/`
+- Fallback: botol prosedural lama di `scenes/traps/spray_bottle_trap.tscn`
+
 ## Tekstur kardus finish (ambientCG, CC0)
 
 ### Paper 005 (`Paper005`) — ambientCG (Lennart Demes)

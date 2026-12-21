@@ -35,7 +35,7 @@ const WINDOWS: Array = [
 	["x", 7.2, 4.85, 3.5, 1.0, false], # ruang tamu, dinding depan di samping pintu teras: kolam sinar jatuh di spawn (0, 4)
 	["z", 20.5, -7.5, 3.6, 1.0, false], # lorong, dinding timur
 	["z", 32.6, -19.7, 5.0, 1.0, false], # kamar jebakan, dinding timur
-	["x", -25.0, 0.0, 6.0, 1.0, true], # dapur, dinding utara (menghadap +Z)
+	["x", -25.0, 0.0, 6.0, 1.0, false], # dapur, dinding utara (menghadap +Z); Tahap 4: fake bounce 3 -> 2
 	["z", 10.5, -53.5, 6.0, 1.0, true], # ruang akhir, dinding timur
 ]
 # Celah pintu dari tata letak dinding: [sumbu dinding, koordinat garis dinding, ujung celah a, ujung celah b]
@@ -134,14 +134,15 @@ func _build_zone_3_dollhouse() -> void:
 	var counter_blue := Color(0.42, 0.58, 0.66)
 
 	# --- 1. LANTAI KERAMIK DAPUR & KARPET BERMOTIF ---
-	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -3.5), Vector2(7.6, 11.5), Color(0.28, 0.6, 0.62), Color(0.92, 0.87, 0.77))
-	LevelPropKit.add_patterned_rug(level_props, Vector3(26.5, 0.0, -19.5), Vector2(8.5, 8.0), Color(0.66, 0.52, 0.76), Color(0.93, 0.89, 0.82))
+	# Tahap 4: krem bagian dalam karpet diturunkan (sebelumnya nyaris putih di eksposur indoor 2.0)
+	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -3.5), Vector2(7.6, 11.5), Color(0.28, 0.6, 0.62), Color(0.66, 0.61, 0.52))
+	LevelPropKit.add_patterned_rug(level_props, Vector3(26.5, 0.0, -19.5), Vector2(8.5, 8.0), Color(0.66, 0.52, 0.76), Color(0.68, 0.63, 0.56))
 	LevelPropKit.add_box_mat(level_props, Vector3(2.5, 0.012, -31.0), Vector3(22.0, 0.025, 12.5), LevelPropKit.get_tile_material(tile_light), false, 0.0, false)
 	for ix in range(-7, 13, 2):
 		for iz in range(-36, -25, 2):
 			if (((ix + iz) >> 1) & 1) == 0:
 				LevelPropKit.add_box_mat(level_props, Vector3(float(ix), 0.02, float(iz)), Vector3(2.0, 0.02, 2.0), LevelPropKit.get_tile_material(tile_pastel), false, 0.0, false)
-	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -53.5), Vector2(14.0, 14.5), Color(0.86, 0.49, 0.38), Color(0.94, 0.88, 0.76))
+	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -53.5), Vector2(14.0, 14.5), Color(0.86, 0.49, 0.38), Color(0.66, 0.58, 0.47))
 
 	# --- 2. TEMBOK RUANGAN BERTEKSTUR PLESTER HALUS + BASEBOARD KAYU + LUKISAN & JENDELA BERGORDEN ---
 	_add_wall(Vector3(0.0, 1.6, 7.2), Vector3(15.1, 3.2, 0.7), wall_cream)
@@ -807,6 +808,9 @@ func _build_contact_shadows() -> void:
 		var bb := _node_aabb(f)
 		if bb.size.x < 0.05 or bb.size.z < 0.05:
 			continue
+		# Tahap 4: FALLBACK hanya perabot besar (tapak >= 4 m², mis. sofa, kasur, rak, konter)
+		if _preset != QualityPreset.Preset.HIGH and bb.size.x * bb.size.z < 4.0:
+			continue
 		var d := Decal.new()
 		d.name = "Bayangan_Kontak"
 		d.texture_albedo = tex
@@ -941,7 +945,10 @@ func _build_sun_beams() -> void:
 		# Debu melayang di dalam berkas
 		var dust := GPUParticles3D.new()
 		dust.name = "Debu"
-		dust.amount = 160 if high else 40
+		dust.amount = 160 if high else 12 # Tahap 4: FALLBACK 40 -> 12 (FPS Iris Xe)
+		if not high:
+			dust.visibility_range_end = 24.0
+			dust.visibility_range_end_margin = 2.0
 		dust.lifetime = 9.0
 		dust.preprocess = 9.0
 		var pm := ParticleProcessMaterial.new()

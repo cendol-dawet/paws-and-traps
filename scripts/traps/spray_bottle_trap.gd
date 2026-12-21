@@ -14,6 +14,16 @@ var _spray_timer: float = 0.0
 @onready var mist_pivot: Node3D = $MistPivot
 @onready var mist_particles: CPUParticles3D = $MistParticles
 
+# --- Visual Tahap 4 (SprayArea, timing, dan dorongan tidak disentuh) ---
+const BOTTLE_PATH := "res://assets/interior/models/multi_cleaner_bottle/multi_cleaner_bottle_1k.gltf"
+const BOTTLE_SCALE: float = 3.5 # 0.229 m nyata -> 0.8 m
+const NOZZLE := Vector3(0.38, 0.87, 0.0) # ujung nosel (lokal trap), di dalam SprayArea
+var _gpu_mist: GPUParticles3D
+var _wet: Decal
+var _wet_tw: Tween
+var _danger_mat: StandardMaterial3D
+var _pulse_phase: float = 0.0
+
 
 func _ready() -> void:
 	mist_pivot.visible = false
@@ -21,6 +31,150 @@ func _ready() -> void:
 	mist_particles.emitting = false
 	trigger_zone.body_entered.connect(_on_trigger_entered)
 	set_physics_process(false)
+	_build_visual()
+
+
+func _build_visual() -> void:
+	# Botol multi_cleaner_bottle (CC0) di dalam BottlePivot agar ikut animasi tekan; fallback botol lama
+	if ResourceLoader.exists(BOTTLE_PATH):
+		var model := (load(BOTTLE_PATH) as PackedScene).instantiate() as Node3D
+		if model != null:
+			model.name = "BottleModel"
+			model.scale = Vector3.ONE * BOTTLE_SCALE
+			bottle_pivot.add_child(model)
+			for n in ["BottleBody", "BottleNeck"]:
+				(bottle_pivot.get_node(n) as Node3D).visible = false
+			# Kepala semprot lama dipasang di atas tutup botol baru
+			var head := bottle_pivot.get_node("NozzleHead") as Node3D
+			head.position = Vector3(0.12, 0.87, 0.0)
+			var lever := bottle_pivot.get_node("TriggerLever") as Node3D
+			lever.position = Vector3(0.24, 0.7, 0.0)
+	# Bagian bahaya: tuas pemicu + ujung nosel merah berdenyut
+	_danger_mat = DangerLook.make_material(0.35)
+	(bottle_pivot.get_node("TriggerLever") as MeshInstance3D).material_override = _danger_mat
+	var tip := MeshInstance3D.new()
+	var tm := CylinderMesh.new()
+	tm.top_radius = 0.05
+	tm.bottom_radius = 0.07
+	tm.height = 0.1
+	tm.material = _danger_mat
+	tip.mesh = tm
+	tip.rotation.z = -PI * 0.5
+	tip.position = Vector3(0.38, (bottle_pivot.get_node("NozzleHead") as Node3D).position.y, 0.0)
+	bottle_pivot.add_child(tip)
+	_build_gpu_mist()
+	_build_wet_decal()
+
+
+## Kabut kerucut berbutir (GPUParticles3D). Jangkauan dihitung agar tetap di dalam SprayArea
+## (x 0.4..8.0, y -0.15..1.25, z ±1.05): v0 13, redaman 10, umur 0.6 s -> ±6 m; sebaran 8°, flatness 0.7.
+## Renderer Compatibility: tetap CPUParticles + kerucut lama.
+func _build_gpu_mist() -> void:
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		return
+	_gpu_mist = GPUParticles3D.new()
+	_gpu_mist.name = "MistGPU"
+	_gpu_mist.amount = 220
+	_gpu_mist.lifetime = 0.6
+	_gpu_mist.emitting = false
+	_gpu_mist.position = NOZZLE
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(1, 0, 0)
+	pm.spread = 8.0
+	pm.flatness = 0.7
+	pm.initial_velocity_min = 11.0
+	pm.initial_velocity_max = 14.0
+	pm.damping_min = 9.0
+	pm.damping_max = 11.0
+	pm.gravity = Vector3(0, -1.2, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.2
+	var sc := Curve.new()
+	sc.add_point(Vector2(0.0, 0.25))
+	sc.add_point(Vector2(1.0, 1.0))
+	var sct := CurveTexture.new()
+	sct.curve = sc
+	pm.scale_curve = sct
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	grad.colors = PackedColorArray([Color(0.8, 0.95, 1.0, 0.0), Color(0.8, 0.95, 1.0, 0.85), Color(0.8, 0.95, 1.0, 0.0)])
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	pm.color_ramp = gt
+	_gpu_mist.process_material = pm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _soft_dot()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.5, 0.5)
+	quad.material = mat
+	_gpu_mist.draw_pass_1 = quad
+	_gpu_mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gpu_mist.visibility_aabb = AABB(Vector3(-0.5, -1.2, -1.4), Vector3(8.2, 2.4, 2.8))
+	add_child(_gpu_mist)
+	# Butiran lama & kerucut padat diganti kabut GPU
+	(mist_pivot.get_node("MistCone") as Node3D).visible = false
+	mist_particles.visible = false
+
+
+static func _soft_dot() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 64
+	t.height = 64
+	return t
+
+
+## Bekas basah di lantai jalur semprot: muncul saat menyemprot, memudar 2.5 s setelah berhenti
+func _build_wet_decal() -> void:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+	g.colors = PackedColorArray([Color(0.2, 0.32, 0.4, 0.5), Color(0.2, 0.32, 0.4, 0.3), Color(0.2, 0.32, 0.4, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	_wet = Decal.new()
+	_wet.name = "BekasBasah"
+	_wet.texture_albedo = t
+	_wet.size = Vector3(6.4, 0.6, 1.8)
+	_wet.position = Vector3(4.2, 0.1, 0.0)
+	_wet.upper_fade = 0.3
+	_wet.lower_fade = 0.3
+	_wet.modulate = Color(1, 1, 1, 0)
+	_wet.visible = false
+	add_child(_wet)
+
+
+func _process(delta: float) -> void:
+	_pulse_phase = DangerLook.pulse(_danger_mat, _pulse_phase, delta, 1.0 if _is_spraying else (0.45 if _cooldown_timer > 0.0 else 0.15))
+
+
+func _visual_spray(on: bool) -> void:
+	if _gpu_mist != null:
+		_gpu_mist.emitting = on
+	if _wet == null:
+		return
+	if _wet_tw != null:
+		_wet_tw.kill()
+	_wet.visible = true
+	_wet_tw = create_tween()
+	if on:
+		_wet_tw.tween_property(_wet, "modulate:a", 1.0, 0.4)
+	else:
+		_wet_tw.tween_interval(0.4)
+		_wet_tw.tween_property(_wet, "modulate:a", 0.0, 2.5)
+		_wet_tw.tween_callback(func() -> void: _wet.visible = false)
 
 
 func _physics_process(delta: float) -> void:
@@ -57,6 +211,7 @@ func _start_spray() -> void:
 	_spray_timer = spray_duration
 	mist_pivot.visible = true
 	mist_particles.emitting = true
+	_visual_spray(true)
 
 	# Animasi botol tertekan sedikit saat menyemprot
 	var tw := create_tween()
@@ -72,6 +227,7 @@ func _stop_spray() -> void:
 	_is_spraying = false
 	_cooldown_timer = cooldown_time
 	mist_particles.emitting = false
+	_visual_spray(false)
 
 	var tw := create_tween()
 	tw.tween_property(mist_pivot, "scale:x", 0.02, 0.12)\

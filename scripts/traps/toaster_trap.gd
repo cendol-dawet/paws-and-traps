@@ -33,6 +33,93 @@ func _ready() -> void:
 	trigger_zone.body_exited.connect(_on_trigger_exited)
 	top_hazard_zone.body_entered.connect(_on_top_hazard_entered)
 	set_physics_process(false)
+	_build_visual()
+
+
+# --- Visual Tahap 4 (SolidBody, TopHazardZone, roti BoxMesh terbang, dan timing tidak disentuh) ---
+# Jendela telegraph = sisa _timer sebelum tembakan (sudah ada); visual hanya membacanya.
+const TELEGRAPH: float = 0.45
+var _body_new: Node3D
+var _peek_toast: MeshInstance3D
+var _heat_mat: StandardMaterial3D
+var _pulse_phase: float = 0.0
+var _bounce_t: float = 0.0
+
+
+func _build_visual() -> void:
+	for n in ["BodyMesh", "BaseTrim", "SideLever", "FrontSlot"]:
+		(toaster_visual.get_node(n) as Node3D).visible = false
+	var chrome := DangerLook.body_material(Color(0.86, 0.88, 0.9), 0.16, 0.9)
+	var bakelite := DangerLook.body_material(Color(0.16, 0.12, 0.1), 0.35, 0.0, 0.5)
+	_body_new = Node3D.new()
+	_body_new.name = "BodyRetro"
+	toaster_visual.add_child(_body_new)
+	# Bodi krom bersudut membulat: 2 kotak silang + 4 silinder tegak di sudut
+	var size := Vector3(0.68, 0.6, 0.96)
+	var r := 0.12
+	var cy := 0.14 + size.y * 0.5
+	_box(_body_new, Vector3(0, cy, 0), Vector3(size.x - 2.0 * r, size.y, size.z), chrome)
+	_box(_body_new, Vector3(0, cy, 0), Vector3(size.x, size.y, size.z - 2.0 * r), chrome)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_cyl(_body_new, Vector3(sx * (size.x * 0.5 - r), cy, sz * (size.z * 0.5 - r)), r, size.y, chrome)
+	# Alas bakelit + kaki, tuas samping & kenop
+	_box(_body_new, Vector3(0, 0.08, 0), Vector3(0.74, 0.12, 1.02), bakelite)
+	_box(_body_new, Vector3(0, 0.46, 0.53), Vector3(0.12, 0.08, 0.16), bakelite)
+	_cyl(_body_new, Vector3(0.18, 0.3, 0.5), 0.06, 0.05, bakelite).rotation.x = PI * 0.5
+	# Elemen pemanas merah membara di dalam celah (bahaya)
+	_heat_mat = DangerLook.make_material(0.6)
+	_box(_body_new, Vector3(0.343, 0.4, 0), Vector3(0.02, 0.46, 0.72), bakelite)
+	_box(_body_new, Vector3(0.352, 0.4, 0), Vector3(0.012, 0.36, 0.62), _heat_mat)
+	# Roti visual yang menyembul dari celah saat telegraph (bukan roti hitbox)
+	var tm := StandardMaterial3D.new()
+	tm.albedo_color = Color(0.72, 0.5, 0.28)
+	tm.roughness = 0.9
+	_peek_toast = _box(_body_new, Vector3(0.18, 0.4, 0), Vector3(0.14, 0.44, 0.46), tm)
+	_peek_toast.visible = false
+
+
+func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	bm.material = mat
+	mi.mesh = bm
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+func _cyl(parent: Node3D, pos: Vector3, radius: float, h: float, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = h
+	cm.radial_segments = 16
+	cm.rings = 1
+	cm.material = mat
+	mi.mesh = cm
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+func _process(delta: float) -> void:
+	var tele := 0.0
+	if _player_in_range and _timer < TELEGRAPH:
+		tele = 1.0 - clampf(_timer / TELEGRAPH, 0.0, 1.0)
+	var urgency := 0.25 + 0.75 * tele if _player_in_range else 0.1
+	_pulse_phase = DangerLook.pulse(_heat_mat, _pulse_phase, delta, urgency)
+	# Roti menyembul makin jauh + bodi memantul selama telegraph
+	_peek_toast.visible = tele > 0.0
+	_peek_toast.position.x = lerpf(0.22, 0.42, tele) + sin(tele * 40.0) * 0.012 * tele
+	if tele > 0.0:
+		_bounce_t += delta
+		_body_new.scale = Vector3(1.0, 1.0 + absf(sin(_bounce_t * 28.0)) * 0.06 * tele, 1.0)
+	else:
+		_bounce_t = 0.0
+		_body_new.scale = Vector3.ONE
 
 
 func _physics_process(delta: float) -> void:
