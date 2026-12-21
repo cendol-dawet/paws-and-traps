@@ -32,9 +32,15 @@ const SH_FUR_MODEL_SHELL = preload("res://shaders/characters/cat_fur_model_shell
 const SH_EYE_MODEL = preload("res://shaders/characters/cat_eye_model.gdshader")
 const MODEL_SCALE := 1.35            # model asli 24 cm di bahu; disamakan dengan ukuran kucing lama
 const MODEL_PITCH_H := 0.20          # tinggi titik putar pitch badan (ruang model, m)
-const BELL_SOCKET := Vector3(0.0, 0.14207, 0.12154)   # titik depan-bawah kalung (ruang model)
+const BELL_SOCKET := Vector3(0.0, 0.12619, 0.12838)   # titik depan-bawah kalung (ruang model, versi anggora berisi)
 const BELL_OUT := Vector3(0.0, -0.9185, 0.3953)       # arah keluar dari leher di titik itu
-const MENU_SCALE := 1.6
+const BELL_SIZE := 1.2               # lonceng sedikit diperbesar agar terbaca dari kamera gameplay
+const MENU_SCALE := 1.5
+## Skala visual kucing saat bermain (VisualRoot, seragam). Collider tidak ikut berubah.
+## Zona luar 1.2; Zone 3 (rumah raksasa) menaikkannya lewat set_gameplay_scale().
+const GAMEPLAY_SCALE := 1.2
+const PROUD_HEAD := 0.10             # dagu sedikit terangkat: postur tegak percaya diri
+const PROUD_TAIL := 0.35             # ekor plume dibawa lebih tinggi
 const LEAP_T := 0.19                 # detik di klip Run saat kaki paling terentang
 const LOCO_POINTS := {"Idle": 0.0, "Walk": 0.7, "Trot": 2.0, "Run": 4.0}
 
@@ -95,11 +101,19 @@ func _ready() -> void:
 		return
 	_player = get_parent() as CharacterBody3D
 	_menu_mode = _player == null
+	if not _menu_mode:
+		set_gameplay_scale(GAMEPLAY_SCALE)
 	# jalan SETELAH player_cat.gd (prioritas default 0) supaya lapisan rig tidak tertimpa
 	process_physics_priority = 10
 	process_priority = 10
 	set_physics_process(not _menu_mode)
 	set_process(_menu_mode)
+
+
+## Skala visual seragam (pivot, animasi, dan collider tidak berubah). Dipanggil zona bila
+## ruangan menuntut kucing lebih besar (mis. Zone 3).
+func set_gameplay_scale(s: float) -> void:
+	scale = Vector3.ONE * s
 
 
 # ================================================================== materials
@@ -250,6 +264,9 @@ static func _torso_mesh() -> Mesh:
 		Vector2(0.008, 0.008), Vector2(0.050, 0.056), Vector2(0.078, 0.086), Vector2(0.086, 0.094),
 		Vector2(0.075, 0.082), Vector2(0.074, 0.080), Vector2(0.086, 0.088), Vector2(0.076, 0.076),
 		Vector2(0.044, 0.044), Vector2(0.006, 0.006)]
+	# versi berisi: badan lebih lebar & dalam (proporsi anggora gemuk lembut)
+	for i in range(rad.size()):
+		rad[i] = Vector2(rad[i].x * 1.2, rad[i].y * 1.12)
 	var s: Array = B.smooth_spine(ctrl, rad, 5)
 	return B.loft(s[0], s[1], 28, fur_material())
 
@@ -414,10 +431,11 @@ func _build_head_tail_legs(fur: Material) -> void:
 	if _tail_pivot != null:
 		var parent: Node3D = _tail_pivot
 		for i in range(TAIL_SEGMENTS):
-			var r0 := lerpf(0.025, 0.013, float(i) / float(TAIL_SEGMENTS))
-			var r1 := lerpf(0.025, 0.013, float(i + 1) / float(TAIL_SEGMENTS))
+			# ekor plume: menebal di tengah, ujung membulat
+			var r0 := 0.026 + sin(PI * float(i) / float(TAIL_SEGMENTS)) * 0.014
+			var r1 := 0.026 + sin(PI * float(i + 1) / float(TAIL_SEGMENTS)) * 0.014
 			if i == TAIL_SEGMENTS - 1:
-				r1 = 0.009
+				r1 = 0.016
 			var seg := _add(parent, "Tail%d" % i, _cap("tail_%d" % i, Vector3.ZERO, Vector3(0, TAIL_SEG_LEN, 0), r0, r1, fur, 14),
 				Vector3(0, TAIL_SEG_LEN if i > 0 else 0.0, 0), Vector3(TAIL_REST[i], 0, 0))
 			_tail.append(seg)
@@ -824,12 +842,12 @@ func _animate_model(delta: float) -> void:
 		_head.rotation.z = lerpf(_head.rotation.z, sin(_t * 0.9) * 0.08 * look, clampf(delta * 4.0, 0.0, 1.0))
 	if _pose != null:
 		if _head != null:
-			_pose.set("head_pitch", _head.rotation.x * 0.6)
+			_pose.set("head_pitch", _head.rotation.x * 0.6 + PROUD_HEAD * (1.0 - _dead) * (1.0 - _air * 0.5))
 			_pose.set("head_yaw", _head.rotation.y)
 			_pose.set("head_roll", -_head.rotation.z)
 		if _tail_pivot != null:
 			_pose.set("tail_yaw", _tail_pivot.rotation.y * 0.55 * (1.0 - _sit * 0.4))
-			_pose.set("tail_lift", clampf(0.3 - _tail_pivot.rotation.x, -0.2, 0.8) * 0.7 * (1.0 - _sit) + _dead * 0.4)
+			_pose.set("tail_lift", clampf(0.3 - _tail_pivot.rotation.x, -0.2, 0.8) * 0.7 * (1.0 - _sit) + PROUD_TAIL * (1.0 - _sit) * (1.0 - _dead) + _dead * 0.4)
 		_pose.set("ear_back", maxf(_dead, 0.25 if (not on_floor and vel.y < -1.0) else 0.0))
 
 	# lonceng: menggantung mengikuti gravitasi + ayunan pegas dari percepatan badan
@@ -852,5 +870,5 @@ func _animate_model(delta: float) -> void:
 			hang = up_basis * Basis.from_euler(Vector3(0.28 + _bell_ang.x, 0.0, _bell_ang.y))
 		else:
 			hang = _bell_mount.global_transform.basis.orthonormalized()
-		var sc := _model_pitch.global_transform.basis.get_scale().x * 0.85
+		var sc := _model_pitch.global_transform.basis.get_scale().x * 0.85 * BELL_SIZE
 		_bell_hang.global_basis = hang * Basis.from_scale(Vector3.ONE * sc)

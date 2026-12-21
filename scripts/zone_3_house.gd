@@ -116,10 +116,14 @@ func _ready() -> void:
 ## Cahaya pengisi khusus kucing (render layer 20, hanya mesh kucing): ruangan sore kini ber-ambient rendah,
 ## tanpa ini bulu hitam tenggelam di area teduh. Murni render (layers visual, bukan collision layer).
 const CAT_FILL_LAYER: int = 1 << 19
+const ZONE3_CAT_SCALE: float = 1.55
 func _add_cat_fill_light() -> void:
 	var visual := player_cat.get_node_or_null("VisualRoot")
 	if visual == null:
 		return
+	# rumah raksasa: kucing dibuat lebih besar agar tidak tenggelam di ruangan (visual saja, collider tetap)
+	if visual.has_method("set_gameplay_scale"):
+		visual.call("set_gameplay_scale", ZONE3_CAT_SCALE)
 	for g in visual.find_children("*", "VisualInstance3D", true, false):
 		(g as VisualInstance3D).layers |= CAT_FILL_LAYER
 	var fill := DirectionalLight3D.new()

@@ -14,7 +14,7 @@ uniform float dark_threshold = 0.06;   // vertex color di bawah ini dianggap bul
 uniform float strand_scale = 1.0;
 uniform float normal_depth = 1.3;
 uniform float anisotropy = 0.55;
-uniform float rim_glow = 0.30;
+uniform float rim_glow = 0.40;
 uniform vec3 sheen_color : source_color = vec3(0.92, 0.84, 0.74);
 varying vec3 vcol;
 
