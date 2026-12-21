@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdbk5iig0ampt"
-path.s3tc="res://.godot/imported/electric_stove_arm_1k.jpg-2b132a6a4d83d1a4f61182c954d06c95.s3tc.ctex"
+uid="uid://c47okhiqv1sna"
+path.s3tc="res://.godot/imported/rough_linen_arm_2k.jpg-8fd1f13cb09740f7d6f4a39e2706004a.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/interior/models/electric_stove/textures/electric_stove_arm_1k.jpg"
-dest_files=["res://.godot/imported/electric_stove_arm_1k.jpg-2b132a6a4d83d1a4f61182c954d06c95.s3tc.ctex"]
+source_file="res://assets/interior/materials/rough_linen/rough_linen_arm_2k.jpg"
+dest_files=["res://.godot/imported/rough_linen_arm_2k.jpg-8fd1f13cb09740f7d6f4a39e2706004a.s3tc.ctex"]
 
 [params]
 

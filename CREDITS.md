@@ -110,6 +110,43 @@ Entri Tahap 3 berikut diunduh 21 Desember 2026 (glTF 1k). Semua dipasang lewat `
 - Path lokal: `assets/interior/models/brass_pan_01/`
 - Fallback: tidak ditampilkan
 
+### Coffee Table 01 (`CoffeeTable_01`) — Fernando Quinn
+
+- Sumber: https://polyhaven.com/a/CoffeeTable_01
+- Dipakai sebagai: 2 meja kopi (ruang tamu, ruang akhir; skala 1.82x, pengecualian K2 disetujui user)
+- Path lokal: `assets/interior/models/CoffeeTable_01/`
+- Fallback: `LevelPropKit.add_coffee_table()`
+
+### Dining Table (`dining_table`) — Aron Łyczek
+
+- Sumber: https://polyhaven.com/a/dining_table
+- Dipakai sebagai: meja makan dapur dengan taplak (skala 1.9x, pengecualian K2 disetujui user)
+- Path lokal: `assets/interior/models/dining_table/`
+- Fallback: `LevelPropKit.add_dining_set()`
+
+### Dining Chair 02 (`dining_chair_02`) — James Ray Cock
+
+- Sumber: https://polyhaven.com/a/dining_chair_02
+- Dipakai sebagai: 4 kursi makan dapur (skala 1.9x, pengecualian K2 disetujui user)
+- Path lokal: `assets/interior/models/dining_chair_02/`
+- Fallback: `LevelPropKit.add_dining_set()`
+
+### Marble 01 (`marble_01`) — Rob Tuytel
+
+- Sumber: https://polyhaven.com/a/marble_01 (diffuse, normal GL, ARM, 2k)
+- Dipakai sebagai: permukaan konter dapur vintage (`_upgrade_counter()`)
+- Path lokal: `assets/interior/materials/marble_01/`
+- Fallback: `LevelPropKit.get_stone_material()`
+
+### Rough Linen (`rough_linen`) — colormass, Rico Cilliers
+
+- Sumber: https://polyhaven.com/a/rough_linen (normal GL, ARM, 2k; warna dari tint, diffuse tidak dipakai)
+- Dipakai sebagai: kasur, selimut, dan bantal kasur king prosedural (`_swap_bed()`)
+- Path lokal: `assets/interior/materials/rough_linen/`
+- Fallback: `LevelPropKit.get_fabric_material()`
+
+Tekstur `oak_wood_planks` (di atas) juga dipakai untuk rangka kasur king dan serat cat kabinet konter.
+
 ## Tekstur kardus finish (ambientCG, CC0)
 
 ### Paper 005 (`Paper005`) — ambientCG (Lennart Demes)

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dbmrb2opbstxo"
-path.s3tc="res://.godot/imported/electric_stove_nor_gl_1k.jpg-73b57fb22118da8924dc852bff777011.s3tc.ctex"
+uid="uid://dnjiirph53dw2"
+path.s3tc="res://.godot/imported/marble_01_diff_2k.jpg-db1a142c0f55199e14d4d2b7b6c465cb.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/interior/models/electric_stove/textures/electric_stove_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/electric_stove_nor_gl_1k.jpg-73b57fb22118da8924dc852bff777011.s3tc.ctex"]
+source_file="res://assets/interior/materials/marble_01/marble_01_diff_2k.jpg"
+dest_files=["res://.godot/imported/marble_01_diff_2k.jpg-db1a142c0f55199e14d4d2b7b6c465cb.s3tc.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
