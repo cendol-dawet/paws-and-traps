@@ -10,8 +10,12 @@ const CEILING_THICK: float = 0.45
 const ROOF_THICK: float = 0.6
 const WALL_THICK: float = 0.7
 const INDOOR_LIGHT_Y: float = 6.4 # di bawah plafon 8 m (ruang berlampu gantung: dipindah ke lampu)
-const INDOOR_LIGHT_ENERGY: float = 3.0
-const INDOOR_LIGHT_ATTENUATION: float = 1.0
+const INDOOR_LIGHT_ENERGY: float = 1.7 # sesi cahaya sore: lampu jadi titik hangat, bukan pengisi rata
+const INDOOR_LIGHT_ATTENUATION: float = 1.7
+const INDOOR_LIGHT_RANGE: float = 15.0
+const INDOOR_LIGHT_COLOR := Color(1.0, 0.76, 0.52)
+# Lampu meja/lantai (practical): oranye tungsten, jangkauan pendek
+const PRACTICAL_COLOR := Color(1.0, 0.68, 0.40)
 const ROOF_MARGIN: float = 0.6
 
 # Footprint plafon per ruangan [pusat xz, ukuran xz], sampai muka luar dinding
@@ -83,6 +87,7 @@ func _ready() -> void:
 	# Preset kualitas (HIGH = NVIDIA, selain itu FALLBACK) → Environment indoor per preset
 	_preset = QualityPreset.detect()
 	preload("res://scripts/visual/world_look.gd").apply_indoor($WorldEnvironment, directional_light, _preset)
+	_add_cat_fill_light()
 
 	# Lantai kayu PBR (oak_wood_planks); fallback shader prosedural wood_floor bila file tidak ada
 	var floor_mat := LevelPropKit.get_interior_floor_material()
@@ -108,6 +113,28 @@ func _ready() -> void:
 	btn_menu.pressed.connect(_return_to_main_menu)
 
 
+## Cahaya pengisi khusus kucing (render layer 20, hanya mesh kucing): ruangan sore kini ber-ambient rendah,
+## tanpa ini bulu hitam tenggelam di area teduh. Murni render (layers visual, bukan collision layer).
+const CAT_FILL_LAYER: int = 1 << 19
+func _add_cat_fill_light() -> void:
+	var visual := player_cat.get_node_or_null("VisualRoot")
+	if visual == null:
+		return
+	for g in visual.find_children("*", "VisualInstance3D", true, false):
+		(g as VisualInstance3D).layers |= CAT_FILL_LAYER
+	var fill := DirectionalLight3D.new()
+	fill.name = "CahayaPengisiKucing"
+	fill.light_color = Color(1.0, 0.80, 0.62)
+	fill.light_energy = 1.5
+	fill.light_specular = 0.5
+	fill.shadow_enabled = false
+	fill.light_cull_mask = CAT_FILL_LAYER
+	fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	# Dari arah jendela (timur-depan), sedikit di atas: memberi rim hangat searah matahari
+	fill.rotation_degrees = Vector3(-35.0, 70.0, 0.0)
+	add_child(fill)
+
+
 ## Lampu ruangan di scene (OmniLight tanpa bayangan) dibuat lebih lembut dan meluruh lebih cepat,
 ## supaya bayangan matahari dari dinding terbaca dan ruangan tidak rata terang. Hanya visual.
 func _tune_indoor_lights() -> void:
@@ -121,28 +148,32 @@ func _tune_indoor_lights() -> void:
 		# luminans kucing di spawn tetap ±15% dari baseline (sebelum: energi 1.35, atenuasi 1.6)
 		omni.light_energy = INDOOR_LIGHT_ENERGY
 		omni.omni_attenuation = INDOOR_LIGHT_ATTENUATION
+		omni.omni_range = INDOOR_LIGHT_RANGE
+		omni.light_color = INDOOR_LIGHT_COLOR
 		omni.light_specular = 0.25
 	# Ambient interior kini diatur per preset di WorldLook.get_indoor_environment()
 
 
 func _build_zone_3_dollhouse() -> void:
-	var wall_cream := Color(0.87, 0.81, 0.71)
-	var wall_mint := Color(0.76, 0.83, 0.77)
-	var wall_peach := Color(0.87, 0.78, 0.71)
-	var tile_light := Color(0.86, 0.83, 0.76)
-	var tile_pastel := Color(0.71, 0.79, 0.76)
-	var counter_blue := Color(0.42, 0.58, 0.66)
+	# Sesi cahaya sore: dinding/keramik sedikit lebih gelap & hangat (tidak tercuci putih),
+	# mint/cyan digeser ke sage, kabinet ke hijau zaitun redup agar tidak bertabrakan dengan sinar oranye
+	var wall_cream := Color(0.80, 0.70, 0.57)
+	var wall_mint := Color(0.70, 0.70, 0.58)
+	var wall_peach := Color(0.80, 0.66, 0.55)
+	var tile_light := Color(0.78, 0.71, 0.60)
+	var tile_pastel := Color(0.60, 0.60, 0.50)
+	var counter_blue := Color(0.40, 0.45, 0.36)
 
 	# --- 1. LANTAI KERAMIK DAPUR & KARPET BERMOTIF ---
 	# Tahap 4: krem bagian dalam karpet diturunkan (sebelumnya nyaris putih di eksposur indoor 2.0)
-	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -3.5), Vector2(7.6, 11.5), Color(0.28, 0.6, 0.62), Color(0.66, 0.61, 0.52))
-	LevelPropKit.add_patterned_rug(level_props, Vector3(26.5, 0.0, -19.5), Vector2(8.5, 8.0), Color(0.66, 0.52, 0.76), Color(0.68, 0.63, 0.56))
+	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -3.5), Vector2(7.6, 11.5), Color(0.30, 0.40, 0.34), Color(0.58, 0.49, 0.38))
+	LevelPropKit.add_patterned_rug(level_props, Vector3(26.5, 0.0, -19.5), Vector2(8.5, 8.0), Color(0.46, 0.36, 0.40), Color(0.60, 0.51, 0.42))
 	LevelPropKit.add_box_mat(level_props, Vector3(2.5, 0.012, -31.0), Vector3(22.0, 0.025, 12.5), LevelPropKit.get_tile_material(tile_light), false, 0.0, false)
 	for ix in range(-7, 13, 2):
 		for iz in range(-36, -25, 2):
 			if (((ix + iz) >> 1) & 1) == 0:
 				LevelPropKit.add_box_mat(level_props, Vector3(float(ix), 0.02, float(iz)), Vector3(2.0, 0.02, 2.0), LevelPropKit.get_tile_material(tile_pastel), false, 0.0, false)
-	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -53.5), Vector2(14.0, 14.5), Color(0.86, 0.49, 0.38), Color(0.66, 0.58, 0.47))
+	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -53.5), Vector2(14.0, 14.5), Color(0.66, 0.44, 0.26), Color(0.58, 0.48, 0.36))
 
 	# --- 2. TEMBOK RUANGAN BERTEKSTUR PLESTER HALUS + BASEBOARD KAYU + LUKISAN & JENDELA BERGORDEN ---
 	_add_wall(Vector3(0.0, 1.6, 7.2), Vector3(15.1, 3.2, 0.7), wall_cream)
@@ -266,6 +297,7 @@ func _build_zone_3_dollhouse() -> void:
 	_place_ceiling_lights()
 	_build_sun_beams()
 	_place_reflection_probes()
+	_tune_practical_lights([stand_a, stand_b])
 
 
 ## Tahap 1: header di atas tiap pintu (6.3–8 m) + kusen kayu, plafon per ruangan (y 8 m), dan atap
@@ -1029,7 +1061,7 @@ func _place_ceiling_lights() -> void:
 		if omni == null and template != null:
 			omni = template.duplicate() as OmniLight3D
 			omni.name = "BedroomLight"
-			omni.light_energy = INDOOR_LIGHT_ENERGY * 0.7
+			omni.light_energy = INDOOR_LIGHT_ENERGY * 0.8
 			$IndoorLights.add_child(omni)
 		if omni != null:
 			omni.position = Vector3(xz.x, light_y, xz.y)
@@ -1073,7 +1105,7 @@ func _build_sun_beams() -> void:
 	dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	dust_mat.albedo_color = Color(1.0, 0.93, 0.78, 0.28)
+	dust_mat.albedo_color = Color(1.0, 0.80, 0.52, 0.32)
 	var dust_quad := QuadMesh.new()
 	dust_quad.size = Vector2(0.022, 0.022)
 	dust_quad.material = dust_mat
@@ -1094,8 +1126,8 @@ func _build_sun_beams() -> void:
 			fog.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 			fog.size = Vector3(hs.x * 2.6, hs.y * 2.6, length)
 			var fm := FogMaterial.new()
-			fm.density = 0.018
-			fm.albedo = Color(1.0, 0.94, 0.84)
+			fm.density = 0.014
+			fm.albedo = Color(1.0, 0.78, 0.55)
 			fm.edge_fade = 0.35
 			fog.material = fm
 			fog.transform = xf
@@ -1110,6 +1142,8 @@ func _build_sun_beams() -> void:
 			sm.shader = GOD_RAY_SHADER
 			sm.set_shader_parameter("half_size", hs)
 			sm.set_shader_parameter("beam_length", length)
+			sm.set_shader_parameter("tint", Color(1.0, 0.66, 0.36))
+			sm.set_shader_parameter("intensity", 0.13)
 			beam.material_override = sm
 			beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			beam.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -1118,8 +1152,8 @@ func _build_sun_beams() -> void:
 			if w[5]:
 				var bounce := OmniLight3D.new()
 				bounce.name = "FakeBounce"
-				bounce.light_color = Color(1.0, 0.84, 0.62)
-				bounce.light_energy = 0.7
+				bounce.light_color = Color(1.0, 0.62, 0.36)
+				bounce.light_energy = 0.9
 				bounce.omni_range = 7.0
 				bounce.omni_attenuation = 1.4
 				bounce.light_specular = 0.0
@@ -1151,6 +1185,32 @@ func _build_sun_beams() -> void:
 		dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		dust.transform = xf
 		level_props.add_child(dust)
+
+
+## Lampu lantai & lampu meja nakas jadi titik hangat tungsten. Lampu lantai: OmniLight bawaan add_floor_lamp
+## diwarnai ulang; nakas: OmniLight kecil baru di kap lampu (node terpisah, tanpa bayangan, tanpa collider).
+func _tune_practical_lights(stands: Array) -> void:
+	for body in level_props.get_children():
+		for l in body.get_children():
+			var omni := l as OmniLight3D
+			if omni == null:
+				continue
+			omni.light_color = PRACTICAL_COLOR
+			omni.light_energy = 2.0
+			omni.omni_range = 7.0
+			omni.omni_attenuation = 1.6
+			omni.light_specular = 0.2
+	for stand in stands:
+		var lamp := OmniLight3D.new()
+		lamp.name = "LampuMeja"
+		lamp.light_color = PRACTICAL_COLOR
+		lamp.light_energy = 1.3
+		lamp.omni_range = 4.5
+		lamp.omni_attenuation = 1.5
+		lamp.light_specular = 0.2
+		lamp.shadow_enabled = false
+		level_props.add_child(lamp)
+		lamp.global_position = (stand as Node3D).to_global(Vector3(0.0, 1.9, 0.0))
 
 
 ## ReflectionProbe interior. HIGH: satu per ruangan (box projection, update sekali saat start).

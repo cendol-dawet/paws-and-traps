@@ -201,8 +201,8 @@ func _add_box_lights() -> void:
 	# Cahaya hangat kecil di dalam kardus (tanpa bayangan), ikut melompat bersama BoxVisual
 	var inner := OmniLight3D.new()
 	inner.name = "CahayaDalam"
-	inner.light_color = Color(1.0, 0.78, 0.5)
-	inner.light_energy = 1.6
+	inner.light_color = Color(1.0, 0.68, 0.38)
+	inner.light_energy = 2.2
 	inner.omni_range = 2.2
 	inner.shadow_enabled = false
 	inner.position = Vector3(0.0, 0.9, 0.2)
@@ -210,8 +210,8 @@ func _add_box_lights() -> void:
 	# Key light lebar dari arah jendela timur ruang akhir: kardus jadi titik paling terang
 	var key := SpotLight3D.new()
 	key.name = "KeyLightKardus"
-	key.light_color = Color(1.0, 0.84, 0.62)
-	key.light_energy = 10.0
+	key.light_color = Color(1.0, 0.70, 0.42) # sesi cahaya sore: senada matahari rendah
+	key.light_energy = 13.0
 	key.spot_range = 13.0
 	key.spot_angle = 15.0
 	key.spot_angle_attenuation = 1.6

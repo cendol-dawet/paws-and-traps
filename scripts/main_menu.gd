@@ -164,7 +164,37 @@ func _spawn_idle_menu_cat() -> void:
 		_idle_cat_body = vis.get_node_or_null("BodyPivot") as Node3D
 		_idle_cat_head = vis.get_node_or_null("BodyPivot/HeadPivot") as Node3D
 		_idle_cat_tail = vis.get_node_or_null("BodyPivot/TailPivot") as Node3D
+		_add_cat_rim_light(vis)
 	temp_cat.free()
+
+
+## Rim light oranye dari belakang-kanan kucing (matahari rendah di balik kucing) + fill lembut depan.
+## Pakai render layer 20 + light_cull_mask: hanya mesh kucing yang terkena, latar tidak berubah.
+const CAT_LIGHT_LAYER: int = 1 << 19
+func _add_cat_rim_light(vis: Node3D) -> void:
+	for g in vis.find_children("*", "VisualInstance3D", true, false):
+		(g as VisualInstance3D).layers |= CAT_LIGHT_LAYER
+	var rim := DirectionalLight3D.new()
+	rim.name = "RimKucing"
+	rim.light_color = Color(1.0, 0.66, 0.36)
+	rim.light_energy = 5.0
+	rim.light_specular = 1.0
+	rim.shadow_enabled = false
+	rim.light_cull_mask = CAT_LIGHT_LAYER
+	rim.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	# Menghadap kamera (+Z) dari atas-kanan-belakang kucing
+	rim.rotation_degrees = Vector3(-25.0, 125.0, 0.0)
+	add_child(rim)
+	var fill := DirectionalLight3D.new()
+	fill.name = "FillKucing"
+	fill.light_color = Color(1.0, 0.86, 0.72)
+	fill.light_energy = 0.5
+	fill.light_specular = 0.3
+	fill.shadow_enabled = false
+	fill.light_cull_mask = CAT_LIGHT_LAYER
+	fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	fill.rotation_degrees = Vector3(-15.0, -10.0, 0.0)
+	add_child(fill)
 
 
 func _upgrade_menu_visuals() -> void:
