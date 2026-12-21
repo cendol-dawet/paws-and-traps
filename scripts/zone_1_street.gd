@@ -5,8 +5,22 @@ const WorldLook = preload("res://scripts/visual/world_look.gd")
 const NatureScatter = preload("res://scripts/visual/nature_scatter.gd")
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
 const ZONE_2_SCENE: String = "res://scenes/zone_2_garden.tscn"
+const LAMP_SCENE := preload("res://scenes/traps/street_lamp_trap.tscn")
+const MAILBOX_SCENE := preload("res://scenes/traps/mailbox_trap.tscn")
+const HYDRANT_SCENE := preload("res://scenes/traps/hydrant_trap.tscn")
+
+## Ikan: atap mobil (uji panjat), umpan di belakang Mobil Alarm, umpan di semburan hidran jalur tipuan,
+## umpan troll di karpet merah gerbang, dan di depan lampu Seg2 (dalam jangkauan bantingannya).
+const FISH_SPOTS: Array[Vector3] = [
+	Vector3(1.65, 2.0, 2.9),
+	Vector3(-1.65, 0.45, -7.3),
+	Vector3(11.8, 0.45, -18.6),
+	Vector3(37.2, 0.45, -44.5),
+	Vector3(4.0, 0.45, -68.5),
+]
 
 var _zone_completed: bool = false
+var _fish_label: Label
 
 @onready var directional_light: DirectionalLight3D = $DirectionalLight3D
 @onready var grass_mesh: MeshInstance3D = $GroundBody/GrassMesh
@@ -42,10 +56,44 @@ func _ready() -> void:
 	if player_cat.has_method("snap_camera"):
 		player_cat.call("snap_camera")
 
+	for fp in FISH_SPOTS:
+		FishPickup.spawn(level_props, fp)
+	_build_stats_hud()
+	_begin_stats.call_deferred()
+
 	_update_deaths_label(GameManager.deaths)
 	GameManager.deaths_changed.connect(_update_deaths_label)
+	GameManager.stats_changed.connect(_update_stats_labels)
 	btn_menu.pressed.connect(_return_to_main_menu)
 	zone_exit.body_entered.connect(_on_zone_exit_entered)
+
+
+## Hitung total ikan setelah semua siap
+func _begin_stats() -> void:
+	GameManager.begin_zone_stats(get_tree().get_nodes_in_group("fish").size())
+
+
+func _build_stats_hud() -> void:
+	var deaths_card := deaths_label.get_parent() as Control
+	var card := deaths_card.duplicate() as Control
+	deaths_card.get_parent().add_child(card)
+	deaths_card.get_parent().move_child(card, deaths_card.get_index() + 1)
+	_fish_label = card.get_node("DeathsLabel") as Label
+	_update_stats_labels()
+
+
+func _update_stats_labels() -> void:
+	if _fish_label != null:
+		_fish_label.text = "Ikan: %d/%d" % [GameManager.fish_collected, GameManager.fish_total]
+
+
+## Dekorasi kota yang identik dengan versi trap (lampu, kotak surat, hidran)
+func _decor(scene: PackedScene, pos: Vector3, rot_y_deg: float = 0.0) -> void:
+	var n := scene.instantiate() as Node3D
+	n.set("decor_only", true)
+	n.position = pos
+	n.rotation_degrees.y = rot_y_deg
+	level_props.add_child(n)
 
 
 func _build_zone_1_environment() -> void:
@@ -108,9 +156,9 @@ func _build_zone_1_environment() -> void:
 
 	# Mobil Parkir Segmen A: rapi di tepi aspal + penghalang cone/hidran rapat menutup celah samping!
 	LevelPropKit.add_parked_car(level_props, Vector3(1.65, 0.02, 2.6), Color(0.84, 0.22, 0.19), 0.0)
-	LevelPropKit.add_fire_hydrant(level_props, Vector3(3.25, 0.05, 2.6))
+	_decor(HYDRANT_SCENE, Vector3(3.25, 0.05, 2.6), 90.0)
 	LevelPropKit.add_traffic_cone(level_props, Vector3(3.25, 0.05, 0.6))
-	LevelPropKit.add_parked_car(level_props, Vector3(-1.65, 0.02, -10.8), Color(0.16, 0.30, 0.56), 180.0)
+	# Mobil biru di (-1.65, -10.8) kini trap Seg1_CarAlarm (Traps)
 	LevelPropKit.add_traffic_cone(level_props, Vector3(-3.25, 0.05, -10.8))
 	LevelPropKit.add_traffic_cone(level_props, Vector3(-3.25, 0.05, -12.8))
 
@@ -126,7 +174,7 @@ func _build_zone_1_environment() -> void:
 	LevelPropKit.add_traffic_cone(level_props, Vector3(8.8, 0.05, -21.65))
 	LevelPropKit.add_traffic_cone(level_props, Vector3(10.8, 0.05, -21.65))
 	LevelPropKit.add_parked_car(level_props, Vector3(15.2, 0.02, -16.85), Color(0.92, 0.89, 0.81), -90.0)
-	LevelPropKit.add_fire_hydrant(level_props, Vector3(15.2, 0.05, -15.35))
+	_decor(HYDRANT_SCENE, Vector3(15.2, 0.05, -15.35))
 	LevelPropKit.add_traffic_cone(level_props, Vector3(13.2, 0.05, -15.35))
 
 	# Sisi Timur Segmen C menuju Gerbang Kanan (tersambung rapat tanpa celah)
@@ -154,9 +202,7 @@ func _build_zone_1_environment() -> void:
 	LevelPropKit.add_hedge(level_props, Vector3(-0.7, 1.0, -70.0), Vector3(2.2, 2.0, 1.5))
 	LevelPropKit.add_hedge(level_props, Vector3(8.7, 1.0, -70.0), Vector3(2.2, 2.0, 1.5))
 	# Mobil Parkir mendekati Gerbang Akhir: biru tua + penutup celah samping
-	LevelPropKit.add_parked_car(level_props, Vector3(2.2, 0.02, -62.5), Color(0.16, 0.30, 0.56), 0.0)
-	LevelPropKit.add_traffic_cone(level_props, Vector3(0.65, 0.05, -62.5))
-	LevelPropKit.add_fire_hydrant(level_props, Vector3(0.65, 0.05, -64.2))
+	# Mobil di depan gerbang kini trap Seg4_CarAlarm (Traps)
 
 	# Zebra cross & properti sudut jalan agar persimpangan tidak kosong
 	LevelPropKit.add_zebra_crossing(level_props, Vector3(0.0, 0.02, -15.2), 5.2, 0.0)
@@ -178,8 +224,7 @@ func _build_zone_1_environment() -> void:
 		Vector3(26.0, 0.02, -46.0), Vector3(26.0, 0.02, -49.0), Vector3(26.0, 0.02, -52.0), Vector3(26.0, 0.02, -55.0)
 	], 1.35)
 	LevelPropKit.add_decoy_gate(level_props, Vector3(26.0, 0.02, -43.6), 0.0, 6.2)
-	LevelPropKit.add_street_lamp(level_props, Vector3(24.1, 0.02, -34.2))
-	LevelPropKit.add_street_lamp(level_props, Vector3(27.9, 0.02, -39.2))
+	_decor(LAMP_SCENE, Vector3(27.9, 0.02, -40.2), 180.0)
 
 	# Cobblestone & gerbang hitam solid di Cabang Kanan + kelanjutan jalan terbuka di belakangnya
 	LevelPropKit.add_cobble_path_batch(level_props, [
@@ -196,12 +241,11 @@ func _build_zone_1_environment() -> void:
 		Vector3(29.2, 0.05, -22.2), Vector3(15.2, 0.05, -33.5), Vector3(8.7, 0.05, -50.0),
 		Vector3(0.65, 0.05, -60.5), Vector3(40.2, 0.02, -34.5)
 	]:
-		LevelPropKit.add_street_lamp(level_props, lp)
+		_decor(LAMP_SCENE, lp, 0.0)
 
-	LevelPropKit.add_mailbox(level_props, Vector3(-3.3, 0.05, 5.2), 90.0)
-	LevelPropKit.add_mailbox(level_props, Vector3(8.0, 0.05, -15.2), 0.0)
-	LevelPropKit.add_mailbox(level_props, Vector3(15.2, 0.05, -42.0), -90.0)
-	LevelPropKit.add_mailbox(level_props, Vector3(7.35, 0.05, -63.5), -90.0)
+	# Kotak surat di (8, -15.2) & (15.2, -43) kini trap; sisanya dekorasi identik
+	_decor(MAILBOX_SCENE, Vector3(-3.3, 0.05, 5.2), -90.0)
+	_decor(MAILBOX_SCENE, Vector3(7.35, 0.05, -63.5), 90.0)
 
 	# Bangku taman berdiri bersih di tepi trotoar/plaza
 	LevelPropKit.add_bench(level_props, Vector3(-3.15, 0.05, -18.5), 90.0)
@@ -287,7 +331,13 @@ func _on_zone_exit_entered(body: Node3D) -> void:
 		if body.get("is_dead") == true:
 			return
 		_zone_completed = true
-		GameManager.advance_to_zone(ZONE_2_SCENE)
+		# Gerbang membuka lagi dengan sebal dulu (punchline), baru pindah zona
+		var gate := $GrandEstateGate
+		if gate.has_method("on_cat_passed"):
+			gate.call("on_cat_passed")
+		await get_tree().create_timer(1.1).timeout
+		if is_inside_tree():
+			GameManager.advance_to_zone(ZONE_2_SCENE)
 
 
 func _return_to_main_menu() -> void:

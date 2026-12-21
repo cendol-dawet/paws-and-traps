@@ -3,6 +3,7 @@ extends Node
 signal deaths_changed(new_deaths: int)
 signal checkpoint_reached(pos: Vector3)
 signal player_respawned(player: Node3D)
+signal stats_changed
 
 const SAVE_PATH: String = "user://savegame.cfg"
 const SETTINGS_PATH: String = "user://settings.cfg"
@@ -15,6 +16,10 @@ var current_scene_path: String = DEFAULT_SCENE_PATH
 var initial_spawn_pos: Vector3 = Vector3.ZERO
 var master_volume: float = 0.85
 var unlocked_checkpoints: Array[Dictionary] = []
+
+# Statistik per pemuatan zona (reset saat zona dimuat ulang, tidak disimpan)
+var fish_collected: int = 0
+var fish_total: int = 0
 
 
 func _ready() -> void:
@@ -30,7 +35,24 @@ func _setup_input_map() -> void:
 	_register_key_action("move_forward", [KEY_W, KEY_UP])
 	_register_key_action("move_back", [KEY_S, KEY_DOWN])
 	_register_key_action("jump", [KEY_SPACE])
+	# Skill kucing: Terkam (dash) = Shift, Meong Pancingan = F (Q/E sudah dipakai putar kamera)
+	_register_key_action("pounce", [KEY_SHIFT])
+	_register_key_action("meow", [KEY_F])
 	_register_key_action("pause_menu", [KEY_ESCAPE])
+
+	# Gamepad: stik kiri + d-pad untuk gerak, A lompat, X/RB terkam, Start menu
+	_register_axis("move_left", JOY_AXIS_LEFT_X, -1.0)
+	_register_axis("move_right", JOY_AXIS_LEFT_X, 1.0)
+	_register_axis("move_forward", JOY_AXIS_LEFT_Y, -1.0)
+	_register_axis("move_back", JOY_AXIS_LEFT_Y, 1.0)
+	_register_pad("move_left", [JOY_BUTTON_DPAD_LEFT])
+	_register_pad("move_right", [JOY_BUTTON_DPAD_RIGHT])
+	_register_pad("move_forward", [JOY_BUTTON_DPAD_UP])
+	_register_pad("move_back", [JOY_BUTTON_DPAD_DOWN])
+	_register_pad("jump", [JOY_BUTTON_A])
+	_register_pad("pounce", [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER])
+	_register_pad("meow", [JOY_BUTTON_Y])
+	_register_pad("pause_menu", [JOY_BUTTON_START])
 
 
 func _register_key_action(action_name: String, keys: Array[Key]) -> void:
@@ -41,6 +63,56 @@ func _register_key_action(action_name: String, keys: Array[Key]) -> void:
 		ev.physical_keycode = keycode
 		if not InputMap.action_has_event(action_name, ev):
 			InputMap.action_add_event(action_name, ev)
+
+
+func _register_pad(action_name: String, buttons: Array[JoyButton]) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	for b in buttons:
+		var ev := InputEventJoypadButton.new()
+		ev.button_index = b
+		ev.device = -1
+		if not InputMap.action_has_event(action_name, ev):
+			InputMap.action_add_event(action_name, ev)
+
+
+func _register_axis(action_name: String, axis: JoyAxis, value: float) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	InputMap.action_set_deadzone(action_name, 0.25)
+	var ev := InputEventJoypadMotion.new()
+	ev.axis = axis
+	ev.axis_value = value
+	ev.device = -1
+	if not InputMap.action_has_event(action_name, ev):
+		InputMap.action_add_event(action_name, ev)
+
+
+## Dipanggil builder zona di _ready (setelah ikan siap): mulai hitungan baru per zona
+func begin_zone_stats(total_fish: int) -> void:
+	fish_collected = 0
+	fish_total = total_fish
+	stats_changed.emit()
+
+
+func collect_fish() -> void:
+	fish_collected += 1
+	stats_changed.emit()
+
+
+## Hentikan semua trap (dipakai saat menang agar kucing tidak "mati setelah menang")
+func freeze_all_traps() -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	for t in get_tree().get_nodes_in_group("traps"):
+		if t.has_method("freeze_trap"):
+			t.call("freeze_trap")
+	var traps_root := scene.get_node_or_null("Traps")
+	if traps_root != null:
+		traps_root.process_mode = Node.PROCESS_MODE_DISABLED
+		for area in traps_root.find_children("*", "Area3D", true, false):
+			(area as Area3D).set_deferred("monitoring", false)
 
 
 func save_progress() -> void:

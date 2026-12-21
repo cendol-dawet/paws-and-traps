@@ -4,14 +4,12 @@
 [ext_resource type="PackedScene" path="res://scenes/player_cat.tscn" id="2_player_cat"]
 [ext_resource type="PackedScene" path="res://scenes/checkpoint.tscn" id="3_checkpoint"]
 [ext_resource type="PackedScene" path="res://scenes/traps/rolling_trash_can.tscn" id="4_trap_trash"]
-[ext_resource type="PackedScene" path="res://scenes/traps/falling_pot.tscn" id="5_trap_pot"]
-[ext_resource type="PackedScene" path="res://scenes/traps/water_hose_trap.tscn" id="6_trap_hose"]
 [ext_resource type="PackedScene" path="res://scenes/traps/manhole_trap.tscn" id="7_trap_manhole"]
-[ext_resource type="PackedScene" path="res://scenes/traps/moving_tree_trap.tscn" id="8_trap_tree"]
-[ext_resource type="PackedScene" path="res://scenes/traps/falling_tree_trap.tscn" id="9_trap_fall_tree"]
-[ext_resource type="PackedScene" path="res://scenes/traps/sky_drop_tree_trap.tscn" id="10_trap_sky_tree"]
-[ext_resource type="PackedScene" path="res://scenes/traps/wall_shoot_tree_trap.tscn" id="11_trap_wall_tree"]
-[ext_resource type="PackedScene" path="res://scenes/traps/ground_popup_tree_trap.tscn" id="12_trap_ground_tree"]
+[ext_resource type="PackedScene" path="res://scenes/traps/car_alarm_trap.tscn" id="13_trap_car"]
+[ext_resource type="PackedScene" path="res://scenes/traps/street_lamp_trap.tscn" id="14_trap_lamp"]
+[ext_resource type="PackedScene" path="res://scenes/traps/mailbox_trap.tscn" id="15_trap_mailbox"]
+[ext_resource type="PackedScene" path="res://scenes/traps/hydrant_trap.tscn" id="16_trap_hydrant"]
+[ext_resource type="Script" path="res://scripts/mansion_gate_gag.gd" id="17_gate_gag"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_zone1"]
 sky_top_color = Color(0.36, 0.55, 0.74, 1)
@@ -90,13 +88,6 @@ height = 0.96
 [sub_resource type="BoxMesh" id="Mesh_grand_arch"]
 material = SubResource("Mat_iron_dark")
 size = Vector3(8.6, 0.65, 0.55)
-
-[sub_resource type="BoxShape3D" id="Shape_grand_gate_closed"]
-size = Vector3(7.4, 4.6, 0.45)
-
-[sub_resource type="BoxMesh" id="Mesh_gate_leaf"]
-material = SubResource("Mat_iron_dark")
-size = Vector3(3.15, 4.2, 0.22)
 
 [sub_resource type="BoxShape3D" id="Shape_zone_exit"]
 size = Vector3(6.8, 2.8, 2.4)
@@ -202,84 +193,76 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.0, 0.02, -23.5)
 checkpoint_id = "z1_cp2"
 checkpoint_label = "Zona 1 - CP 2"
 
+[node name="Checkpoint3" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.0, 0.02, -33.5)
+checkpoint_id = "z1_cp3"
+checkpoint_label = "Zona 1 - CP 3"
+
+[node name="Checkpoint4" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0.02, -56.2)
+checkpoint_id = "z1_cp4"
+checkpoint_label = "Zona 1 - CP 4"
+
 [node name="Traps" type="Node3D" parent="."]
 
 [node name="Seg1_RollingTrashCan" parent="Traps" instance=ExtResource("4_trap_trash")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0.02, -1.2)
 roll_distance = 5.6
 
-[node name="Seg1_FallingTree" parent="Traps" instance=ExtResource("9_trap_fall_tree")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 0.0, -6.8)
+[node name="Seg1_CarAlarm" parent="Traps" instance=ExtResource("13_trap_car")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.65, 0.02, -10.8)
+body_color = Color(0.16, 0.3, 0.56, 1)
 
 [node name="Seg1_ManholeTrap" parent="Traps" instance=ExtResource("7_trap_manhole")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.02, -14.2)
 slide_direction = Vector3(-1, 0, 0)
 
-[node name="CP1_TrollPopup" parent="Traps" instance=ExtResource("12_trap_ground_tree")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.02, -16.8)
+[node name="Seg2_Mailbox" parent="Traps" instance=ExtResource("15_trap_mailbox")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.0, 0.05, -15.2)
 
-[node name="Seg2_FallingPot1" parent="Traps" instance=ExtResource("5_trap_pot")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0.02, -17.8)
-perch_height = 3.4
+[node name="Seg2_StreetLamp" parent="Traps" instance=ExtResource("14_trap_lamp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.6, 0.05, -15.25)
+fake_windups = 1
+aim_limit_deg = 25.0
 
-[node name="Seg2_WallShootTree" parent="Traps" instance=ExtResource("11_trap_wall_tree")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 12.2, 0.0, -21.8)
-
-[node name="Seg2_WaterHose" parent="Traps" instance=ExtResource("6_trap_hose")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 19.6, 0.02, -21.0)
-push_strength = 11.8
+[node name="Seg2_HydrantCombo" parent="Traps" instance=ExtResource("16_trap_hydrant")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19.6, 0.05, -21.75)
 
 [node name="Seg2_ManholeCombo" parent="Traps" instance=ExtResource("7_trap_manhole")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.6, 0.02, -16.8)
 slide_direction = Vector3(1, 0, 0)
 
-[node name="CP2_BlindCornerSkyDrop" parent="Traps" instance=ExtResource("10_trap_sky_tree")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.6, 0.02, -20.6)
+[node name="ForkMiddle_StreetLamp" parent="Traps" instance=ExtResource("14_trap_lamp")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 23.9, 0.02, -36.5)
+lure_mode = 1
 
-[node name="ForkMiddle_SkyDrop" parent="Traps" instance=ExtResource("10_trap_sky_tree")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.0, 0.02, -35.5)
-
-[node name="ForkMiddle_GroundPopup" parent="Traps" instance=ExtResource("12_trap_ground_tree")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.0, 0.02, -41.8)
-
-[node name="ForkRight_SkyDrop" parent="Traps" instance=ExtResource("10_trap_sky_tree")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.0, 0.02, -27.5)
-
-[node name="FakeBranch_MovingTree1" parent="Traps" instance=ExtResource("8_trap_tree")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.2, 0.0, -36.5)
-chase_mode = true
-
-[node name="FakeBranch_MovingTree2" parent="Traps" instance=ExtResource("8_trap_tree")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39.8, 0.0, -43.5)
-chase_mode = true
-
-[node name="Seg3_GroundPopupTree" parent="Traps" instance=ExtResource("12_trap_ground_tree")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.0, 0.02, -33.0)
+[node name="ForkRight_HydrantGuard" parent="Traps" instance=ExtResource("16_trap_hydrant")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 40.6, 0.02, -44.5)
+punchline = "Ikannya punyaku!"
+lure_mode = 1
 
 [node name="Seg3_TrashCanLeftToRight" parent="Traps" instance=ExtResource("4_trap_trash")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 0.02, -39.5)
 roll_distance = 5.6
 
-[node name="Seg3_HosePushCombo" parent="Traps" instance=ExtResource("6_trap_hose")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14.6, 0.02, -46.0)
-push_strength = 11.8
+[node name="Seg3_Mailbox" parent="Traps" instance=ExtResource("15_trap_mailbox")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15.2, 0.05, -43.0)
+lure_mode = 2
 
 [node name="Seg3_ManholeLeftCombo" parent="Traps" instance=ExtResource("7_trap_manhole")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 0.02, -46.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 0.02, -48.0)
 slide_direction = Vector3(0, 0, 1)
 
-[node name="Seg3_FallingTree" parent="Traps" instance=ExtResource("9_trap_fall_tree")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14.9, 0.0, -52.5)
-
-[node name="Seg3_MovingTreeAmbush" parent="Traps" instance=ExtResource("8_trap_tree")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0.02, -57.2)
-
-[node name="Seg3_FallingPotGate" parent="Traps" instance=ExtResource("5_trap_pot")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0.02, -66.5)
-perch_height = 4.4
+[node name="Seg4_CarAlarm" parent="Traps" instance=ExtResource("13_trap_car")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.02, -64.6)
+body_color = Color(0.86, 0.68, 0.18, 1)
+lure_mode = 2
+trigger_center = Vector3(1.4, 1, 3.7)
+trigger_size = Vector3(4.6, 2, 2.8)
 
 [node name="GrandEstateGate" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.0, 0, -70.0)
+script = ExtResource("17_gate_gag")
 
 [node name="GrandPillarLeft" type="StaticBody3D" parent="GrandEstateGate"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.9, 2.7, 0)
@@ -311,29 +294,15 @@ mesh = SubResource("Mesh_grand_orb")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.95, 0)
 mesh = SubResource("Mesh_grand_arch")
 
-[node name="GateDoorCollider" type="StaticBody3D" parent="GrandEstateGate"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="GrandEstateGate/GateDoorCollider"]
-shape = SubResource("Shape_grand_gate_closed")
-
-[node name="GateLeafLeft" type="MeshInstance3D" parent="GrandEstateGate"]
-transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -1.62, 2.15, -0.25)
-mesh = SubResource("Mesh_gate_leaf")
-
-[node name="GateLeafRight" type="MeshInstance3D" parent="GrandEstateGate"]
-transform = Transform3D(0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, 0.984808, 1.62, 2.15, -0.25)
-mesh = SubResource("Mesh_gate_leaf")
-
 [node name="ZoneExit" type="Area3D" parent="GrandEstateGate"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 1.45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -2.0)
 monitorable = false
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="GrandEstateGate/ZoneExit"]
 shape = SubResource("Shape_zone_exit")
 
 [node name="ExitZoneMarker" type="MeshInstance3D" parent="GrandEstateGate"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 1.45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, -2.0)
 mesh = SubResource("Mesh_exit_mat")
 
 [node name="HUD" type="CanvasLayer" parent="."]

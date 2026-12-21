@@ -33,13 +33,38 @@ func _physics_process(_delta: float) -> void:
 				# Tarik sedikit ke tengah lubang agar visual jatuh terlihat pas masuk got
 				body.global_position.x = lerpf(body.global_position.x, global_position.x, 0.55)
 				body.global_position.z = lerpf(body.global_position.z, global_position.z, 0.55)
+				if body.has_method("set_killer"):
+					body.call("set_killer", self)
 				body.call("hit_by_trap", Vector3.DOWN)
 				break
 
 
 func _on_trigger_entered(body: Node3D) -> void:
 	if _state == State.CLOSED and _is_player(body):
-		_open_manhole()
+		_windup_then_open(body)
+
+
+## Wind-up 0.4 dtk: tutup bergetar berdenting (tell khas benda), baru bergeser
+func _windup_then_open(body: Node3D) -> void:
+	_state = State.OPENING
+	AudioManager.play("clang", -14.0, 1.6)
+	var tw := create_tween()
+	for i in 4:
+		tw.tween_property(lid_pivot, "position:y", _lid_closed_pos.y + 0.05, 0.05)
+		tw.tween_property(lid_pivot, "position:y", _lid_closed_pos.y, 0.05)
+	await tw.finished
+	if not is_inside_tree():
+		return
+	_open_manhole()
+
+
+func get_kill_focus() -> Vector3:
+	return global_position + Vector3(0.0, 0.3, 0.0)
+
+
+func kill_gag() -> void:
+	AudioManager.play("smug", -6.0, 0.6)
+	TrapRhythm.float_text(self, Vector3(0.0, 1.4, 0.0), "Nyam. Glek!", Color(1.0, 0.92, 0.55))
 
 
 func _open_manhole() -> void:
@@ -82,7 +107,7 @@ func _close_manhole() -> void:
 		_state = State.CLOSED
 		for body in trigger_zone.get_overlapping_bodies():
 			if _is_player(body):
-				_open_manhole()
+				_windup_then_open(body)
 				break
 	)
 

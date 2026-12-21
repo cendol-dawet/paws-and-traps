@@ -821,6 +821,23 @@ static func add_hedge(parent: Node3D, pos: Vector3, size: Vector3, bright: bool 
 	mesh_inst.extra_cull_margin = 0.4
 	body.add_child(mesh_inst)
 
+	# Perpanjangan tak terlihat di atas pagar semak (total ±3.6 m): pagar = batas level. Kini benda di
+	# dekatnya bisa dipanjat (mobil, bangku, pot), jadi kucing tidak boleh melompat keluar lewat atas semak.
+	# Layer 2 khusus "batas pemain": kucing menabraknya, kamera (SpringArm mask 1) tidak.
+	var cap_h := maxf(3.6 - size.y, 0.0)
+	if cap_h > 0.0:
+		var cap_body := StaticBody3D.new()
+		cap_body.name = "HedgeCap"
+		cap_body.collision_layer = 2
+		cap_body.collision_mask = 0
+		var cap := CollisionShape3D.new()
+		var cap_sh := BoxShape3D.new()
+		cap_sh.size = Vector3(size.x, cap_h, size.z)
+		cap.shape = cap_sh
+		cap.position = Vector3(0.0, size.y * 0.5 + cap_h * 0.5, 0.0)
+		cap_body.add_child(cap)
+		body.add_child(cap_body)
+
 	body.position = pos
 	parent.add_child(body)
 	return body
@@ -877,13 +894,30 @@ static func add_parked_car(parent: Node3D, pos: Vector3, body_color: Color, rot_
 	car.rotation_degrees.y = rot_y_deg
 	parent.add_child(car)
 
-	var col := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.25, 1.75, 4.35)
-	col.shape = shape
-	col.position = Vector3(0, 0.88, 0)
-	car.add_child(col)
+	add_car_colliders(car)
+	add_car_visual(car, body_color)
+	return car
 
+
+## Collider mobil bertingkat mengikuti visual: bodi bawah (kap/bagasi 0.92 m, bisa dipanjat kucing)
+## + kabin (atap 1.57 m, bisa dicapai dari kap). Dulu satu kotak 1.75 m yang tidak bisa dipanjat.
+static func add_car_colliders(body: CollisionObject3D) -> void:
+	var low := CollisionShape3D.new()
+	var low_sh := BoxShape3D.new()
+	low_sh.size = Vector3(2.12, 0.92, 4.3)
+	low.shape = low_sh
+	low.position = Vector3(0, 0.46, 0.04)
+	body.add_child(low)
+	var cab := CollisionShape3D.new()
+	var cab_sh := BoxShape3D.new()
+	cab_sh.size = Vector3(1.82, 0.65, 2.15)
+	cab.shape = cab_sh
+	cab.position = Vector3(0, 1.245, 0.18)
+	body.add_child(cab)
+
+
+## Visual mobil saja (tanpa collider); dipakai mobil parkir statis dan trap Mobil Alarm
+static func add_car_visual(car: Node3D, body_color: Color) -> void:
 	var paint := get_mat(body_color, 0.3, 0.25)
 	var paint_top := get_mat(body_color.lightened(0.06), 0.28, 0.25)
 	var glass := get_mat(Color(0.22, 0.32, 0.42), 0.1, 0.4)
@@ -934,19 +968,19 @@ static func add_parked_car(parent: Node3D, pos: Vector3, body_color: Color, rot_
 			rim.rotation_degrees.z = 90.0
 			var hub := add_cylinder(car, Vector3(wx + signf(wx) * 0.06, 0.33, wz), 0.07, 0.07, 0.2, bumper_col, false, 0.35, 0.6)
 			hub.rotation_degrees.z = 90.0
-	return car
 
 
 static func add_planter_pot(parent: Node3D, pos: Vector3) -> Node3D:
 	var root := StaticBody3D.new()
 	root.position = pos
 	parent.add_child(root)
+	# Collider setinggi bibir pot (0.84 m) agar kucing bisa naik ke pot; semak di atasnya visual saja
 	var col := CollisionShape3D.new()
 	var sh := CylinderShape3D.new()
-	sh.radius = 0.75
-	sh.height = 1.6
+	sh.radius = 0.72
+	sh.height = 0.84
 	col.shape = sh
-	col.position = Vector3(0, 0.8, 0)
+	col.position = Vector3(0, 0.42, 0)
 	root.add_child(col)
 
 	# Pot terakota bertekstur + bibir pot + tanah, ditanami semak bulat KayKit & bunga Quaternius
@@ -1007,12 +1041,19 @@ static func add_bench(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> N
 	root.position = pos
 	root.rotation_degrees.y = rot_y_deg
 	parent.add_child(root)
+	# Collider mengikuti visual: dudukan 0.5 m (bisa dipanjat) + sandaran tipis di belakang
 	var col := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
-	sh.size = Vector3(2.2, 1.1, 0.88)
+	sh.size = Vector3(2.2, 0.51, 0.6)
 	col.shape = sh
-	col.position = Vector3(0, 0.55, 0)
+	col.position = Vector3(0, 0.255, 0.0)
 	root.add_child(col)
+	var back := CollisionShape3D.new()
+	var back_sh := BoxShape3D.new()
+	back_sh.size = Vector3(2.2, 1.0, 0.16)
+	back.shape = back_sh
+	back.position = Vector3(0, 0.5, -0.32)
+	root.add_child(back)
 
 	var wood := get_wood_plank_material(Color(0.58, 0.38, 0.21))
 	var iron := Color(0.16, 0.18, 0.21)

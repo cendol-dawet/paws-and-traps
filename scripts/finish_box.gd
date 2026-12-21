@@ -293,6 +293,8 @@ func _show_troll_toast() -> void:
 func _trigger_victory(player: Node3D) -> void:
 	_has_won = true
 	troll_toast_layer.visible = false
+	# Bug lama: Final_Roomba masih jalan & "membunuh" kucing di kardus. Bekukan semua trap dulu.
+	GameManager.freeze_all_traps()
 
 	# Kunci kontrol pemain dan dudukkan kucing dengan nyaman di dalam kardus
 	if "controls_locked" in player:
