@@ -41,8 +41,8 @@ func _build_visual() -> void:
 			old.visible = false
 	_danger_mat = DangerLook.make_material(0.4)
 	var plastic := DangerLook.body_material(Color(0.13, 0.14, 0.16), 0.32, 0.0, 0.4)
-	var fabric := DangerLook.body_material(Color(0.16, 0.5, 0.8), 0.85)
-	var chrome := DangerLook.body_material(Color(0.82, 0.85, 0.88), 0.2, 0.8)
+	var fabric := SoftShapes.leather(Color(0.42, 0.22, 0.11))
+	var chrome := SoftShapes.chrome()
 	# Hub tengah
 	_add_cyl(chair_spin, Vector3(0, 0.15, 0), 0.11, 0.13, 0.1, plastic)
 	for i in range(5):
@@ -76,14 +76,40 @@ func _build_visual() -> void:
 		var w := _add_cyl(wheel, Vector3.ZERO, CASTER_RADIUS, CASTER_RADIUS, 0.06, _danger_mat)
 		w.rotation.x = PI * 0.5
 		_wheels.append(wheel)
-	# Cangkang plastik + dudukan & sandaran membulat
-	_add_cyl(chair_spin, Vector3(0, 0.63, 0), 0.4, 0.34, 0.08, plastic)
-	var seat := _add_cyl(chair_spin, Vector3(0, 0.74, 0), 0.45, 0.46, 0.16, fabric)
-	seat.scale = Vector3(1.0, 1.0, 0.94)
-	var back := _add_cyl(chair_spin, Vector3(0, 1.28, 0.38), 0.42, 0.42, 0.14, fabric)
-	back.rotation.x = PI * 0.5
-	back.scale = Vector3(1.0, 1.0, 1.18)
-	_add_cyl(chair_spin, Vector3(0, 0.95, 0.42), 0.035, 0.035, 0.42, chrome)
+	# Tabung gas krom + cangkang plastik di bawah dudukan
+	_add_cyl(chair_spin, Vector3(0, 0.4, 0), 0.045, 0.045, 0.46, chrome)
+	_add_cyl(chair_spin, Vector3(0, 0.29, 0), 0.07, 0.08, 0.16, plastic)
+	_add_cyl(chair_spin, Vector3(0, 0.63, 0), 0.36, 0.3, 0.08, plastic)
+	# Dudukan & sandaran kulit cokelat cognac yang menggembung, dengan bantal sandaran berjahit
+	var seat_m := SoftShapes.rounded_box(Vector3(0.92, 0.19, 0.86), 0.085, Vector3(0, 0.045, 0), 0.004, 9.0)
+	SoftShapes.mesh_instance(chair_spin, seat_m, fabric, Vector3(0, 0.76, -0.02))
+	# Bibir depan dudukan melengkung (waterfall) agar siluet tidak kotak
+	var lip := _add_cyl(chair_spin, Vector3(0, 0.735, -0.42), 0.085, 0.085, 0.84, fabric)
+	lip.rotation.z = PI * 0.5
+	var back_root := Node3D.new()
+	back_root.position = Vector3(0, 1.3, 0.4)
+	back_root.rotation_degrees.x = 9.0 # sandaran sedikit rebah ke belakang
+	chair_spin.add_child(back_root)
+	# Punggung sandaran berlapis kulit lebih gelap (bukan cangkang hitam yang terbaca seperti monitor)
+	var back_leather := SoftShapes.leather(Color(0.3, 0.16, 0.08))
+	var shell_m := SoftShapes.rounded_box(Vector3(0.84, 0.82, 0.12), 0.055, Vector3(0, 0, 0.025))
+	SoftShapes.mesh_instance(back_root, shell_m, back_leather, Vector3(0, 0, 0.04))
+	var pad_m := SoftShapes.rounded_box(Vector3(0.78, 0.76, 0.15), 0.07, Vector3(0, 0, 0.05), 0.003, 9.0)
+	SoftShapes.mesh_instance(back_root, pad_m, fabric, Vector3(0, 0, -0.04))
+	# Panel sandaran: dua bantal bertumpuk (atas & pinggang) memberi kesan jahitan melintang
+	var lumbar_m := SoftShapes.rounded_box(Vector3(0.7, 0.26, 0.08), 0.04, Vector3(0, 0, 0.025))
+	SoftShapes.mesh_instance(back_root, lumbar_m, fabric, Vector3(0, -0.2, -0.13))
+	# Penyangga sandaran krom
+	var spine := MeshInstance3D.new()
+	var spm := SoftShapes.rounded_box(Vector3(0.1, 0.5, 0.05), 0.02)
+	spine.mesh = spm
+	spine.material_override = chrome
+	spine.position = Vector3(0, 0.9, 0.46)
+	chair_spin.add_child(spine)
+	# Sandaran tangan: tiang plastik + bantalan kulit
+	for sx in [-0.49, 0.49]:
+		_add_cyl(chair_spin, Vector3(sx, 0.86, 0.02), 0.03, 0.035, 0.22, plastic)
+		SoftShapes.mesh_instance(chair_spin, SoftShapes.rounded_box(Vector3(0.1, 0.06, 0.42), 0.028), plastic, Vector3(sx, 0.99, 0.02))
 
 
 func _add_cyl(parent: Node3D, pos: Vector3, top_r: float, bot_r: float, h: float, mat: Material) -> MeshInstance3D:

@@ -237,8 +237,11 @@ func _build_zone_3_dollhouse() -> void:
 	_swap_visual(sofa, "sofa_03", 2.5)
 	for tv in [tv_living, tv_final]:
 		_swap_visual(tv, "Television_01", 3.2, Vector3(0.0, TV_STAND_TOP, 0.0), _is_tv_screen_part)
+	var shelf_i := 0
 	for shelf in [shelf_living, shelf_trap, shelf_final_a, shelf_final_b]:
 		_swap_visual(shelf, "wooden_bookshelf_worn", 3.0, Vector3(0.0, 0.0, -0.17), _is_shelf_frame)
+		_dress_books(shelf, 11 + shelf_i * 7)
+		shelf_i += 1
 	for stand in [stand_a, stand_b]:
 		# Model diturunkan 0.35 agar puncak nakas = puncak collider 1.4 (kucing tidak tenggelam)
 		_swap_visual(stand, "ClassicNightstand_01", 2.5, Vector3(0.0, -0.35, 0.0), _is_nightstand_cabinet)
@@ -499,9 +502,149 @@ static func _is_tv_screen_part(n: Node3D) -> bool:
 	return n.position.y > TV_STAND_TOP - 0.01 and absf(n.position.x) < 2.0
 
 
-## Rangka rak lama (sisi, belakang, papan); deretan buku warna-warni (z lokal 0.12) tetap tampil
+## Rangka rak lama (sisi, belakang, papan); deretan buku lama (z lokal 0.12) diurus _dress_books
 static func _is_shelf_frame(n: Node3D) -> bool:
 	return absf(n.position.z - 0.12) > 0.01
+
+
+const BOOK_ROW_Y: Array = [0.21, 1.19, 2.17, 3.15] # dasar tiap tingkat (papan rak add_bookshelf + 0.07)
+const BOOK_CLEAR: float = 0.82 # tinggi bebas antar papan
+const BOOK_COLORS: Array = [
+	Color(0.36, 0.14, 0.12), Color(0.13, 0.18, 0.3), Color(0.16, 0.27, 0.18), Color(0.58, 0.43, 0.2),
+	Color(0.5, 0.33, 0.2), Color(0.25, 0.15, 0.09), Color(0.76, 0.7, 0.58), Color(0.22, 0.33, 0.35),
+	Color(0.15, 0.15, 0.16), Color(0.32, 0.2, 0.26), Color(0.45, 0.48, 0.38), Color(0.42, 0.24, 0.16),
+]
+
+
+## Ganti balok buku pelangi dengan buku realistis: tinggi/tebal/kedalaman acak, warna kain & kulit
+## redup, sampul membulat, blok halaman krem terlihat dari atas, pita emas & label di punggung,
+## buku miring bersandar, tumpukan buku rebah, dan celah alami. 4 MultiMesh per rak (murah).
+func _dress_books(shelf: Node3D, rng_seed: int) -> void:
+	for c in shelf.get_children():
+		if c is Node3D and not (c is CollisionShape3D) and absf((c as Node3D).position.z - 0.12) < 0.01:
+			(c as Node3D).visible = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
+	var covers: Array = []
+	var pages: Array = []
+	var golds: Array = []
+	var labels: Array = []
+	var front := 0.48
+	for row in BOOK_ROW_Y.size():
+		var base: float = BOOK_ROW_Y[row]
+		var x := -1.74 + rng.randf() * 0.12
+		var lean_next := false
+		while x < 1.62:
+			var roll := rng.randf()
+			if roll < 0.08 and x > -1.4:
+				x += rng.randf_range(0.14, 0.34) # celah
+				lean_next = true
+				continue
+			if roll < 0.18 and x < 1.0:
+				# Tumpukan buku rebah
+				var n := rng.randi_range(2, 4)
+				var len_max := minf(rng.randf_range(0.5, 0.72), 1.7 - x)
+				var y := base
+				for k in n:
+					var t := rng.randf_range(0.07, 0.12)
+					var ln := len_max - rng.randf_range(0.0, 0.08)
+					var d := rng.randf_range(0.46, 0.6)
+					var b := Basis(Vector3.UP, rng.randf_range(-0.08, 0.08))
+					var o := Vector3(x + len_max * 0.5, y + t * 0.5, front - d * 0.5 - rng.randf_range(0.0, 0.05))
+					_add_book(covers, pages, golds, labels, rng, b, o, Vector3(ln, t, d), true)
+					y += t
+				x += len_max + rng.randf_range(0.03, 0.08)
+				lean_next = false
+				continue
+			var w := rng.randf_range(0.07, 0.19)
+			var h := minf(rng.randf_range(0.48, 0.8), BOOK_CLEAR - 0.04)
+			var d := rng.randf_range(0.5, 0.66)
+			var zc := front - d * 0.5 - rng.randf_range(0.0, 0.04)
+			if lean_next:
+				# Buku miring ke kanan, sudut kanan bawah jadi tumpuan
+				var a := rng.randf_range(0.18, 0.32)
+				var qx := x + w * cos(a)
+				var bl := Basis(Vector3.BACK, -a)
+				var o := Vector3(qx - w * 0.5 * cos(a) + h * 0.5 * sin(a), base + w * 0.5 * sin(a) + h * 0.5 * cos(a), zc)
+				_add_book(covers, pages, golds, labels, rng, bl, o, Vector3(w, h, d), false)
+				x = qx + h * sin(a) + 0.01
+				lean_next = false
+				continue
+			_add_book(covers, pages, golds, labels, rng, Basis(Vector3.UP, rng.randf_range(-0.03, 0.03)),
+				Vector3(x + w * 0.5, base + h * 0.5, zc), Vector3(w, h, d), false)
+			x += w + rng.randf_range(0.0, 0.012)
+	var cover_mat := StandardMaterial3D.new()
+	cover_mat.vertex_color_use_as_albedo = true
+	cover_mat.roughness = 0.7
+	var nor_path := "res://assets/interior/materials/rough_linen/rough_linen_nor_gl_2k.jpg"
+	if ResourceLoader.exists(nor_path):
+		cover_mat.normal_enabled = true
+		cover_mat.normal_texture = load(nor_path)
+		cover_mat.normal_scale = 0.6
+		cover_mat.uv1_triplanar = true
+		cover_mat.uv1_world_triplanar = true
+		cover_mat.uv1_scale = Vector3.ONE / 0.5
+	var gold_mat := StandardMaterial3D.new()
+	gold_mat.vertex_color_use_as_albedo = true
+	gold_mat.metallic = 0.6
+	gold_mat.roughness = 0.35
+	var label_mat := StandardMaterial3D.new()
+	label_mat.vertex_color_use_as_albedo = true
+	label_mat.roughness = 0.85
+	_book_multimesh(shelf, "Buku_Sampul", SoftShapes.rounded_box(Vector3.ONE, 0.06), cover_mat, covers, true)
+	_book_multimesh(shelf, "Buku_Halaman", _unit_box(), SoftShapes.plain(Color(0.84, 0.8, 0.68), 0.9), pages, false)
+	_book_multimesh(shelf, "Buku_PitaEmas", _unit_box(), gold_mat, golds, false)
+	_book_multimesh(shelf, "Buku_Label", _unit_box(), label_mat, labels, false)
+
+
+func _add_book(covers: Array, pages: Array, golds: Array, labels: Array, rng: RandomNumberGenerator,
+		rot: Basis, center: Vector3, size: Vector3, lying: bool) -> void:
+	var col: Color = BOOK_COLORS[rng.randi() % BOOK_COLORS.size()]
+	col = col * rng.randf_range(0.85, 1.12)
+	col.a = 1.0
+	covers.append([Transform3D(rot * Basis.from_scale(size), center), col])
+	# Blok halaman: sedikit lebih tinggi dari sampul di atas & bawah, mundur dari punggung buku
+	var pg := Vector3(size.x * 0.84, size.y + 0.006, size.z - 0.03)
+	if lying:
+		pg = Vector3(size.x + 0.006, size.y * 0.8, size.z - 0.03)
+	pages.append([Transform3D(rot * Basis.from_scale(pg), center + rot * Vector3(0, 0, -0.02)), Color.WHITE])
+	var spine_z := size.z * 0.5 + 0.003
+	if lying:
+		return
+	if rng.randf() < 0.5:
+		var gc := Color(0.72, 0.58, 0.32) if rng.randf() < 0.75 else Color(0.8, 0.76, 0.66)
+		for fy in [-0.36, 0.38]:
+			var bs := Vector3(size.x * 1.01, 0.018, 0.008)
+			golds.append([Transform3D(rot * Basis.from_scale(bs), center + rot * Vector3(0, size.y * float(fy), spine_z)), gc])
+	if rng.randf() < 0.3:
+		var ls := Vector3(size.x * 0.7, size.y * 0.15, 0.008)
+		labels.append([Transform3D(rot * Basis.from_scale(ls), center + rot * Vector3(0, size.y * 0.16, spine_z)), Color(0.86, 0.8, 0.66)])
+
+
+static func _unit_box() -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3.ONE
+	return b
+
+
+func _book_multimesh(shelf: Node3D, n: String, mesh: Mesh, mat: Material, items: Array, shadow: bool) -> void:
+	if items.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = items.size()
+	for i in items.size():
+		mm.set_instance_transform(i, items[i][0])
+		mm.set_instance_color(i, items[i][1])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = n
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	if not shadow:
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shelf.add_child(mmi)
 
 
 ## Ganti albedo hitam lacquer CoffeeTable_01 dengan serat oak hangat; normal & ORM model (ukiran) tetap.
@@ -522,6 +665,24 @@ func _warm_wood_finish(model: Node3D) -> void:
 			m.metallic_specular = 0.4
 			# Mesh membawa vertex color (COLOR_0) gelap yang ikut mengalikan albedo
 			m.vertex_color_use_as_albedo = false
+			mi.set_surface_override_material(s, m)
+
+
+## Lepas metallic 1.0 & vertex color gelap bawaan model (penyebab bodi kayu/krem tampak hitam
+## di dalam ruangan); kaca tetap. Tekstur, normal, dan roughness model dipertahankan.
+func _unmetal_finish(model: Node3D) -> void:
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if src == null or String(src.resource_name).contains("glass"):
+				continue
+			var m := src.duplicate() as BaseMaterial3D
+			m.metallic = 0.0
+			m.metallic_texture = null
+			m.metallic_specular = 0.45
+			m.vertex_color_use_as_albedo = false
+			m.albedo_color = Color(1.1, 1.06, 1.0)
 			mi.set_surface_override_material(s, m)
 
 
@@ -583,16 +744,32 @@ func _swap_bed(body: Node3D, duvet_col: Color) -> void:
 		LevelPropKit.add_box_mat(root, Vector3(sx, 0.78, 0.0), Vector3(0.16, 0.5, 4.96), wood, false)
 	# Kasur, selimut tebal yang menjuntai di sisi & kaki, lipatan seprai, 2 bantal besar
 	LevelPropKit.add_box_mat(root, Vector3(0, 1.35, 0.0), Vector3(3.84, 0.7, 4.94), linen, false)
-	LevelPropKit.add_box_mat(root, Vector3(0, 1.79, 0.62), Vector3(4.0, 0.18, 3.62), duvet, false)
-	for sx in [-2.0, 2.0]:
-		LevelPropKit.add_box_mat(root, Vector3(sx, 1.42, 0.62), Vector3(0.06, 0.6, 3.62), duvet, false, 0.0, false)
-	LevelPropKit.add_box_mat(root, Vector3(0, 1.42, 2.43), Vector3(4.0, 0.6, 0.06), duvet, false, 0.0, false)
-	LevelPropKit.add_box_mat(root, Vector3(0, 1.8, -1.14), Vector3(3.9, 0.2, 0.36), linen, false, 0.0, false)
+	# Duvet empuk: gembung di tengah + kerut lembut; puncak ±1.94 tetap di bawah collider 2.0
+	var phase := body.position.x * 0.37
+	var duvet_top := SoftShapes.rounded_box(Vector3(4.04, 0.24, 3.66), 0.12, Vector3(0, 0.04, 0), 0.016, 3.2, 0.0, 6.0, phase)
+	SoftShapes.mesh_instance(root, duvet_top, duvet, Vector3(0, 1.78, 0.62))
+	# Jatuhan kain di sisi & kaki dengan lipatan tegak bergelombang
+	for sx in [-2.02, 2.02]:
+		var drape := SoftShapes.rounded_box(Vector3(0.07, 0.66, 3.6), 0.03, Vector3.ZERO, 0.0, 5.0, 0.03, 4.2, phase + sx)
+		SoftShapes.mesh_instance(root, drape, duvet, Vector3(sx, 1.38, 0.64), Vector3.ZERO, false)
+	var foot := SoftShapes.rounded_box(Vector3(4.0, 0.66, 0.07), 0.03, Vector3.ZERO, 0.0, 5.0, 0.03, 4.6, phase + 3.0)
+	SoftShapes.mesh_instance(root, foot, duvet, Vector3(0, 1.38, 2.46), Vector3.ZERO, false)
+	# Selimut rajut terlipat melintang di kaki kasur (warna oatmeal, kontras lembut)
+	var throw_mat := _linen_pbr(Color(0.86, 0.78, 0.64))
+	var throw_m := SoftShapes.rounded_box(Vector3(4.08, 0.07, 0.95), 0.035, Vector3(0, 0.012, 0), 0.02, 5.0, 0.0, 6.0, phase + 1.0)
+	SoftShapes.mesh_instance(root, throw_m, throw_mat, Vector3(0, 1.93, 1.72))
+	# Lipatan seprai atas yang membulat
+	var sheet := SoftShapes.rounded_box(Vector3(3.96, 0.15, 0.4), 0.07, Vector3(0, 0.02, 0), 0.008, 6.0)
+	SoftShapes.mesh_instance(root, sheet, linen, Vector3(0, 1.8, -1.13))
+	# Dua bantal besar menggembung + guling
 	for px in [-0.95, 0.95]:
-		var pillow := LevelPropKit.add_box_mat(root, Vector3(px, 1.88, -1.95), Vector3(1.62, 0.32, 0.86), linen, false)
-		pillow.rotation_degrees.x = -12.0
-	var bolster := LevelPropKit.add_cylinder_mat(root, Vector3(0, 1.92, -1.45), 0.17, 0.17, 1.4, duvet, false, false)
-	bolster.rotation_degrees.z = 90.0
+		var pm := SoftShapes.rounded_box(Vector3(1.62, 0.34, 0.9), 0.15, Vector3(0, 0.07, 0.02), 0.008, 7.0, 0.0, 6.0, px)
+		SoftShapes.mesh_instance(root, pm, linen, Vector3(px, 1.88, -1.95), Vector3(-14.0, px * 3.0, 0.0))
+	var bolster_m := CapsuleMesh.new()
+	bolster_m.radius = 0.17
+	bolster_m.height = 1.5
+	var bolster := SoftShapes.mesh_instance(root, bolster_m, duvet, Vector3(0, 1.9, -1.42), Vector3(0, 0, 90.0), false)
+	bolster.name = "Guling"
 	LevelPropKit.add_box_mat(root, Vector3(0, 3.28, -2.44), Vector3(0.5, 0.08, 0.04), brass, false, 0.0, false)
 
 
@@ -759,7 +936,9 @@ func _add_counter_decor(counter: Node3D) -> void:
 		# Mundur ke dinding: muka depan di z dunia -26.43, di belakang collider Toaster2 (z -26.41..-27.79,
 		# puncak y 2.96); roti melesat mendatar ke -Z di y ±0.56, jauh di bawah konter
 
-		["vintage_microwave", 2.5, Vector3(-4.1, top, 0.4), 180.0],
+		# Microwave: skala 2.05 (di bawah batas 2.5 apply_visual_scale; node dekor murni tanpa collider)
+		# agar setara ketel & panci, dan tidak lagi terbaca sebagai kotak hitam raksasa
+		["vintage_microwave", 2.05, Vector3(-4.3, top, 0.45), 180.0],
 		["vintage_electric_kettle", 3.0, Vector3(0.0, top, 0.15), 200.0],
 		["brass_pan_01", 3.0, Vector3(2.4, top + 0.06, 0.05), 90.0],
 	]
@@ -770,7 +949,12 @@ func _add_counter_decor(counter: Node3D) -> void:
 			continue
 		var model := LevelPropKit.load_or_fallback(path, Callable())
 		model.name = "Dekor_" + id
-		LevelPropKit.apply_visual_scale(model, it[1])
+		if float(it[1]) < 2.5:
+			model.scale = Vector3.ONE * float(it[1])
+		else:
+			LevelPropKit.apply_visual_scale(model, it[1])
+		if id == "vintage_microwave":
+			_unmetal_finish(model)
 		model.position = counter.position + (it[2] as Vector3)
 		model.rotation_degrees.y = it[3]
 		level_props.add_child(model)

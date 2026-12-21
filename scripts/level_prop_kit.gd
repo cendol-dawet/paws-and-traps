@@ -463,12 +463,36 @@ static func add_wall_painting(parent: Node3D, pos: Vector3, rot_y_deg: float = 0
 	root.position = pos
 	root.rotation_degrees.y = rot_y_deg
 	parent.add_child(root)
-	var frame_mat := get_wood_plank_material(Color(0.42, 0.26, 0.14))
-	add_box_mat(root, Vector3(0, 0, 0), Vector3(1.9, 1.35, 0.08), frame_mat, false, 0.0, false)
-	add_box(root, Vector3(0, 0, 0.045), Vector3(1.66, 1.12, 0.03), Color(0.95, 0.92, 0.84), false, 0.0, 0.85, 0.0, false)
-	add_box(root, Vector3(0, 0.18, 0.062), Vector3(1.52, 0.52, 0.02), art_color, false, 0.0, 0.8, 0.0, false)
-	add_box(root, Vector3(0, -0.26, 0.062), Vector3(1.52, 0.42, 0.02), Color(0.38, 0.58, 0.24), false, 0.0, 0.85, 0.0, false)
-	add_sphere(root, Vector3(0.42, 0.28, 0.07), 0.14, 0.28, Color(0.98, 0.84, 0.32), 0.5, 0.1, false)
+	# Bingkai kayu berprofil (4 bilah membulat) + bibir emas dalam + kanvas lanskap minyak (shader)
+	var frame_mat := SoftShapes.oak(Color(0.5, 0.32, 0.2), 0.8)
+	var w := 1.9
+	var h := 1.35
+	var t := 0.15
+	for bar in [[Vector3(0, (h - t) * 0.5, 0), Vector3(w, t, 0.1)], [Vector3(0, -(h - t) * 0.5, 0), Vector3(w, t, 0.1)],
+			[Vector3((w - t) * 0.5, 0, 0), Vector3(t, h - 2.0 * t + 0.02, 0.1)], [Vector3(-(w - t) * 0.5, 0, 0), Vector3(t, h - 2.0 * t + 0.02, 0.1)]]:
+		SoftShapes.mesh_instance(root, SoftShapes.rounded_box(bar[1], 0.035), frame_mat, bar[0] + Vector3(0, 0, 0.03), Vector3.ZERO, false)
+	var gilt := SoftShapes.brass()
+	var iw := w - 2.0 * t
+	var ih := h - 2.0 * t
+	for lip in [[Vector3(0, ih * 0.5, 0), Vector3(iw + 0.02, 0.03, 0.03)], [Vector3(0, -ih * 0.5, 0), Vector3(iw + 0.02, 0.03, 0.03)],
+			[Vector3(iw * 0.5, 0, 0), Vector3(0.03, ih, 0.03)], [Vector3(-iw * 0.5, 0, 0), Vector3(0.03, ih, 0.03)]]:
+		add_box_mat(root, lip[0] + Vector3(0, 0, 0.06), lip[1], gilt, false, 0.0, false)
+	var canvas := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(iw, ih)
+	canvas.mesh = qm
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/painting_landscape.gdshader")
+	var sky := art_color.lerp(Color(0.62, 0.66, 0.7), 0.45)
+	sm.set_shader_parameter("sky_top", sky)
+	sm.set_shader_parameter("sky_low", Color(0.93, 0.82, 0.64).lerp(art_color, 0.15))
+	sm.set_shader_parameter("hill_far", sky.lerp(Color(0.55, 0.58, 0.58), 0.5))
+	sm.set_shader_parameter("seed", fmod(absf(pos.x * 3.1 + pos.z * 1.7), 50.0))
+	sm.set_shader_parameter("sun_pos", Vector2(0.25 + fmod(absf(pos.x + pos.z), 0.5), 0.3))
+	canvas.material_override = sm
+	canvas.position = Vector3(0, 0, 0.045)
+	canvas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(canvas)
 	return root
 
 
@@ -1198,12 +1222,23 @@ static func add_ottoman(parent: Node3D, pos: Vector3, color: Color = Color(0.84,
 	col.shape = sh
 	col.position = Vector3(0, 0.26, 0)
 	root.add_child(col)
-	var wood := get_wood_plank_material(Color(0.45, 0.28, 0.15))
+	# Visual: kaki oak bubut + bantal linen tebal menggembung bertombol (tufted), warna diredam
+	# agar sekeluarga dengan sofa kulit & kasur linen. Puncak visual ±0.525 ≈ collider 0.52.
+	var wood := SoftShapes.oak(Color(0.62, 0.42, 0.28), 1.2)
+	var tint := color.lerp(Color(0.55, 0.45, 0.36), 0.35).darkened(0.12)
 	for lx in [-0.66, 0.66]:
 		for lz in [-0.46, 0.46]:
-			add_cylinder_mat(root, Vector3(float(lx), 0.1, float(lz)), 0.07, 0.055, 0.2, wood, false, false)
-	add_box_mat(root, Vector3(0, 0.34, 0), Vector3(1.62, 0.34, 1.22), get_fabric_material(color), false)
-	add_box_mat(root, Vector3(0, 0.51, 0), Vector3(1.52, 0.06, 1.12), get_fabric_material(color.lightened(0.08)), false, 0.0, false)
+			add_cylinder_mat(root, Vector3(float(lx), 0.09, float(lz)), 0.065, 0.045, 0.18, wood, false, false)
+	var fab := SoftShapes.fabric(tint, 0.9)
+	var cushion := SoftShapes.rounded_box(Vector3(1.64, 0.34, 1.24), 0.11, Vector3(0.015, 0.03, 0.015), 0.006, 7.0, 0.0, 6.0, pos.x)
+	SoftShapes.mesh_instance(root, cushion, fab, Vector3(0, 0.33, 0))
+	# Lis kayu tipis di bawah bantal
+	add_box_mat(root, Vector3(0, 0.17, 0), Vector3(1.5, 0.05, 1.1), wood, false, 0.0, false)
+	# Tombol tufting sedikit tenggelam di permukaan atas
+	var button_col := tint.darkened(0.35)
+	for bx in [-0.42, 0.0, 0.42]:
+		for bz in [-0.26, 0.26]:
+			add_sphere(root, Vector3(bx, 0.515, bz), 0.035, 0.05, button_col, 0.6, 0.0, false)
 	return root
 
 
@@ -1428,31 +1463,78 @@ static func add_indoor_plant(parent: Node3D, pos: Vector3) -> Node3D:
 	col.position = Vector3(0, 0.98, 0)
 	root.add_child(col)
 
-	var pot_mat := get_stone_material(false)
-	add_cylinder_mat(root, Vector3(0, 0.4, 0), 0.54, 0.38, 0.8, pot_mat, false)
-	add_cylinder_mat(root, Vector3(0, 0.8, 0), 0.58, 0.56, 0.12, pot_mat, false)
-	add_cylinder(root, Vector3(0, 0.82, 0), 0.48, 0.48, 0.06, Color(0.24, 0.17, 0.11), false, 0.92)
-	add_cylinder_mat(root, Vector3(0, 1.15, 0), 0.06, 0.09, 0.7, get_bark_material(), false)
+	# Pot keramik glasir terakota-krem berbibir tebal + alas tatakan, tanah gelap
+	var glaze := SoftShapes.ceramic(Color(0.72, 0.46, 0.32))
+	add_cylinder_mat(root, Vector3(0, 0.04, 0), 0.5, 0.52, 0.08, SoftShapes.ceramic(Color(0.5, 0.32, 0.22)), false, false)
+	add_cylinder_mat(root, Vector3(0, 0.44, 0), 0.54, 0.4, 0.76, glaze, false)
+	var rim := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.48
+	tm.outer_radius = 0.6
+	tm.rings = 32
+	tm.ring_segments = 12
+	rim.mesh = tm
+	rim.material_override = glaze
+	rim.position = Vector3(0, 0.82, 0)
+	root.add_child(rim)
+	add_cylinder(root, Vector3(0, 0.8, 0), 0.5, 0.5, 0.04, Color(0.2, 0.14, 0.1), false, 0.95, 0.0, false)
 
-	# Daun rimbun berlapis dengan beberapa gugusan organik
-	var leaf_deep := get_pine_foliage_material(false)
-	var leaf_bright := get_pine_foliage_material(true)
-	var clusters := [
-		[Vector3(0.0, 1.38, 0.0), 0.52, 0.82, leaf_deep],
-		[Vector3(-0.34, 1.24, 0.24), 0.38, 0.56, leaf_bright],
-		[Vector3(0.35, 1.28, 0.2), 0.36, 0.54, leaf_bright],
-		[Vector3(0.18, 1.68, -0.16), 0.4, 0.64, leaf_bright],
-		[Vector3(-0.22, 1.56, -0.24), 0.34, 0.55, leaf_deep],
-	]
-	for cl in clusters:
-		var mi := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = cl[1]
-		sm.height = cl[2]
-		sm.material = cl[3]
-		mi.mesh = sm
-		mi.position = cl[0]
-		root.add_child(mi)
+	# Tanaman karet (Ficus elastica): 3 batang miring dengan daun lonjong mengilap (MultiMesh)
+	var stem_mat := SoftShapes.plain(Color(0.3, 0.22, 0.14), 0.8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(pos.x) * 131.0 + absf(pos.z) * 71.0)
+	var leaves: Array = []
+	for si in 4:
+		var ang := TAU * float(si) / 4.0 + rng.randf() * 0.8
+		var tilt := rng.randf_range(0.12, 0.3)
+		var dir := Vector3(sin(tilt) * cos(ang), cos(tilt), sin(tilt) * sin(ang))
+		var stem_len := rng.randf_range(0.95, 1.25)
+		var stem := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.018
+		cm.bottom_radius = 0.035
+		cm.height = stem_len
+		cm.radial_segments = 8
+		cm.rings = 1
+		stem.mesh = cm
+		stem.material_override = stem_mat
+		var base := Vector3(cos(ang) * 0.1, 0.82, sin(ang) * 0.1)
+		stem.transform = Transform3D(Basis(Quaternion(Vector3.UP, dir)), base + dir * stem_len * 0.5)
+		root.add_child(stem)
+		var n_leaf := rng.randi_range(13, 16)
+		for li in n_leaf:
+			var t := 0.18 + 0.82 * float(li) / float(n_leaf - 1)
+			var p := base + dir * stem_len * t
+			var yaw := float(li) * 2.4 + ang + rng.randf_range(-0.3, 0.3)
+			var sz := lerpf(0.7, 0.46, t) * rng.randf_range(0.85, 1.1)
+			var pitch := lerpf(0.35, -0.35, t) + rng.randf_range(-0.15, 0.15) # bawah merunduk, atas tegak
+			var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis.from_scale(Vector3.ONE * sz)
+			var leaf_col := Color(0.1, 0.2, 0.08).lerp(Color(0.17, 0.3, 0.11), t) * rng.randf_range(0.85, 1.1)
+			leaf_col.a = 1.0
+			leaves.append([Transform3D(b, p), leaf_col])
+		# Pucuk daun muda menggulung di ujung batang
+		leaves.append([Transform3D(Basis(Quaternion(Vector3.BACK, dir)) * Basis.from_scale(Vector3(0.5, 0.5, 0.18)), base + dir * stem_len), Color(0.42, 0.3, 0.16)])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = SoftShapes.leaf_mesh(0.56, 0.24)
+	mm.instance_count = leaves.size()
+	for i in leaves.size():
+		mm.set_instance_transform(i, leaves[i][0])
+		mm.set_instance_color(i, leaves[i][1])
+	var leaf_mat := StandardMaterial3D.new()
+	leaf_mat.vertex_color_use_as_albedo = true
+	leaf_mat.roughness = 0.38
+	leaf_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	leaf_mat.backlight_enabled = true
+	leaf_mat.backlight = Color(0.12, 0.2, 0.06)
+	leaf_mat.clearcoat_enabled = true
+	leaf_mat.clearcoat = 0.4
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "DaunFicus"
+	mmi.multimesh = mm
+	mmi.material_override = leaf_mat
+	root.add_child(mmi)
 	return root
 
 
@@ -1468,11 +1550,32 @@ static func add_floor_lamp(parent: Node3D, pos: Vector3) -> Node3D:
 	col.position = Vector3(0, 1.6, 0)
 	root.add_child(col)
 
-	var brass := get_mat(Color(0.76, 0.62, 0.32), 0.28, 0.68)
-	var shade := get_mat(Color(1.0, 0.91, 0.72), 0.65, 0.0, 0.72)
-	add_cylinder_mat(root, Vector3(0, 0.06, 0), 0.38, 0.42, 0.12, brass, false)
-	add_cylinder_mat(root, Vector3(0, 1.4, 0), 0.055, 0.065, 2.68, brass, false)
-	add_cylinder_mat(root, Vector3(0, 2.86, 0), 0.32, 0.52, 0.68, shade, false)
+	var brass := SoftShapes.brass()
+	# Kap linen hangat: tekstur kain + cahaya tembus (emisi lembut) agar terbaca menyala
+	var shade := SoftShapes.fabric(Color(0.96, 0.88, 0.72), 0.5).duplicate() as BaseMaterial3D
+	shade.emission_enabled = true
+	shade.emission = Color(1.0, 0.82, 0.55)
+	shade.emission_energy_multiplier = 0.55
+	shade.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Alas berundak, tiang dengan cincin bubut, leher & finial kuningan
+	add_cylinder_mat(root, Vector3(0, 0.04, 0), 0.4, 0.42, 0.08, SoftShapes.plain(Color(0.14, 0.11, 0.09), 0.4), false)
+	add_cylinder_mat(root, Vector3(0, 0.11, 0), 0.26, 0.36, 0.08, brass, false)
+	add_cylinder_mat(root, Vector3(0, 1.4, 0), 0.04, 0.05, 2.56, brass, false)
+	for ry in [0.22, 1.1, 2.0]:
+		add_sphere(root, Vector3(0, ry, 0), 0.075, 0.1, Color(0.8, 0.62, 0.32), 0.28, 0.0, false)
+	add_cylinder_mat(root, Vector3(0, 2.74, 0), 0.03, 0.03, 0.34, brass, false, false)
+	add_cylinder_mat(root, Vector3(0, 2.86, 0), 0.34, 0.5, 0.62, shade, false)
+	for t_y in [2.55, 3.17]:
+		var trim := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.33 if t_y > 3.0 else 0.49
+		tm.outer_radius = tm.inner_radius + 0.025
+		trim.mesh = tm
+		trim.material_override = brass
+		trim.position = Vector3(0, t_y, 0)
+		trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(trim)
+	add_sphere(root, Vector3(0, 3.24, 0), 0.05, 0.1, Color(0.8, 0.62, 0.32), 0.28, 0.0, false)
 	var light := OmniLight3D.new()
 	light.position = Vector3(0, 2.7, 0)
 	light.light_color = Color(1.0, 0.88, 0.64)
@@ -1589,15 +1692,16 @@ static func add_tv_stand(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -
 	col.position = Vector3(0, 1.55, 0)
 	root.add_child(col)
 
-	var wood := get_wood_plank_material(Color(0.5, 0.32, 0.19))
-	var dark_wood := get_wood_plank_material(Color(0.36, 0.22, 0.13))
-	var chrome := get_mat(Color(0.82, 0.85, 0.88), 0.2, 0.78)
+	# Oak PBR sekeluarga dengan meja kopi & kasur; gagang kuningan (bukan krom dingin)
+	var wood := SoftShapes.oak(Color(0.72, 0.5, 0.34))
+	var dark_wood := SoftShapes.oak(Color(0.5, 0.33, 0.22))
+	var chrome := SoftShapes.brass()
 	# Kaki meja TV & kabinet berlaci dengan gagang logam
 	for lx in [-2.2, 2.2]:
 		for lz in [-0.52, 0.52]:
 			add_cylinder_mat(root, Vector3(lx, 0.14, lz), 0.08, 0.06, 0.28, dark_wood, false)
 	add_box_mat(root, Vector3(0, 0.32, 0), Vector3(5.0, 0.14, 1.42), wood, false)
-	add_box_mat(root, Vector3(0, 1.18, 0), Vector3(5.1, 0.16, 1.48), wood, false)
+	SoftShapes.mesh_instance(root, SoftShapes.rounded_box(Vector3(5.1, 0.16, 1.48), 0.05), wood, Vector3(0, 1.18, 0))
 	for sx in [-2.42, -0.82, 0.82, 2.42]:
 		add_box_mat(root, Vector3(sx, 0.75, 0), Vector3(0.14, 0.78, 1.36), dark_wood, false)
 	add_box_mat(root, Vector3(0, 0.75, -0.66), Vector3(4.9, 0.78, 0.08), dark_wood, false)
@@ -1607,7 +1711,7 @@ static func add_tv_stand(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -
 		add_box_mat(root, Vector3(dx, 0.78, 0.72), Vector3(0.42, 0.06, 0.08), chrome, false, 0.0, false)
 	# Konsol mini & pajangan vas + speaker (shadow off untuk detail kecil)
 	add_box(root, Vector3(0, 0.5, 0.05), Vector3(1.15, 0.2, 0.75), Color(0.15, 0.16, 0.19), false, 0.0, 0.35, 0.4, false)
-	add_cylinder(root, Vector3(-2.1, 1.52, 0.15), 0.18, 0.14, 0.52, Color(0.84, 0.45, 0.32), false, 0.45, 0.0, false)
+	add_cylinder_mat(root, Vector3(-2.1, 1.52, 0.15), 0.18, 0.14, 0.52, SoftShapes.ceramic(Color(0.56, 0.62, 0.52)), false, false)
 	add_box(root, Vector3(2.15, 1.52, 0.12), Vector3(0.34, 0.56, 0.34), Color(0.18, 0.19, 0.22), false, 0.0, 0.4, 0.2, false)
 
 	# Layar TV widescreen berbingkai hitam tipis glossy + lampu indikator standby + refleksi halus

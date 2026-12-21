@@ -44,11 +44,32 @@ func _build_visual() -> void:
 			bottle_pivot.add_child(model)
 			for n in ["BottleBody", "BottleNeck"]:
 				(bottle_pivot.get_node(n) as Node3D).visible = false
-			# Kepala semprot lama dipasang di atas tutup botol baru
-			var head := bottle_pivot.get_node("NozzleHead") as Node3D
-			head.position = Vector3(0.12, 0.87, 0.0)
-			var lever := bottle_pivot.get_node("TriggerLever") as Node3D
-			lever.position = Vector3(0.24, 0.7, 0.0)
+			_tint_bottle(model)
+			# Kepala semprot dibentuk ulang: tudung membulat biru tua + laras nosel ke +X
+			var head := bottle_pivot.get_node("NozzleHead") as MeshInstance3D
+			head.position = Vector3(0.1, 0.87, 0.0)
+			head.mesh = SoftShapes.rounded_box(Vector3(0.44, 0.17, 0.2), 0.07, Vector3(0, 0.015, 0.01))
+			head.material_override = SoftShapes.ceramic(Color(0.1, 0.2, 0.38))
+			var collar := MeshInstance3D.new()
+			collar.mesh = SoftShapes.rounded_box(Vector3(0.2, 0.1, 0.2), 0.05)
+			collar.material_override = head.material_override
+			collar.position = Vector3(0.0, 0.8, 0.0)
+			bottle_pivot.add_child(collar)
+			var barrel := MeshInstance3D.new()
+			var bm := CylinderMesh.new()
+			bm.top_radius = 0.045
+			bm.bottom_radius = 0.055
+			bm.height = 0.12
+			barrel.mesh = bm
+			barrel.material_override = SoftShapes.plain(Color(0.92, 0.92, 0.9), 0.35)
+			barrel.rotation.z = -PI * 0.5
+			barrel.position = Vector3(0.3, 0.87, 0.0)
+			bottle_pivot.add_child(barrel)
+			# Pelatuk melengkung lebih besar di bawah tudung (warna bahaya dipasang di bawah)
+			var lever := bottle_pivot.get_node("TriggerLever") as MeshInstance3D
+			lever.position = Vector3(0.25, 0.72, 0.0)
+			lever.rotation_degrees.z = -14.0
+			lever.mesh = SoftShapes.rounded_box(Vector3(0.09, 0.27, 0.11), 0.04, Vector3(0.02, 0, 0))
 	# Bagian bahaya: tuas pemicu + ujung nosel merah berdenyut
 	_danger_mat = DangerLook.make_material(0.35)
 	(bottle_pivot.get_node("TriggerLever") as MeshInstance3D).material_override = _danger_mat
@@ -64,6 +85,32 @@ func _build_visual() -> void:
 	bottle_pivot.add_child(tip)
 	_build_gpu_mist()
 	_build_wet_decal()
+
+
+## Botol plastik jadi biru-toska bening seperti cairan pembersih agar kontras dengan dinding krem;
+## stiker label tetap teksturnya, dibuat sedikit lebih terang. Area semprot tidak tersentuh.
+func _tint_bottle(model: Node3D) -> void:
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var sticker := String(mi.name).contains("sticker")
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if src == null:
+				continue
+			var m := src.duplicate() as BaseMaterial3D
+			m.vertex_color_use_as_albedo = false
+			m.metallic = 0.0
+			m.metallic_texture = null
+			if sticker:
+				m.albedo_color = Color(1.08, 1.05, 0.98)
+			else:
+				m.albedo_color = Color(0.45, 0.8, 0.86)
+				m.roughness = 0.22
+				m.clearcoat_enabled = true
+				m.clearcoat = 0.8
+				m.rim_enabled = true
+				m.rim = 0.4
+			mi.set_surface_override_material(s, m)
 
 
 ## Kabut kerucut berbutir (GPUParticles3D). Jangkauan dihitung agar tetap di dalam SprayArea

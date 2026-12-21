@@ -49,28 +49,40 @@ var _bounce_t: float = 0.0
 func _build_visual() -> void:
 	for n in ["BodyMesh", "BaseTrim", "SideLever", "FrontSlot"]:
 		(toaster_visual.get_node(n) as Node3D).visible = false
-	var chrome := DangerLook.body_material(Color(0.86, 0.88, 0.9), 0.16, 0.9)
-	var bakelite := DangerLook.body_material(Color(0.16, 0.12, 0.1), 0.35, 0.0, 0.5)
+	var chrome := SoftShapes.chrome()
+	var bakelite := DangerLook.body_material(Color(0.13, 0.1, 0.08), 0.35, 0.0, 0.5)
+	var cream := SoftShapes.ceramic(Color(0.9, 0.86, 0.76))
 	_body_new = Node3D.new()
 	_body_new.name = "BodyRetro"
 	toaster_visual.add_child(_body_new)
-	# Bodi krom bersudut membulat: 2 kotak silang + 4 silinder tegak di sudut
-	var size := Vector3(0.68, 0.6, 0.96)
-	var r := 0.12
-	var cy := 0.14 + size.y * 0.5
-	_box(_body_new, Vector3(0, cy, 0), Vector3(size.x - 2.0 * r, size.y, size.z), chrome)
-	_box(_body_new, Vector3(0, cy, 0), Vector3(size.x, size.y, size.z - 2.0 * r), chrome)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			_cyl(_body_new, Vector3(sx * (size.x * 0.5 - r), cy, sz * (size.z * 0.5 - r)), r, size.y, chrome)
-	# Alas bakelit + kaki, tuas samping & kenop
-	_box(_body_new, Vector3(0, 0.08, 0), Vector3(0.74, 0.12, 1.02), bakelite)
-	_box(_body_new, Vector3(0, 0.46, 0.53), Vector3(0.12, 0.08, 0.16), bakelite)
-	_cyl(_body_new, Vector3(0.18, 0.3, 0.5), 0.06, 0.05, bakelite).rotation.x = PI * 0.5
-	# Elemen pemanas merah membara di dalam celah (bahaya)
+	# Bodi krom roti-tawar: kotak membulat besar (puncak lebih bulat lewat gembung atas)
+	var size := Vector3(0.68, 0.58, 0.96)
+	var cy := 0.15 + size.y * 0.5
+	var body_m := SoftShapes.rounded_box(size, 0.15, Vector3(0.012, 0.03, 0.0))
+	SoftShapes.mesh_instance(_body_new, body_m, chrome, Vector3(0, cy, 0))
+	# Sabuk krem melingkar di pinggang bodi (memecah siluet krom & memberi skala)
+	var belt_m := SoftShapes.rounded_box(Vector3(size.x + 0.02, 0.09, size.z + 0.02), 0.15)
+	SoftShapes.mesh_instance(_body_new, belt_m, cream, Vector3(0, 0.27, 0))
+	# Dua celah roti di atas (gelap) dengan bara merah samar di dalam
 	_heat_mat = DangerLook.make_material(0.6)
-	_box(_body_new, Vector3(0.343, 0.4, 0), Vector3(0.02, 0.46, 0.72), bakelite)
-	_box(_body_new, Vector3(0.352, 0.4, 0), Vector3(0.012, 0.36, 0.62), _heat_mat)
+	for sx in [-0.13, 0.13]:
+		SoftShapes.mesh_instance(_body_new, SoftShapes.rounded_box(Vector3(0.11, 0.04, 0.64), 0.018), bakelite, Vector3(sx, cy + size.y * 0.5 + 0.01, 0))
+		_box(_body_new, Vector3(sx, cy + size.y * 0.5 + 0.022, 0), Vector3(0.05, 0.01, 0.56), _heat_mat)
+	# Alas bakelit membulat + 4 kaki bulat
+	SoftShapes.mesh_instance(_body_new, SoftShapes.rounded_box(Vector3(0.76, 0.1, 1.04), 0.05), bakelite, Vector3(0, 0.1, 0))
+	for fx in [-0.3, 0.3]:
+		for fz in [-0.42, 0.42]:
+			_cyl(_body_new, Vector3(fx, 0.035, fz), 0.05, 0.035, bakelite)
+	# Tuas tekan di ujung +Z (alur + kenop) dan kenop pengatur gosong
+	_box(_body_new, Vector3(0, 0.42, 0.485), Vector3(0.05, 0.3, 0.012), bakelite)
+	SoftShapes.mesh_instance(_body_new, SoftShapes.rounded_box(Vector3(0.18, 0.07, 0.14), 0.03), bakelite, Vector3(0, 0.54, 0.54))
+	var knob := _cyl(_body_new, Vector3(0.0, 0.33, 0.5), 0.065, 0.05, bakelite)
+	knob.rotation.x = PI * 0.5
+	# Muka tembak (+X): bingkai krom gelap + elemen pemanas merah membara (bahaya)
+	SoftShapes.mesh_instance(_body_new, SoftShapes.rounded_box(Vector3(0.04, 0.42, 0.74), 0.03), bakelite, Vector3(0.335, 0.43, 0))
+	_box(_body_new, Vector3(0.356, 0.43, 0), Vector3(0.012, 0.34, 0.64), _heat_mat)
+	for gz in [-0.2, 0.0, 0.2]:
+		_box(_body_new, Vector3(0.366, 0.43, gz), Vector3(0.012, 0.36, 0.025), chrome)
 	# Roti visual yang menyembul dari celah saat telegraph (bukan roti hitbox)
 	var tm := StandardMaterial3D.new()
 	tm.albedo_color = Color(0.72, 0.5, 0.28)

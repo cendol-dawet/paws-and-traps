@@ -106,32 +106,73 @@ func _add_box_decor() -> void:
 	for p in prints:
 		var pv: Vector2 = p
 		_add_paw(ink, Vector3(pv.x, pv.y, 0.743))
-	# Selimut terlipat + bola benang di atas bantal (tanpa collider)
-	var blanket_mat := StandardMaterial3D.new()
-	blanket_mat.albedo_color = Color(0.46, 0.6, 0.58)
-	blanket_mat.roughness = 0.95
-	for i in range(2):
-		var b := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.95, 0.06, 0.62 - 0.16 * i)
-		bm.material = blanket_mat
-		b.mesh = bm
-		b.position = Vector3(0.12, 0.25 + 0.06 * i, -0.22 + 0.05 * i)
-		b.rotation_degrees = Vector3(0.0, 14.0, 2.0)
-		b.name = "Selimut"
-		box_visual.add_child(b)
-	var yarn := MeshInstance3D.new()
-	var ym := SphereMesh.new()
-	ym.radius = 0.13
-	ym.height = 0.26
-	var yarn_mat := StandardMaterial3D.new()
-	yarn_mat.albedo_color = Color(0.86, 0.68, 0.3)
-	yarn_mat.roughness = 0.9
-	ym.material = yarn_mat
-	yarn.mesh = ym
-	yarn.name = "BolaBenang"
-	yarn.position = Vector3(-0.36, 0.35, 0.3)
-	box_visual.add_child(yarn)
+	# Selimut rajut tebal menggunung di dalam lalu menjuntai keluar di bibir barat (terlihat dari
+	# luar kardus), plus bola benang besar di bibir & satu lagi menggelinding di lantai. Tanpa collider.
+	var blanket_mat := SoftShapes.fabric(Color(0.9, 0.62, 0.5), 0.35)
+	var mound := SoftShapes.rounded_box(Vector3(1.2, 0.3, 1.16), 0.13, Vector3(0, 0.1, 0), 0.03, 7.0, 0.0, 6.0, 1.7)
+	var b := SoftShapes.mesh_instance(box_visual, mound, blanket_mat, Vector3(0.0, 0.42, -0.04), Vector3(0, 8.0, 0))
+	b.name = "Selimut"
+	# Bagian yang tersampir di atas dinding barat (x -0.7, puncak dinding 0.65)
+	var over := SoftShapes.rounded_box(Vector3(0.24, 0.1, 0.78), 0.05, Vector3(0, 0.02, 0), 0.01, 8.0)
+	SoftShapes.mesh_instance(box_visual, over, blanket_mat, Vector3(-0.68, 0.68, -0.12), Vector3(0, 0, -8.0))
+	var hang := SoftShapes.rounded_box(Vector3(0.05, 0.42, 0.74), 0.024, Vector3.ZERO, 0.0, 5.0, 0.025, 9.0, 0.6)
+	SoftShapes.mesh_instance(box_visual, hang, blanket_mat, Vector3(-0.79, 0.47, -0.12), Vector3(0, 0, -4.0))
+	# Rumbai di ujung bawah selimut
+	var fringe := SoftShapes.plain(Color(0.86, 0.82, 0.72), 0.95)
+	for i in 7:
+		var f := MeshInstance3D.new()
+		var fm := CylinderMesh.new()
+		fm.top_radius = 0.012
+		fm.bottom_radius = 0.006
+		fm.height = 0.09
+		fm.radial_segments = 6
+		fm.rings = 1
+		f.mesh = fm
+		f.material_override = fringe
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.position = Vector3(-0.79, 0.22, -0.44 + 0.105 * i)
+		box_visual.add_child(f)
+	_add_yarn(Vector3(0.42, 0.66, 0.42), 0.17, Color(0.92, 0.66, 0.26)).name = "BolaBenang"
+	_add_yarn(Vector3(1.05, 0.12, 0.85), 0.12, Color(0.78, 0.82, 0.9))
+
+
+## Bola benang: bola inti + lilitan torus tipis berorientasi acak + ekor benang terurai
+func _add_yarn(pos: Vector3, radius: float, col: Color) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	box_visual.add_child(root)
+	var core_mat := SoftShapes.fabric(col.darkened(0.08), 0.12)
+	var wrap_mat := SoftShapes.plain(col.lightened(0.06), 0.9)
+	var core := SphereMesh.new()
+	core.radius = radius * 0.94
+	core.height = radius * 1.88
+	SoftShapes.mesh_instance(root, core, core_mat, Vector3.ZERO)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(radius * 1000.0)
+	for i in 9:
+		var tm := TorusMesh.new()
+		tm.inner_radius = radius * 0.93
+		tm.outer_radius = radius * 1.0
+		tm.rings = 28
+		tm.ring_segments = 5
+		var rot := Vector3(rng.randf_range(0, 180), rng.randf_range(0, 180), rng.randf_range(0, 180))
+		SoftShapes.mesh_instance(root, tm, wrap_mat, Vector3.ZERO, rot, false)
+	# Ekor benang melengkung di lantai/bibir kardus
+	for k in 4:
+		var seg := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.008
+		cm.bottom_radius = 0.008
+		cm.height = 0.14
+		cm.radial_segments = 5
+		cm.rings = 1
+		seg.mesh = cm
+		seg.material_override = wrap_mat
+		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		seg.position = Vector3(-radius - 0.06 - 0.12 * k, -radius + 0.01, 0.03 * sin(k * 1.7))
+		seg.rotation_degrees = Vector3(0, k * 22.0, 90.0)
+		root.add_child(seg)
+	return root
 
 
 ## Satu tapak (bantalan + 4 jari) dari silinder pipih yang menempel di dinding sisi +Z
@@ -161,18 +202,18 @@ func _add_box_lights() -> void:
 	var inner := OmniLight3D.new()
 	inner.name = "CahayaDalam"
 	inner.light_color = Color(1.0, 0.78, 0.5)
-	inner.light_energy = 0.8
-	inner.omni_range = 1.5
+	inner.light_energy = 1.6
+	inner.omni_range = 2.2
 	inner.shadow_enabled = false
-	inner.position = Vector3(0.0, 0.55, 0.0)
+	inner.position = Vector3(0.0, 0.9, 0.2)
 	box_visual.add_child(inner)
 	# Key light lebar dari arah jendela timur ruang akhir: kardus jadi titik paling terang
 	var key := SpotLight3D.new()
 	key.name = "KeyLightKardus"
 	key.light_color = Color(1.0, 0.84, 0.62)
-	key.light_energy = 6.0
+	key.light_energy = 10.0
 	key.spot_range = 13.0
-	key.spot_angle = 12.0
+	key.spot_angle = 15.0
 	key.spot_angle_attenuation = 1.6
 	key.spot_attenuation = 0.6
 	key.light_specular = 0.3
