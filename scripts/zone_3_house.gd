@@ -50,6 +50,8 @@ const BACKDROP_HDR := "res://assets/interior/backdrop/rosendal_park_sunset_2k.hd
 const BACKDROP_SHADER = preload("res://shaders/interior/window_backdrop.gdshader")
 const GOD_RAY_SHADER = preload("res://shaders/interior/god_ray.gdshader")
 const CHANDELIER_PATH := "res://assets/interior/models/Chandelier_03/Chandelier_03_1k.gltf"
+const INTERIOR_MODEL_DIR := "res://assets/interior/models/"
+const TV_STAND_TOP: float = 1.26 # permukaan atas meja TV (add_tv_stand)
 const CHANDELIER_SCALE: float = 2.8 # 1.04 m nyata → ±2.9 m; titik terendah ±5.1 m
 # Lampu gantung [posisi xz, nama OmniLight di IndoorLights yang dipindah ke lampu ("" = buat baru)]
 const CHANDELIERS: Array = [
@@ -188,10 +190,10 @@ func _build_zone_3_dollhouse() -> void:
 	# --- 3. PERABOTAN RAKSASA DETAIL (RAPAT MENEMPEL DINDING TANPA CELAH ANTI-CHEAT!) ---
 	var furniture_from := level_props.get_child_count() # untuk bayangan kontak (Tahap 2)
 	# Ruang Tamu: Sofa & TV menempel rapat ke dinding kiri/kanan + pot penutup celah samping
-	LevelPropKit.add_sofa(level_props, Vector3(-5.55, 0.0, -3.0), Vector3(6.2, 2.5, 2.6), Color(0.84, 0.42, 0.34), 90.0)
-	LevelPropKit.add_tv_stand(level_props, Vector3(6.05, 0.0, -2.5), -90.0)
+	var sofa := LevelPropKit.add_sofa(level_props, Vector3(-5.55, 0.0, -3.0), Vector3(6.2, 2.5, 2.6), Color(0.84, 0.42, 0.34), 90.0)
+	var tv_living := LevelPropKit.add_tv_stand(level_props, Vector3(6.05, 0.0, -2.5), -90.0)
 	LevelPropKit.add_coffee_table(level_props, Vector3(-1.2, 0.0, -3.0), Vector3(2.8, 1.0, 1.8))
-	LevelPropKit.add_bookshelf(level_props, Vector3(2.8, 0.0, -11.75), 0.0)
+	var shelf_living := LevelPropKit.add_bookshelf(level_props, Vector3(2.8, 0.0, -11.75), 0.0)
 	LevelPropKit.add_indoor_plant(level_props, Vector3(-6.1, 0.0, 0.8))
 	LevelPropKit.add_floor_lamp(level_props, Vector3(-6.2, 0.0, 5.6))
 	LevelPropKit.add_indoor_plant(level_props, Vector3(6.1, 0.0, 1.0))
@@ -200,11 +202,11 @@ func _build_zone_3_dollhouse() -> void:
 
 	# Kamar Tidur Jebakan Buntu (kasur & rak buku rapat ke dinding)
 	LevelPropKit.add_bed(level_props, Vector3(29.55, 0.0, -19.7), -90.0)
-	LevelPropKit.add_bookshelf(level_props, Vector3(24.0, 0.0, -24.15), 0.0)
+	var shelf_trap := LevelPropKit.add_bookshelf(level_props, Vector3(24.0, 0.0, -24.15), 0.0)
 	LevelPropKit.add_indoor_plant(level_props, Vector3(31.4, 0.0, -15.3))
 
 	# Dapur: Konter & kulkas MENEMPEL RAPAT 100% ke dinding belakang (-25.35) & Toaster rapat ke depan lemari!
-	LevelPropKit.add_kitchen_counter_with_sink(level_props, Vector3(1.6, 0.0, -25.9), 14.2, counter_blue)
+	var counter := LevelPropKit.add_kitchen_counter_with_sink(level_props, Vector3(1.6, 0.0, -25.9), 14.2, counter_blue)
 	# Tatakan rendah terbuka menempel langsung di depan lemari dapur (-26.65) untuk Toaster1 & Toaster2
 	LevelPropKit.add_box_mat(level_props, Vector3(7.2, 0.08, -27.1), Vector3(1.4, 0.16, 1.3), LevelPropKit.get_wood_plank_material(), false, 0.0, false)
 	LevelPropKit.add_box_mat(level_props, Vector3(-3.8, 0.08, -27.1), Vector3(1.4, 0.16, 1.3), LevelPropKit.get_wood_plank_material(), false, 0.0, false)
@@ -216,18 +218,29 @@ func _build_zone_3_dollhouse() -> void:
 
 	# Ruang Keluarga & Sudut Kamar Tidur Akhir (ganti sofa biru dengan tempat tidur + 2 nakas berlampu rapat dinding!)
 	LevelPropKit.add_bed(level_props, Vector3(-7.45, 0.0, -54.5), 90.0)
-	LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.4, 0.0, -50.6), 90.0)
-	LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.4, 0.0, -58.4), 90.0)
-	LevelPropKit.add_tv_stand(level_props, Vector3(9.35, 0.0, -54.5), -90.0)
+	var stand_a := LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.4, 0.0, -50.6), 90.0)
+	var stand_b := LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.4, 0.0, -58.4), 90.0)
+	var tv_final := LevelPropKit.add_tv_stand(level_props, Vector3(9.35, 0.0, -54.5), -90.0)
 	LevelPropKit.add_coffee_table(level_props, Vector3(5.6, 0.0, -46.8), Vector3(2.8, 1.0, 2.0))
-	LevelPropKit.add_bookshelf(level_props, Vector3(-4.8, 0.0, -62.55), 0.0)
-	LevelPropKit.add_bookshelf(level_props, Vector3(4.8, 0.0, -62.55), 0.0)
+	var shelf_final_a := LevelPropKit.add_bookshelf(level_props, Vector3(-4.8, 0.0, -62.55), 0.0)
+	var shelf_final_b := LevelPropKit.add_bookshelf(level_props, Vector3(4.8, 0.0, -62.55), 0.0)
 	LevelPropKit.add_floor_lamp(level_props, Vector3(-9.4, 0.0, -62.2))
 	LevelPropKit.add_indoor_plant(level_props, Vector3(9.3, 0.0, -62.2))
 	# 2 Pijakan rendah aman (ottoman) di sisi karpet untuk memancing/menggocek Roomba!
 	LevelPropKit.add_ottoman(level_props, Vector3(-4.2, 0.0, -52.5), Color(0.84, 0.64, 0.34))
 	LevelPropKit.add_ottoman(level_props, Vector3(4.2, 0.0, -56.4), Color(0.76, 0.48, 0.38))
 	_furniture = level_props.get_children().slice(furniture_from)
+	# Tahap 3: ganti visual perabot besar dengan model CC0 (collider lama tetap). Dibuat setelah
+	# _furniture agar bayangan kontak tetap mengikuti footprint perabot lama.
+	_swap_visual(sofa, "sofa_03", 2.5)
+	for tv in [tv_living, tv_final]:
+		_swap_visual(tv, "Television_01", 3.2, Vector3(0.0, TV_STAND_TOP, 0.0), _is_tv_screen_part)
+	for shelf in [shelf_living, shelf_trap, shelf_final_a, shelf_final_b]:
+		_swap_visual(shelf, "wooden_bookshelf_worn", 3.0, Vector3(0.0, 0.0, -0.17), _is_shelf_frame)
+	for stand in [stand_a, stand_b]:
+		# Model diturunkan 0.35 agar puncak nakas = puncak collider 1.4 (kucing tidak tenggelam)
+		_swap_visual(stand, "ClassicNightstand_01", 2.5, Vector3(0.0, -0.35, 0.0), _is_nightstand_cabinet)
+	_add_counter_decor(counter)
 
 	_build_ceiling_and_highwalls()
 	# Tahap 2: arsitektur & cahaya (semuanya visual, tanpa collider)
@@ -440,6 +453,66 @@ static func _batch_box(batches: Dictionary, mat: Material, center: Vector3, size
 	var bm := BoxMesh.new()
 	bm.size = size
 	(batches[mat] as SurfaceTool).append_from(bm, 0, Transform3D(Basis(), center))
+
+
+## Tahap 3: pola "ganti visual". Collider perabot lama tidak disentuh; mesh visual lamanya disembunyikan
+## (bukan dihapus) dan model CC0 dipasang sebagai node terpisah dengan transform yang sama.
+## offset dalam ruang lokal perabot (sebelum rotasi); hide_filter(Node3D) -> bool memilih anak yang
+## disembunyikan (kosong = semua anak visual). Bila file model tidak ada: tidak berubah (fallback prosedural).
+func _swap_visual(body: Node3D, id: String, factor: float, offset: Vector3 = Vector3.ZERO, hide_filter: Callable = Callable(), extra_yaw: float = 0.0) -> Node3D:
+	var path := INTERIOR_MODEL_DIR + "%s/%s_1k.gltf" % [id, id]
+	if not ResourceLoader.exists(path):
+		return null
+	var model := LevelPropKit.load_or_fallback(path, Callable())
+	model.name = "Visual_" + id
+	LevelPropKit.apply_visual_scale(model, factor)
+	model.position = body.position + body.basis * offset
+	model.rotation_degrees.y = body.rotation_degrees.y + extra_yaw
+	level_props.add_child(model)
+	for c in body.get_children():
+		if c is CollisionShape3D or not (c is Node3D):
+			continue
+		if not hide_filter.is_valid() or hide_filter.call(c):
+			(c as Node3D).visible = false
+	return model
+
+
+## Bagian layar TV lama (dudukan, leher, layar, LED) di atas meja; vas & speaker di ujung tetap
+static func _is_tv_screen_part(n: Node3D) -> bool:
+	return n.position.y > TV_STAND_TOP - 0.01 and absf(n.position.x) < 2.0
+
+
+## Rangka rak lama (sisi, belakang, papan); deretan buku warna-warni (z lokal 0.12) tetap tampil
+static func _is_shelf_frame(n: Node3D) -> bool:
+	return absf(n.position.z - 0.12) > 0.01
+
+
+## Kabinet nakas lama (lampu meja di atasnya tetap dipakai)
+static func _is_nightstand_cabinet(n: Node3D) -> bool:
+	return n.position.y < 1.3
+
+
+## Dekorasi konter dapur tanpa collider, di luar bak cuci (x lokal -1.8) dan kompor (x lokal 1.9).
+## Konter menghadap -Z (ke tengah dapur). Bila file model tidak ada, konter prosedural apa adanya.
+func _add_counter_decor(counter: Node3D) -> void:
+	var top := 2.53 # permukaan atas konter (add_kitchen_counter_with_sink)
+	# [id, skala, posisi lokal relatif pusat konter, yaw]
+	var items := [
+		["vintage_microwave", 2.5, Vector3(-4.1, top, -0.1), 180.0],
+		["vintage_electric_kettle", 3.0, Vector3(0.0, top, 0.15), 200.0],
+		["brass_pan_01", 3.0, Vector3(2.4, top + 0.06, 0.05), 90.0],
+	]
+	for it in items:
+		var id: String = it[0]
+		var path := INTERIOR_MODEL_DIR + "%s/%s_1k.gltf" % [id, id]
+		if not ResourceLoader.exists(path):
+			continue
+		var model := LevelPropKit.load_or_fallback(path, Callable())
+		model.name = "Dekor_" + id
+		LevelPropKit.apply_visual_scale(model, it[1])
+		model.position = counter.position + (it[2] as Vector3)
+		model.rotation_degrees.y = it[3]
+		level_props.add_child(model)
 
 
 ## AABB dunia dari semua mesh di bawah node (node harus sudah di tree)
