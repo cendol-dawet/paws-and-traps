@@ -13,6 +13,12 @@ enum State { IDLE, WINDUP, ROLLING, REST, COOLDOWN }
 @export var roll_back_radius: float = 7.0
 
 var _state: State = State.IDLE
+## Tahap A+: 2 varian tetap (0 = sesuai konfigurasi, 1 = roll_back dibalik), maju setelah lolos 2×
+var variant: int = 0
+var _base_roll_back: bool = false
+var _pass_streak: int = 0
+var _engaged: bool = false
+var _killed: bool = false
 var _traveled: float = 0.0
 var _dir: float = 1.0
 
@@ -27,6 +33,7 @@ var _dir: float = 1.0
 
 func _ready() -> void:
 	add_to_group("traps")
+	_base_roll_back = roll_back
 	trigger_zone.body_entered.connect(_on_trigger_zone_entered)
 	hitbox.body_entered.connect(_on_hitbox_entered)
 	# Hitbox disamakan dengan penampang tong rebah (r 0.43-0.46), bukan 0.58 yang lebih besar dari visual
@@ -82,6 +89,7 @@ func _fake_rest() -> void:
 		_enter_cooldown()
 		return
 	# Tell susulan khas tong: tutup mengintip + bergoyang + decit (0.45 dtk)
+	TrapRhythm.notify_tell(self, can_carrier.global_position)
 	AudioManager.play("creak", -10.0, 1.4)
 	var lid0 := lid_mesh.position
 	var tw := create_tween()
@@ -110,8 +118,19 @@ func _on_hitbox_entered(body: Node3D) -> void:
 		_hit_player(body)
 
 
+func _player_alive() -> bool:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	return p != null and p.get("is_dead") != true
+
+
 func _start_rolling() -> void:
 	_state = State.ROLLING
+	TrapRhythm.end_tell(self)
+	TrapRhythm.register_commit(self)
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	_engaged = pl != null and pl.global_position.distance_to(global_position) < 7.0
+	if pl != null and pl.has_method("shake_commit"):
+		pl.call("shake_commit", can_carrier.global_position)
 	_traveled = 0.0
 	_dir = 1.0
 	set_physics_process(true)
@@ -125,6 +144,10 @@ func _start_rolling() -> void:
 
 
 func _hit_player(player: Node3D) -> void:
+	if player.get("is_dead") == true or player.get("controls_locked") == true:
+		return
+	_killed = true
+	_pass_streak = 0
 	if player.has_method("set_killer"):
 		player.call("set_killer", self)
 	if player.has_method("hit_by_trap"):
@@ -137,6 +160,14 @@ func _hit_player(player: Node3D) -> void:
 
 func _enter_cooldown() -> void:
 	_state = State.COOLDOWN
+	if _engaged and not _killed and _player_alive():
+		_pass_streak += 1
+		if _pass_streak >= 2:
+			_pass_streak = 0
+			variant = (variant + 1) % 2
+			roll_back = _base_roll_back if variant == 0 else not _base_roll_back
+	_engaged = false
+	_killed = false
 	set_physics_process(false)
 	roll_dust.emitting = false
 	can_carrier.visible = false
@@ -184,6 +215,13 @@ func _is_player(body: Node3D) -> bool:
 ## Wind-up 0.45 dtk: tutup terangkat mengintip, tong bergoyang (tell khas benda), lalu menggelinding
 func _windup_then_roll(body: Node3D) -> void:
 	_state = State.WINDUP
+	# Kombo (kecuali dipancing meong = pilihan pemain): tunggu jeda setelah commit trap lain
+	while body != self and TrapRhythm.combo_blocked(self):
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+	TrapRhythm.begin_tell(self)
+	TrapRhythm.notify_tell(self, global_position)
 	AudioManager.play("creak", -10.0, 1.4)
 	var tw := create_tween()
 	tw.tween_property(lid_mesh, "position:y", 1.2, 0.08)
@@ -203,7 +241,10 @@ func get_kill_focus() -> Vector3:
 
 func kill_gag() -> void:
 	AudioManager.play("smug", -6.0)
-	TrapRhythm.float_text(self, can_carrier.position + Vector3(0.0, 1.6, 0.0), "STRIKE! Hehe.", Color(1.0, 0.92, 0.55))
+
+
+func get_death_caption() -> String:
+	return "STRIKE! Sepuluh pin, satu kucing."
 
 
 ## Meong Pancingan: tong ikut terpancing & menggelinding dari jauh (lalu kucing lewat saat cooldown)

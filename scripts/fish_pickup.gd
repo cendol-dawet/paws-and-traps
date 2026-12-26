@@ -10,12 +10,18 @@ var _t: float = 0.0
 var _base_y: float = 0.0
 var _taken: bool = false
 var _visual: Node3D
+## Tahap A+: varian "ikan berdecit" = tell ikan risiko (bukan trap): saat kucing mendekat ikan
+## menggeliat + berdecit, tanda ikan ini dijaga sesuatu. Hanya dipasang di ikan jalur risiko.
+var squeak: bool = false
+var _squeaked: bool = false
+var _wiggle: float = 0.0
 
 
-static func spawn(parent: Node, pos: Vector3) -> Area3D:
+static func spawn(parent: Node, pos: Vector3, squeaky: bool = false) -> Area3D:
 	var f := Area3D.new()
 	f.set_script(load("res://scripts/fish_pickup.gd"))
 	f.name = "Fish"
+	f.set("squeak", squeaky)
 	parent.add_child(f)
 	f.global_position = pos
 	return f
@@ -106,6 +112,23 @@ func _physics_process(delta: float) -> void:
 		return
 	_visual.rotation.y += delta * 2.4
 	_visual.position.y = sin(_t * 3.0) * 0.08
+	if squeak and not _taken:
+		var p := get_tree().get_first_node_in_group("player") as Node3D
+		if p != null:
+			var d := p.global_position.distance_to(global_position)
+			if d < 3.2 and not _squeaked:
+				_squeaked = true
+				_wiggle = 0.6
+				AudioManager.play("squeak", -6.0)
+			elif d > 5.5:
+				_squeaked = false
+		if _wiggle > 0.0:
+			_wiggle = maxf(_wiggle - delta, 0.0)
+			var w := sin(_wiggle * 50.0) * (_wiggle / 0.6)
+			_visual.rotation.z = w * 0.5
+			_visual.scale = Vector3.ONE * (1.0 + 0.25 * absf(w))
+		else:
+			_visual.rotation.z = 0.0
 
 
 func _on_body_entered(body: Node3D) -> void:

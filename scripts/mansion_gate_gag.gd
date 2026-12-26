@@ -189,8 +189,8 @@ func _on_slammed() -> void:
 	if p == null:
 		return
 	var lp := to_local(p.global_position)
-	if p.has_method("trigger_camera_shake") and lp.length() < 9.0:
-		p.call("trigger_camera_shake", 0.25, 0.25)
+	if p.has_method("shake_commit"):
+		p.call("shake_commit", global_position)
 	if lp.z < -0.2:
 		# Sudah lolos sebelum gerbang menutup
 		TrapRhythm.float_text(self, Vector3(0, 3.4, -1.0), "Eh?! Kok lolos?!", Color(1.0, 0.8, 0.5), 1.8)

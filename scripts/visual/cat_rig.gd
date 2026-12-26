@@ -30,6 +30,7 @@ const POSE_MODIFIER := preload("res://scripts/visual/cat_pose_modifier.gd")
 const SH_FUR_MODEL = preload("res://shaders/characters/cat_fur_model.gdshader")
 const SH_FUR_MODEL_SHELL = preload("res://shaders/characters/cat_fur_model_shell.gdshader")
 const SH_EYE_MODEL = preload("res://shaders/characters/cat_eye_model.gdshader")
+const SH_OCCLUDED_RIM = preload("res://shaders/characters/cat_occluded_rim.gdshader")
 const MODEL_SCALE := 1.35            # model asli 24 cm di bahu; disamakan dengan ukuran kucing lama
 const MODEL_PITCH_H := 0.20          # tinggi titik putar pitch badan (ruang model, m)
 const BELL_SOCKET := Vector3(0.0, 0.12619, 0.12838)   # titik depan-bawah kalung (ruang model, versi anggora berisi)
@@ -83,6 +84,12 @@ var _bell_ang := Vector2.ZERO
 var _bell_vel := Vector2.ZERO
 var _prev_root_pos := Vector3.ZERO
 var _prev_root_vel := Vector3.ZERO
+# Idle hidup (Tahap A+): bobot pose jilat / garuk / menguap + waktu aksi
+var _w_lick := 0.0
+var _w_scratch := 0.0
+var _w_yawn := 0.0
+var _act_t := 0.0
+var _last_pose := 0
 
 
 func _ready() -> void:
@@ -248,6 +255,21 @@ static func gold_dark_material() -> Material:
 	return _std("gold_dark", Color(0.08, 0.05, 0.02), 0.5, 0.6)
 
 
+## Lonceng merah (Tahap A+): logam berlapis lak merah, kilap jelas (roughness rendah) + clearcoat
+static func bell_red_material() -> Material:
+	return _std("bell_red", Color(0.78, 0.07, 0.06), 0.24, 0.55, 0.0, 0.7)
+
+
+## Fresnel rim light tembus untuk kucing yang tertutup benda (gameplay saja)
+static func occluded_rim_material() -> Material:
+	if not _mats.has("occluded_rim"):
+		var m := ShaderMaterial.new()
+		m.shader = SH_OCCLUDED_RIM
+		m.render_priority = 2
+		_mats["occluded_rim"] = m
+	return _mats["occluded_rim"]
+
+
 # ================================================================== meshes (cache statis)
 static func _mesh(key: String, ctor: Callable) -> Mesh:
 	if not _meshes.has(key):
@@ -364,14 +386,14 @@ func _build() -> void:
 
 
 func _add_bell_parts(bell: Node3D) -> void:
-	_add(bell, "BellBody", _sphere("bell_body", 0.021, gold_material(), 28), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.94, 1.0))
-	_add(bell, "BellRidge", _mesh("bell_ridge", func() -> Mesh:
+	_add(bell, "BellBody", _sphere("bell_body_red", 0.021, bell_red_material(), 28), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.94, 1.0))
+	_add(bell, "BellRidge", _mesh("bell_ridge_red", func() -> Mesh:
 		var tm := TorusMesh.new()
 		tm.inner_radius = 0.0198
 		tm.outer_radius = 0.0222
 		tm.rings = 32
 		tm.ring_segments = 8
-		tm.material = gold_material()
+		tm.material = bell_red_material()
 		return tm), Vector3(0, 0.002, 0))
 	_add(bell, "BellSlot", _mesh("bell_slot", func() -> Mesh:
 		var bm := BoxMesh.new()
@@ -499,8 +521,11 @@ func _animate(delta: float) -> void:
 		locked = _player.get("controls_locked") == true
 	var speed := Vector2(vel.x, vel.z).length()
 	var run := clampf(speed / 5.4, 0.0, 1.0)
-	var sit_target := 1.0 if (_menu_mode or (locked and on_floor and not dead)) else 0.0
-	_sit = move_toward(_sit, sit_target, delta * 2.5)
+	var idle_pose := int(_player.get("idle_pose")) if _player != null else 0
+	var idle_sit := idle_pose >= 1 and on_floor and not dead
+	var sit_target := 1.0 if (_menu_mode or (locked and on_floor and not dead) or idle_sit) else 0.0
+	_sit = move_toward(_sit, sit_target, delta * (2.5 if sit_target > _sit else 10.0))
+	_update_idle_weights(delta, idle_pose if idle_sit else 0)
 	_dead = move_toward(_dead, 1.0 if dead else 0.0, delta * 8.0)
 	if speed < 0.15 and on_floor and not dead:
 		_idle_time += delta
@@ -618,9 +643,39 @@ func _animate(delta: float) -> void:
 		_head.rotation.z = lerpf(_head.rotation.z, (sin(_t * 0.9) * 0.08 * look) + 0.12 * _sit, clampf(delta * 4.0, 0.0, 1.0))
 		if _sit > 0.001:
 			_head.rotation.x = lerpf(_head.rotation.x, -0.38, _sit)
+		# Idle (versi prosedural): jilat = menunduk ke kaki, garuk = miring, menguap = mendongak
+		_head.rotation.x += (-0.35 + sin(_act_t * 12.0) * 0.06) * _w_lick + 0.4 * _w_yawn
+		_head.rotation.z += 0.35 * _w_scratch * (1.0 + 0.2 * sin(_act_t * 40.0))
 	elif _head != null and _menu_mode:
 		# main_menu.gd menulis rotasi kepala tiap frame; kompensasi badan yang duduk tegak
 		_head.rotation.x += -0.38 * _sit
+
+
+# ================================================================== idle hidup
+## Bobot aksi idle naik pelan (0,25 dtk), turun cepat (≤ 0,1 dtk) saat kucing bangun.
+func _update_idle_weights(delta: float, pose: int) -> void:
+	if pose != _last_pose:
+		_last_pose = pose
+		_act_t = 0.0
+	_act_t += delta
+	var fast := pose == 0
+	var rate_up := delta * 4.0
+	var rate_dn := delta * (10.0 if fast else 4.0)
+	var tl := 1.0 if pose == 2 else 0.0
+	var ts := 1.0 if pose == 3 else 0.0
+	var ty := 1.0 if pose == 4 else 0.0
+	# Tunggu badan duduk dulu sebelum aksi
+	if _sit < 0.85:
+		tl = 0.0
+		ts = 0.0
+		ty = 0.0
+	_w_lick = move_toward(_w_lick, tl, rate_up if tl > _w_lick else rate_dn)
+	_w_scratch = move_toward(_w_scratch, ts, rate_up if ts > _w_scratch else rate_dn)
+	_w_yawn = move_toward(_w_yawn, ty, rate_up if ty > _w_yawn else rate_dn)
+
+
+func _idle_act_w() -> float:
+	return maxf(_w_lick, maxf(_w_scratch, _w_yawn))
 
 
 # ================================================================== model ber-rig
@@ -714,9 +769,12 @@ func _build_model() -> void:
 	var skel: Skeleton3D = skels[0] as Skeleton3D if not skels.is_empty() else null
 	var ap: AnimationPlayer = aps[0] as AnimationPlayer if not aps.is_empty() else null
 	# ---- material: bulu shader sendiri, kalung kain merah, mata/hidung dipoles
+	var gameplay := get_parent() is CharacterBody3D
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if gameplay:
+			mi.material_overlay = occluded_rim_material()
 		for s in range(mi.mesh.get_surface_count()):
 			var src := mi.mesh.surface_get_material(s)
 			if src == null:
@@ -813,9 +871,13 @@ func _animate_model(delta: float) -> void:
 		dead = _player.get("is_dead") == true
 		locked = _player.get("controls_locked") == true
 	var speed := Vector2(vel.x, vel.z).length()
-	var sit_target := 1.0 if (_menu_mode or (locked and on_floor and not dead and speed < 0.3)) else 0.0
-	_sit = move_toward(_sit, sit_target, delta * 2.0)
+	var idle_pose := int(_player.get("idle_pose")) if _player != null else 0
+	var idle_sit := idle_pose >= 1 and on_floor and not dead
+	var sit_target := 1.0 if (_menu_mode or (locked and on_floor and not dead and speed < 0.3) or idle_sit) else 0.0
+	# Duduk pelan (0,5 dtk), bangun cepat (≤ 0,1 dtk) agar gerak tidak pernah terasa tertahan
+	_sit = move_toward(_sit, sit_target, delta * (2.0 if sit_target > _sit else 10.0))
 	_dead = move_toward(_dead, 1.0 if dead else 0.0, delta * 8.0)
+	_update_idle_weights(delta, idle_pose if idle_sit else 0)
 	var air_target := 1.0 if (dead or not on_floor) else 0.0
 	_air = move_toward(_air, air_target, delta * (7.0 if air_target > _air else 9.0))
 	if speed < 0.15 and on_floor and not dead:
@@ -831,24 +893,58 @@ func _animate_model(delta: float) -> void:
 		_anim_tree.set("parameters/air/blend_amount", _air)
 		_anim_tree.set("parameters/sit/blend_amount", e)
 
-	# pitch badan saat di udara (dari player_cat.gd), sisanya dari klip
-	if _model_pitch != null:
-		_model_pitch.rotation.x = _body.rotation.x * _air * (1.0 - _dead)
+	# squash & stretch pegas (visual saja): mendarat = squash, lepas landas = sedikit stretch
+	if _player != null and not dead:
+		if _prev_floor and not on_floor and vel.y > 2.5:
+			_sqv += 2.6
+		if on_floor and not _prev_floor and _prev_vy < -2.0:
+			_sq = clampf(_prev_vy * 0.022, -0.17, -0.07)
+			_sqv = 0.0
+	var acc_sq := -170.0 * _sq - 18.0 * _sqv
+	_sqv += acc_sq * delta
+	_sq += _sqv * delta
+	if dead or _menu_mode:
+		_sq = 0.0
+		_sqv = 0.0
+	_prev_floor = on_floor
+	_prev_vy = vel.y
 
-	# kepala menoleh pelan saat diam lama (menu mengatur HeadPivot sendiri)
+	# pitch badan saat di udara (dari player_cat.gd), lean tikungan/akselerasi di lantai, sisanya dari klip
+	if _model_pitch != null:
+		var lr: float = float(_player.get("lean_roll")) if _player != null else 0.0
+		var lp: float = float(_player.get("lean_pitch")) if _player != null else 0.0
+		_model_pitch.rotation.x = _body.rotation.x * _air * (1.0 - _dead) + lp * (1.0 - _air) * (1.0 - _sit)
+		_model_pitch.rotation.z = lr * (1.0 - _dead) * (1.0 - _sit)
+		if not _menu_mode:
+			var puff: float = float(_player.get("startle_amt")) if _player != null else 0.0
+			var f := 1.0 + _sq
+			_model_pitch.scale = Vector3(1.0 - 0.45 * _sq + 0.06 * puff, f + 0.05 * puff, 1.0 - 0.15 * _sq)
+			_model_pitch.position.y = MODEL_PITCH_H * MODEL_SCALE * f
+
+	# kepala: menoleh pelan saat diam lama; menoleh netral ke sumber bahaya/umpan (player_cat.gd)
+	var lw := 0.0
 	if _head != null and not _menu_mode:
-		var look := clampf((_idle_time - 1.5) * 0.5, 0.0, 1.0) * (1.0 - _dead)
-		_head.rotation.y = lerpf(_head.rotation.y, sin(_t * 0.6) * 0.35 * look, clampf(delta * 4.0, 0.0, 1.0))
-		_head.rotation.z = lerpf(_head.rotation.z, sin(_t * 0.9) * 0.08 * look, clampf(delta * 4.0, 0.0, 1.0))
+		var look := clampf((_idle_time - 1.5) * 0.5, 0.0, 1.0) * (1.0 - _dead) * (1.0 - _idle_act_w())
+		lw = (float(_player.get("look_w")) if _player != null else 0.0) * (1.0 - _dead)
+		var ly: float = float(_player.get("look_yaw")) if _player != null else 0.0
+		var yaw_t := lerpf(sin(_t * 0.6) * 0.35 * look, ly, lw)
+		_head.rotation.y = lerpf(_head.rotation.y, yaw_t, clampf(delta * 9.0, 0.0, 1.0))
+		_head.rotation.z = lerpf(_head.rotation.z, sin(_t * 0.9) * 0.08 * look * (1.0 - lw), clampf(delta * 4.0, 0.0, 1.0))
 	if _pose != null:
+		var lpitch: float = float(_player.get("look_pitch")) * lw if _player != null else 0.0
+		_pose.set("lick", _w_lick)
+		_pose.set("scratch", _w_scratch)
+		_pose.set("yawn", _w_yawn)
+		_pose.set("act_t", _act_t)
 		if _head != null:
-			_pose.set("head_pitch", _head.rotation.x * 0.6 + PROUD_HEAD * (1.0 - _dead) * (1.0 - _air * 0.5))
+			_pose.set("head_pitch", _head.rotation.x * 0.6 + lpitch + PROUD_HEAD * (1.0 - _dead) * (1.0 - _air * 0.5))
 			_pose.set("head_yaw", _head.rotation.y)
 			_pose.set("head_roll", -_head.rotation.z)
 		if _tail_pivot != null:
 			_pose.set("tail_yaw", _tail_pivot.rotation.y * 0.55 * (1.0 - _sit * 0.4))
 			_pose.set("tail_lift", clampf(0.3 - _tail_pivot.rotation.x, -0.2, 0.8) * 0.7 * (1.0 - _sit) + PROUD_TAIL * (1.0 - _sit) * (1.0 - _dead) + _dead * 0.4)
-		_pose.set("ear_back", maxf(_dead, 0.25 if (not on_floor and vel.y < -1.0) else 0.0))
+		var startle: float = float(_player.get("startle_amt")) if _player != null else 0.0
+		_pose.set("ear_back", maxf(maxf(_dead, startle * 0.9), 0.25 if (not on_floor and vel.y < -1.0) else 0.0))
 
 	# lonceng: menggantung mengikuti gravitasi + ayunan pegas dari percepatan badan
 	if _bell_hang != null:

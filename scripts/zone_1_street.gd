@@ -8,6 +8,11 @@ const ZONE_2_SCENE: String = "res://scenes/zone_2_garden.tscn"
 const LAMP_SCENE := preload("res://scenes/traps/street_lamp_trap.tscn")
 const MAILBOX_SCENE := preload("res://scenes/traps/mailbox_trap.tscn")
 const HYDRANT_SCENE := preload("res://scenes/traps/hydrant_trap.tscn")
+const BOX_SCENE := preload("res://scenes/traps/runaway_box_trap.tscn")
+const LEAF_GOT_SCENE := preload("res://scenes/traps/leaf_manhole_trap.tscn")
+const DOG_FENCE_SCENE := preload("res://scenes/traps/dog_fence_trap.tscn")
+## Ikan berdecit (tell ikan risiko): umpan di belakang Mobil Alarm Seg1 dan umpan troll karpet merah
+const SQUEAKY_FISH: Array[int] = [1, 4]
 
 ## Ikan: atap mobil (uji panjat), umpan di belakang Mobil Alarm, umpan di semburan hidran jalur tipuan,
 ## umpan troll di karpet merah gerbang, dan di depan lampu Seg2 (dalam jangkauan bantingannya).
@@ -57,8 +62,8 @@ func _ready() -> void:
 	if player_cat.has_method("snap_camera"):
 		player_cat.call("snap_camera")
 
-	for fp in FISH_SPOTS:
-		FishPickup.spawn(level_props, fp)
+	for i in range(FISH_SPOTS.size()):
+		FishPickup.spawn(level_props, FISH_SPOTS[i], SQUEAKY_FISH.has(i))
 	_build_stats_hud()
 	_begin_stats.call_deferred()
 
@@ -246,8 +251,18 @@ func _build_zone_1_environment() -> void:
 
 	# Kotak surat di (8, -15.2) & lajur barat (18, -25.15) kini trap; sisanya dekorasi identik
 	# (yang di lajur x=12 sengaja kembar dengan trap: kebohongannya tetap jalan)
-	_decor(MAILBOX_SCENE, Vector3(-3.3, 0.05, 5.2), -90.0)
-	_decor(MAILBOX_SCENE, Vector3(15.2, 0.05, -51.0), 90.0)
+	_decor(MAILBOX_SCENE, Vector3(-3.3, 0.05, 6.5), -90.0)
+	_decor(MAILBOX_SCENE, Vector3(15.2, 0.05, -47.8), 90.0)
+
+	# Tahap A+: kembaran dekorasi trap baru (kebohongannya tetap jalan): kardus yang memang kardus,
+	# tumpukan daun yang memang daun, pagar kayu tanpa anjing
+	_decor(BOX_SCENE, Vector3(-2.95, 0.05, 7.4), 12.0)
+	_decor(BOX_SCENE, Vector3(8.85, 0.05, -31.4), 80.0)
+	_decor(BOX_SCENE, Vector3(29.2, 0.05, -17.2), -20.0)
+	_decor(LEAF_GOT_SCENE, Vector3(-3.25, 0.05, -5.4), 0.0)
+	_decor(LEAF_GOT_SCENE, Vector3(15.25, 0.05, -36.2), 40.0)
+	_decor(LEAF_GOT_SCENE, Vector3(0.65, 0.05, -58.8), 110.0)
+	_decor(DOG_FENCE_SCENE, Vector3(24.0, 0.05, -14.9), 180.0)
 	_decor(MAILBOX_SCENE, Vector3(7.35, 0.05, -63.5), 90.0)
 
 	# Bangku taman berdiri bersih di tepi trotoar/plaza

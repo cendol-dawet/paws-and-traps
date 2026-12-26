@@ -11,6 +11,12 @@ extends Node3D
 ## - tipuan (`fake_windups`) boleh ada, tapi tanpa tanda khas ancaman nyata (dipelajari setelah mati);
 ## - Meong Pancingan (`hear_meow`): trap bisa terpancing, pura-pura tuli, atau menyerang terlambat;
 ## - saat kucing respawn di dekatnya, trap di-reset ke idle dan diblok sebentar.
+## Tahap A+ (§12 brief):
+## - kombo: tell (wind-up) trap kedua menunggu ≥ COMBO_GAP sesudah commit trap lain di dekatnya,
+##   dan trap ketiga menunggu bila dua trap lain baru saja commit (kombinasi maksimal 2 berurutan);
+## - pola: 2–3 varian tetap per trap, maju satu langkah setelah kucing lolos 2× berturut-turut (tanpa acak);
+## - setiap wind-up (nyata atau tipuan) memberi tahu kucing (kepala menoleh netral, idle batal);
+## - commit memberi shake kecil 0,04 m / 0,1 dtk bila kucing dekat; caption polaroid per trap.
 
 enum Phase { IDLE, TELL, WINDUP, COMMIT, RECOVERY, FAKE_REST, COOLDOWN, FROZEN }
 ## ATTACK = terpancing langsung; IGNORE = pura-pura tuli; LATE = menunggu dulu lalu menyerang
@@ -21,6 +27,15 @@ const MIN_WINDUP: float = 0.4
 const MIN_RECOVERY: float = 0.55
 const RESPAWN_RESET_RADIUS: float = 14.0
 const RESPAWN_BLOCK_TIME: float = 1.0
+const COMBO_GAP: float = 0.6
+const COMBO_WINDOW: float = 2.5
+const COMBO_RADIUS: float = 14.0
+const PASSES_TO_SHIFT: int = 2
+## Jejak commit terbaru semua trap: [{t, pos, id}] (bersama untuk kombo)
+static var _commits: Array = []
+## Trap yang sedang tell (wind-up): id -> {t, pos}. Trap kedua di dekatnya menunggu commit pertama.
+static var _telling: Dictionary = {}
+const TELL_RADIUS: float = 8.0
 
 @export var windup_time: float = 0.5
 ## Jendela lewat (Tahap A: dipersingkat dari 1.4 → 0.8 dtk)
@@ -45,6 +60,11 @@ const RESPAWN_BLOCK_TIME: float = 1.0
 @export var say_height: float = 2.4
 ## Hanya visual + collider (dekorasi yang identik dengan versi trap, agar kebohongannya tetap jalan)
 @export var decor_only: bool = false
+## Caption polaroid kematian (kosong = punchline)
+@export var death_caption: String = ""
+## Jumlah varian pola tetap (2–3). Varian maju setelah kucing lolos 2× berturut-turut.
+@export_range(1, 3) var pattern_variants: int = 3
+@export var commit_shake: bool = true
 
 var phase: Phase = Phase.IDLE
 var phase_time: float = 0.0
@@ -63,6 +83,16 @@ var is_followup: bool = false
 var _trigger_count: int = 0
 var _triggers: Array[Area3D] = []
 var _hazards: Array[Area3D] = []
+var variant: int = 0
+var _pass_streak: int = 0
+var _engaged: bool = false
+var _killed_this_cycle: bool = false
+## Varian "tipu": satu wind-up tipuan sebelum serangan nyata tiap siklus
+var _cycle_fake: bool = false
+var _cycle_faked: bool = false
+var _base_fake_recovery: bool = false
+var _base_windup: float = 0.5
+var _base_fake_rest: float = 0.45
 
 
 func _ready() -> void:
@@ -70,6 +100,10 @@ func _ready() -> void:
 	recovery_time = maxf(recovery_time, MIN_RECOVERY)
 	_fakes_left = fake_windups
 	_build()
+	windup_time = maxf(windup_time, MIN_WINDUP)
+	_base_fake_recovery = fake_recovery
+	_base_windup = windup_time
+	_base_fake_rest = fake_rest_time
 	if decor_only:
 		for a in find_children("*", "Area3D", true, false):
 			a.queue_free()
@@ -101,6 +135,21 @@ func _on_kill_gag() -> void: pass
 func _on_ignore_meow() -> void: pass
 ## Recovery palsu: trap berpose "sudah selesai" (subclass menganimasikan pose normal)
 func _on_fake_rest() -> void: pass
+## Varian pola tetap (0 = sesuai konfigurasi). Tell tetap sama; yang berubah urutan/waktu.
+## Default: 1 = recovery palsu dibalik (ada/tidak serangan susulan), 2 = satu tipuan sebelum serangan nyata.
+func _variant_setup(v: int) -> void:
+	fake_recovery = _base_fake_recovery
+	windup_time = _base_windup
+	fake_rest_time = _base_fake_rest
+	_cycle_fake = false
+	match v:
+		1:
+			fake_recovery = not _base_fake_recovery
+		2:
+			_cycle_fake = true
+## Caption polaroid
+func get_death_caption() -> String:
+	return death_caption if death_caption != "" else punchline
 ## Titik yang diukur Meong Pancingan (default origin trap)
 func get_meow_point() -> Vector3:
 	return global_position
@@ -185,20 +234,26 @@ func _physics_process(delta: float) -> void:
 			if _late_t >= 0.0:
 				_late_t -= delta
 				if _late_t < 0.0 and _respawn_block <= 0.0:
-					_start_windup()
-			elif _respawn_block <= 0.0 and p != null and p.get("is_dead") != true and _should_trigger():
+					if combo_blocked(self):
+						_late_t = 0.05
+					else:
+						_start_windup()
+			elif _respawn_block <= 0.0 and p != null and p.get("is_dead") != true and _should_trigger() \
+					and not combo_blocked(self):
 				lured = false
 				_start_windup()
 		Phase.WINDUP:
 			_windup_process(delta, clampf(phase_time / windup_time, 0.0, 1.0))
 			if phase_time >= windup_time:
 				if is_fake_run:
+					end_tell(self)
 					_on_fake()
 					say(fake_text, Color(0.75, 0.95, 1.0))
 					AudioManager.play("fake", -6.0)
 					_enter(Phase.COOLDOWN)
 				else:
 					_enter(Phase.COMMIT)
+					_commit_feedback()
 					_on_commit_start()
 		Phase.COMMIT:
 			_check_hazards()
@@ -221,6 +276,8 @@ func _physics_process(delta: float) -> void:
 					is_followup = true
 					is_fake_run = false
 					_enter(Phase.WINDUP)
+					begin_tell(self)
+					notify_tell(self, get_meow_point())
 					_on_windup_start()
 				else:
 					_finish_cycle()
@@ -232,6 +289,18 @@ func _physics_process(delta: float) -> void:
 
 
 func _finish_cycle() -> void:
+	# Lolos = kucing dekat saat commit dan tidak mati oleh trap ini di siklus ini
+	if _engaged and not _killed_this_cycle:
+		var p := get_player()
+		if p != null and p.get("is_dead") != true:
+			_pass_streak += 1
+			if _pass_streak >= PASSES_TO_SHIFT and pattern_variants > 1:
+				_pass_streak = 0
+				variant = (variant + 1) % pattern_variants
+				_variant_setup(variant)
+	_engaged = false
+	_killed_this_cycle = false
+	_cycle_faked = false
 	_on_reset()
 	lured = false
 	is_followup = false
@@ -257,8 +326,76 @@ func _start_windup() -> void:
 	is_fake_run = _fakes_left > 0
 	if is_fake_run:
 		_fakes_left -= 1
+	elif _cycle_fake and not _cycle_faked and not lured:
+		is_fake_run = true
+		_cycle_faked = true
 	_enter(Phase.WINDUP)
+	begin_tell(self)
+	notify_tell(self, get_meow_point())
 	_on_windup_start()
+
+
+## Commit dimulai: catat untuk kombo, tandai kucing "terlibat" (untuk hitungan lolos), shake kecil
+func _commit_feedback() -> void:
+	end_tell(self)
+	register_commit(self)
+	var p := get_player()
+	_engaged = p != null and p.get("is_dead") != true \
+		and p.global_position.distance_to(get_meow_point()) < maxf(followup_radius, 5.5)
+	if commit_shake and p != null and p.has_method("shake_commit"):
+		p.call("shake_commit", get_meow_point())
+
+
+# ---------------------------------------------------------------- kombo (bersama semua trap)
+static func _now() -> float:
+	return float(Time.get_ticks_msec()) / 1000.0
+
+
+static func register_commit(n: Node3D) -> void:
+	var now := _now()
+	_commits = _commits.filter(func(c: Dictionary) -> bool: return now - float(c["t"]) < COMBO_WINDOW + 0.5)
+	_commits.append({"t": now, "pos": n.global_position, "id": n.get_instance_id()})
+
+
+## true bila trap ini harus menunda tell-nya: trap lain di dekat baru commit < COMBO_GAP,
+## atau dua trap lain sudah commit dalam COMBO_WINDOW (kombinasi maksimal 2 berurutan).
+static func combo_blocked(n: Node3D) -> bool:
+	var now := _now()
+	for id in _telling.keys():
+		var e: Dictionary = _telling[id]
+		if now - float(e["t"]) > 2.0:
+			_telling.erase(id)
+		elif int(id) != n.get_instance_id() and (e["pos"] as Vector3).distance_to(n.global_position) < TELL_RADIUS:
+			return true
+	var ids := {}
+	for c in _commits:
+		if int(c["id"]) == n.get_instance_id():
+			continue
+		if (c["pos"] as Vector3).distance_to(n.global_position) > COMBO_RADIUS:
+			continue
+		var age := now - float(c["t"])
+		if age < COMBO_GAP:
+			return true
+		if age < COMBO_WINDOW:
+			ids[c["id"]] = true
+	return ids.size() >= 2
+
+
+static func begin_tell(n: Node3D) -> void:
+	_telling[n.get_instance_id()] = {"t": _now(), "pos": n.global_position}
+
+
+static func end_tell(n: Node3D) -> void:
+	_telling.erase(n.get_instance_id())
+
+
+## Beri tahu kucing ada tell (nyata/tipuan/umpan sama saja): kepala menoleh, idle batal bila dekat
+static func notify_tell(n: Node3D, pos: Vector3) -> void:
+	if n == null or not n.is_inside_tree():
+		return
+	var p := n.get_tree().get_first_node_in_group("player")
+	if p != null and p.has_method("notice_danger"):
+		p.call("notice_danger", pos)
 
 
 ## Meong Pancingan dari kucing. Kembalikan true bila trap "bereaksi" (untuk umpan balik HUD).
@@ -303,22 +440,24 @@ func _check_hazards() -> void:
 				return
 
 
-func kill_player(p: Node3D) -> void:
-	if p.get("is_dead") == true:
+func kill_player(p: Node3D, dir: Vector3 = Vector3.ZERO) -> void:
+	if p.get("is_dead") == true or p.get("controls_locked") == true:
 		return
+	_killed_this_cycle = true
+	_pass_streak = 0
 	if p.has_method("set_killer"):
 		p.call("set_killer", self)
-	p.call("hit_by_trap", _knock_dir(p))
+	p.call("hit_by_trap", dir if dir != Vector3.ZERO else _knock_dir(p))
 
 
 ## Dipanggil kucing selama kill cam: trap pamer gag puas
+## (Tahap A+: caption tampil di polaroid, bukan teks melayang; trap cukup pamer gerak + suara)
 func kill_gag() -> void:
-	if punchline != "":
-		say(punchline, Color(1.0, 0.92, 0.55))
 	_on_kill_gag()
 
 
 func freeze_trap() -> void:
+	end_tell(self)
 	_set_all_hazards(false)
 	_late_t = -1.0
 	_enter(Phase.FROZEN)
@@ -329,11 +468,15 @@ func _on_player_respawned(p: Node3D) -> void:
 		return
 	if p.global_position.distance_to(global_position) > RESPAWN_RESET_RADIUS:
 		return
+	end_tell(self)
 	_set_all_hazards(false)
 	_late_t = -1.0
 	lured = false
 	is_followup = false
 	_followup_used = false
+	_engaged = false
+	_killed_this_cycle = false
+	_cycle_faked = false
 	_on_reset()
 	_enter(Phase.IDLE)
 	_respawn_block = RESPAWN_BLOCK_TIME

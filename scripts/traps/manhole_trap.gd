@@ -8,6 +8,13 @@ enum State { CLOSED, OPENING, OPEN, CLOSING }
 @export var stay_open_time: float = 2.6
 
 var _state: State = State.CLOSED
+## Tahap A+: 2 varian tetap. 0 = buka sekali; 1 = setelah menutup, berdenting lagi & membuka susulan
+## (recovery palsu, tell sama) bila kucing masih dekat. Maju setelah kucing lolos 2× berturut-turut.
+var variant: int = 0
+var _pass_streak: int = 0
+var _engaged: bool = false
+var _killed: bool = false
+var _reopened: bool = false
 var _lid_closed_pos: Vector3 = Vector3(0.0, 0.038, 0.0)
 
 @onready var trigger_zone: Area3D = $TriggerZone
@@ -35,6 +42,8 @@ func _physics_process(_delta: float) -> void:
 				body.global_position.z = lerpf(body.global_position.z, global_position.z, 0.55)
 				if body.has_method("set_killer"):
 					body.call("set_killer", self)
+				_killed = true
+				_pass_streak = 0
 				body.call("hit_by_trap", Vector3.DOWN)
 				break
 
@@ -47,6 +56,13 @@ func _on_trigger_entered(body: Node3D) -> void:
 ## Wind-up 0.4 dtk: tutup bergetar berdenting (tell khas benda), baru bergeser
 func _windup_then_open(body: Node3D) -> void:
 	_state = State.OPENING
+	# Kombo: tunggu ≥ 0,6 dtk setelah commit trap lain di dekat (maks 2 trap berurutan)
+	while TrapRhythm.combo_blocked(self):
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+	TrapRhythm.begin_tell(self)
+	TrapRhythm.notify_tell(self, global_position)
 	AudioManager.play("clang", -14.0, 1.6)
 	var tw := create_tween()
 	for i in 4:
@@ -64,7 +80,15 @@ func get_kill_focus() -> Vector3:
 
 func kill_gag() -> void:
 	AudioManager.play("smug", -6.0, 0.6)
-	TrapRhythm.float_text(self, Vector3(0.0, 1.4, 0.0), "Nyam. Glek!", Color(1.0, 0.92, 0.55))
+
+
+func get_death_caption() -> String:
+	return "Nyam. Glek! Got sedang lapar."
+
+
+func _player_near(r: float) -> bool:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	return p != null and p.get("is_dead") != true and p.global_position.distance_to(global_position) < r
 
 
 func _open_manhole() -> void:
@@ -74,6 +98,12 @@ func _open_manhole() -> void:
 		dir_norm = Vector3.RIGHT
 	dir_norm = dir_norm.normalized()
 
+	TrapRhythm.end_tell(self)
+	TrapRhythm.register_commit(self)
+	_engaged = _player_near(4.5)
+	var pl := get_tree().get_first_node_in_group("player")
+	if pl != null and pl.has_method("shake_commit"):
+		pl.call("shake_commit", global_position)
 	var target_pos := _lid_closed_pos + dir_norm * slide_distance
 	var tw := create_tween()
 	tw.tween_property(lid_pivot, "position", target_pos, open_duration)\
@@ -105,6 +135,19 @@ func _close_manhole() -> void:
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(func() -> void:
 		_state = State.CLOSED
+		if variant == 1 and not _reopened and _player_near(3.5):
+			# Recovery palsu: tutup "selesai", lalu tell yang sama dan membuka lagi
+			_reopened = true
+			_windup_then_open(self)
+			return
+		_reopened = false
+		if _engaged and not _killed and _player_near(30.0):
+			_pass_streak += 1
+			if _pass_streak >= 2:
+				_pass_streak = 0
+				variant = (variant + 1) % 2
+		_engaged = false
+		_killed = false
 		for body in trigger_zone.get_overlapping_bodies():
 			if _is_player(body):
 				_windup_then_open(body)

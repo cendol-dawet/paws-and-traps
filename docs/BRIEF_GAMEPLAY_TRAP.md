@@ -108,9 +108,10 @@ Target suasana: sore hangat oranye dengan area gelap nyata, shadow panjang dan j
    - Rapatkan frekuensi trap di Seg1–Seg3 tanpa melanggar roster.
    - Nilai ulang kotak surat Seg2.
    - Terapkan visual §6 yang relevan untuk Zone 1.
-2. **Playtest user** di laptop. Tahap B tidak dimulai sebelum user acc hasil Tahap A.
-3. **Tahap B — Zone 2.** Roster §5 di atas TrapRhythm, tepi air jelas, gag Beringin Tua, 4 checkpoint, visual §6.
-4. **Tahap C — Zone 3.** Roster §5, Roomba Raja + kardus, kartu menang dengan Deaths dan Ikan, visual §6.
+2. **Tahap A+ — Zone 1** (§12): rasa gerak, idle, HUD skill, 5 trap baru, pola varian, polaroid, kamera.
+3. **Playtest user** di laptop. Tahap B tidak dimulai sebelum user acc hasil Tahap A/A+.
+4. **Tahap B — Zone 2.** Roster §5 di atas TrapRhythm, tepi air jelas, gag Beringin Tua, 4 checkpoint, visual §6.
+5. **Tahap C — Zone 3.** Roster §5, Roomba Raja + kardus, kartu menang dengan Deaths dan Ikan, visual §6.
 
 **Verifikasi tiap tahap (seperlunya):** import bersih; menu + zona FALLBACK tanpa SCRIPT/SHADER ERROR; zona lain tetap jalan; **satu** contact sheet berisi Umpan, tell, Terkam, Meong, recovery palsu, kematian, panjat, penutup zona. Maksimal **dua ronde** perbaikan per tahap.
 
@@ -133,3 +134,32 @@ Satu sesi satu tahap padat. Prompt pendek; detail ada di brief ini. Maksimal dua
 ## 11. Selesai tahap
 
 Berhenti. Lapor singkat hasil dan keputusan yang masih perlu user. Tanpa daftar file berubah, tanpa saran pesan commit.
+
+## 12. Tahap A+ (Zone 1, setelah playtest Tahap A)
+
+Tuning Tahap A tetap (§3–§4). Aturan §2 tetap. Semua butir di bawah murni rasa/visual kecuali trap baru dan pola.
+
+| Bagian | Target |
+| ------ | ------ |
+| Gerak | Akselerasi ≤ 0,10 dtk, berhenti ≤ 0,12 dtk. Lean badan, ekor mengikuti, squash mendarat visual saja. Kepala menoleh netral ke sumber bahaya apa pun (nyata, tipuan, atau umpan) tanpa membocorkan jawaban. |
+| Idle | 3 dtk duduk, 7 dtk jilat kaki depan, 12 dtk garuk telinga / menguap bergantian. Bangun ≤ 0,1 dtk. Batal bila ada tell trap dalam 5 m. |
+| HUD skill | Dua lingkaran: cakar (Terkam), gelombang suara (Meong). Cooldown radial, denyut lembut saat siap, tanpa teks panjang. |
+| Pola | Kombinasi ≤ 2 trap berurutan, jeda ≥ 0,6 dtk antara commit pertama dan tell kedua. 2–3 varian tetap per trap, ganti setelah lolos 2× berturut-turut, tell konsisten, tanpa acak murni. |
+| Kematian | Siluet kapur + cap kaki menetap. Polaroid 2D ≤ 1,2 dtk (bisa dilewati), satu caption kocak per trap, respawn cepat. Kill cam kamera dihapus. |
+| Lonceng | Merah, kosmetik + audio (gemerincing ikut gerak, denting saat mati), tanpa informasi gameplay. |
+
+**Trap baru (jalur polos, Zone 1).** Tell ganda visual + audio ≥ 0,45 dtk.
+
+| Trap | Kebohongan | Tell | Akibat |
+| ---- | ---------- | ---- | ------ |
+| Kardus Kabur | "Kardus = tempat aman kucing" | Kaki kecil mengintip + derap | Kardus kabur menyeberang (mematikan) |
+| Daun Got | "Cuma tumpukan daun gugur" | Daun bergoyang + kresek, tepi got terlihat | Tutup got terguling (jatuh) |
+| Anjing Pagar | "Pagar = sisi jalan yang aman" | Hidung/kuping mengintip celah + endus | Gonggong: kaget lompat ≤ 0,3 m bila < 1,5 m dari pagar (non-fatal) |
+| Merpati | "Kawanan menyerang!" | Kepala tegak serempak + kruu | Terbang, pandangan tertutup translusen ≤ 0,8 dtk; trap di balik tetap terdengar (non-fatal) |
+| Sandal Jepit Emak | "Emak cuma mengusir" | Jendela berderit + tangan terangkat | Sandal 1 melenceng (umpan), sandal 2 menyusul saat lega (recovery palsu) |
+
+Ikan berdecit = tell varian ikan risiko, bukan trap baru.
+
+**Kamera (kenyamanan, tanpa informasi gameplay, nilai target uji, tuning ≤ 2 ronde).** Jarak 5,0 m, pitch −24°, FOV 60 (lari +4, kembali 0,3 dtk; Terkam +3 selama 0,12 dtk tanpa translasi). Lookahead 1,2 m searah gerak (0,35 dtk, 0 saat diam). Vertikal 0,25 dtk, ikut Y naik ≤ 60%. Recenter hanya saat bergerak, ≤ 45°/dtk, mulai 1,0 dtk setelah input kamera terakhir, input pemain membatalkan seketika. Offset bahu ≤ 0,25 m (dibuang bila mengganggu presisi lompat). Shake hanya commit trap 0,04 m/0,1 dtk dan kematian 0,08 m/0,15 dtk. Idle duduk 3 dtk: mendekat ke 3,5 m dalam 1,5 dtk, orbit ≤ 8°, kembali ≤ 0,15 dtk saat gerak/tell dalam 5 m tanpa mengubah arah input. Spring arm margin 0,3 m, penghalang fade ke 30% alfa, fresnel rim light pada kucing yang tertutup. Dilarang: framing otomatis ke trap, kamera sinematik, auto-rotate agresif, shake besar, kunci kamera.
+
+Visual mengikuti §6. Verifikasi §7 berlaku (satu contact sheet delapan momen, ≤ 2 ronde perbaikan).

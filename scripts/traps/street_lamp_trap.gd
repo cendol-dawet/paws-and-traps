@@ -26,6 +26,7 @@ var _base_energy: float = 1.6
 
 
 func _build() -> void:
+	commit_shake = false
 	if punchline == "":
 		punchline = "Silau, ya? Hehe."
 	say_height = 4.6
@@ -165,8 +166,9 @@ func _commit_process(_delta: float, t: float) -> bool:
 		AudioManager.play("slam", -2.0)
 		AudioManager.play("clang", -9.0, 1.3)
 		var p := get_player()
-		if p != null and p.has_method("trigger_camera_shake") and p.global_position.distance_to(global_position) < 8.0:
-			p.call("trigger_camera_shake", 0.18, 0.2)
+		# Shake commit (0,04 m / 0,1 dtk) tepat saat lampu menghantam, bukan saat mulai melengkung
+		if p != null and p.has_method("shake_commit"):
+			p.call("shake_commit", global_position)
 	return t >= slam_time + impact_hold
 
 
