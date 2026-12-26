@@ -20,13 +20,16 @@ extends CharacterBody3D
 ## Kamera kembali ke belakang arah lari setelah jeda tanpa input kamera
 @export var recenter_delay: float = 1.4
 @export var recenter_rate: float = 1.3
-## Terkam: dash pendek untuk menghindar/menyeberang (bukan serangan), tanpa i-frame, sekali di udara
+## Terkam: dash pendek untuk menghindar/menyeberang (bukan serangan), tanpa i-frame, sekali di udara.
+## Tahap A: 10 m/s × 0.16 dtk = 1.6 m; sisa laju sesudah dash dipangkas agar jarak tidak bertambah
 @export var pounce_speed: float = 10.0
-@export var pounce_time: float = 0.2
-@export var pounce_cooldown: float = 0.9
-## Meong Pancingan: memancing trap di sekitar menyerang dari jarak aman
-@export var meow_radius: float = 9.0
-@export var meow_cooldown: float = 3.0
+@export var pounce_time: float = 0.16
+@export var pounce_cooldown: float = 2.75
+## Meong Pancingan: memancing SATU trap (searah hadap kucing, lalu yang terdekat) dalam radius
+@export var meow_radius: float = 5.0
+@export var meow_cooldown: float = 8.0
+## Kerucut "searah hadap" (derajat dari arah depan kucing)
+@export var meow_facing_deg: float = 50.0
 @export var respawn_grace_time: float = 1.0
 @export var kill_cam_time: float = 0.75
 
@@ -77,6 +80,10 @@ var _cam_idle_t: float = 0.0
 var _meow_cd: float = 0.0
 var _hud_pounce: Label
 var _hud_meow: Label
+var _hud_pounce_sb: StyleBoxFlat
+var _hud_meow_sb: StyleBoxFlat
+var _hud_pounce_bar: ColorRect
+var _hud_meow_bar: ColorRect
 
 var _killer: Node3D
 var _death_t: float = 0.0
@@ -399,9 +406,14 @@ func _physics_process(delta: float) -> void:
 		_pounce_t -= delta
 		if _pounce_t <= 0.0:
 			is_pouncing = false
-			# Rem setelah dash agar tidak meluncur terlalu jauh
-			velocity.x *= 0.6
-			velocity.z *= 0.6
+			# Rem setelah dash: laju dipangkas ke laju lari (atau hampir berhenti tanpa input)
+			# agar Terkam tetap ±1.6 m, bukan meluncur lebih jauh
+			var hv := Vector2(velocity.x, velocity.z)
+			var cap := move_speed * move_dir.length() if move_dir.length_squared() > 0.001 else 1.2
+			if hv.length() > cap:
+				hv = hv.normalized() * cap
+			velocity.x = hv.x
+			velocity.z = hv.y
 	else:
 		var target_horiz := desired_vel + _push_velocity
 		var has_input := move_dir.length_squared() > 0.001 or _push_velocity.length_squared() > 0.01
@@ -486,10 +498,68 @@ func _meow() -> void:
 	rt.parallel().tween_property(m, "albedo_color:a", 0.0, 0.45)
 	rt.tween_callback(ring.queue_free)
 	head_pivot.rotation.x = -0.35  # mendongak saat mengeong
+	var target := pick_meow_target()
+	if target != null:
+		_sound_ripple(target)
+		target.call("hear_meow", global_position)
+
+
+## Pilih satu trap untuk Meong: yang searah hadap kucing (kerucut meow_facing_deg) dan terdekat;
+## bila tidak ada yang searah, yang terdekat dalam radius. Trap beku/dekorasi tidak dihitung.
+func pick_meow_target() -> Node3D:
+	var fwd3 := -visual_root.global_transform.basis.z
+	var fwd := Vector2(fwd3.x, fwd3.z).normalized()
+	var cos_lim := cos(deg_to_rad(meow_facing_deg))
+	var best_face: Node3D = null
+	var best_face_d := INF
+	var best_any: Node3D = null
+	var best_any_d := INF
 	for t in get_tree().get_nodes_in_group("traps"):
 		var n := t as Node3D
-		if n != null and n.has_method("hear_meow") and n.global_position.distance_to(global_position) <= meow_radius:
-			n.call("hear_meow", global_position)
+		if n == null or not n.has_method("hear_meow"):
+			continue
+		if n.get("phase") != null and int(n.get("phase")) == TrapRhythm.Phase.FROZEN:
+			continue
+		var mp: Vector3 = n.call("get_meow_point") if n.has_method("get_meow_point") else n.global_position
+		var rel := Vector2(mp.x - global_position.x, mp.z - global_position.z)
+		var d := rel.length()
+		if d > meow_radius or absf(mp.y - global_position.y) > 3.0:
+			continue
+		if d < best_any_d:
+			best_any_d = d
+			best_any = n
+		if d < 0.6 or rel.normalized().dot(fwd) >= cos_lim:
+			if d < best_face_d:
+				best_face_d = d
+				best_face = n
+	return best_face if best_face != null else best_any
+
+
+## Riak suara kecil di kaki trap yang mendengar meong (umpan balik skill, bukan tanda bahaya trap)
+func _sound_ripple(target: Node3D) -> void:
+	var mp: Vector3 = target.call("get_meow_point") if target.has_method("get_meow_point") else target.global_position
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.85
+	tm.outer_radius = 1.0
+	tm.rings = 32
+	tm.ring_segments = 4
+	ring.mesh = tm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1.0, 0.95, 0.8, 0.0)
+	ring.material_override = m
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_tree().current_scene.add_child(ring)
+	ring.global_position = Vector3(mp.x, global_position.y - 0.25 + 0.08, mp.z)
+	ring.scale = Vector3(0.2, 0.05, 0.2)
+	var rt := ring.create_tween()
+	rt.tween_interval(0.25)  # suara butuh waktu sampai
+	rt.tween_property(m, "albedo_color:a", 0.5, 0.01)
+	rt.tween_property(ring, "scale", Vector3(1.1, 0.05, 1.1), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	rt.parallel().tween_property(m, "albedo_color:a", 0.0, 0.35)
+	rt.tween_callback(ring.queue_free)
 
 
 func _build_skill_hud() -> void:
@@ -506,11 +576,18 @@ func _build_skill_hud() -> void:
 	box.add_theme_constant_override("separation", 10)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(box)
-	_hud_pounce = _skill_card(box)
-	_hud_meow = _skill_card(box)
+	var pc := _skill_card(box)
+	_hud_pounce = pc[0]
+	_hud_pounce_sb = pc[1]
+	_hud_pounce_bar = pc[2]
+	var mc := _skill_card(box)
+	_hud_meow = mc[0]
+	_hud_meow_sb = mc[1]
+	_hud_meow_bar = mc[2]
 
 
-func _skill_card(parent: Control) -> Label:
+## Kartu skill: label + strip sisa cooldown di bawah. Kembalikan [Label, StyleBoxFlat, ColorRect]
+func _skill_card(parent: Control) -> Array:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.42, 0.26, 0.13, 0.9)
@@ -524,12 +601,27 @@ func _skill_card(parent: Control) -> Label:
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(v)
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", 17)
 	l.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0.04))
 	l.add_theme_constant_override("outline_size", 4)
-	p.add_child(l)
-	return l
+	l.custom_minimum_size.x = 150.0
+	v.add_child(l)
+	var track := ColorRect.new()
+	track.color = Color(0.0, 0.0, 0.0, 0.25)
+	track.custom_minimum_size = Vector2(150.0, 4.0)
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(track)
+	var bar := ColorRect.new()
+	bar.color = Color(1.0, 0.94, 0.72)
+	bar.size = Vector2(150.0, 4.0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.add_child(bar)
+	return [l, sb, bar]
 
 
 func _update_skill_hud() -> void:
@@ -537,10 +629,19 @@ func _update_skill_hud() -> void:
 		return
 	_hud_pounce.text = "[Shift] Terkam" + ("  %.1f" % _pounce_cd if _pounce_cd > 0.0 else "")
 	_hud_meow.text = "[F] Meong" + ("  %.1f" % _meow_cd if _meow_cd > 0.0 else "")
-	var ready_col := Color(1.0, 0.94, 0.72)
-	var cd_col := Color(0.62, 0.55, 0.45)
-	_hud_pounce.add_theme_color_override("font_color", cd_col if _pounce_cd > 0.0 else ready_col)
-	_hud_meow.add_theme_color_override("font_color", cd_col if _meow_cd > 0.0 else ready_col)
+	_style_skill(_hud_pounce, _hud_pounce_sb, _hud_pounce_bar, _pounce_cd, pounce_cooldown)
+	_style_skill(_hud_meow, _hud_meow_sb, _hud_meow_bar, _meow_cd, meow_cooldown)
+
+
+## Saat cooldown kartu jadi abu-abu + sisa detik; strip mengisi kembali sampai siap
+func _style_skill(l: Label, sb: StyleBoxFlat, bar: ColorRect, cd: float, total: float) -> void:
+	var cooling := cd > 0.0
+	l.add_theme_color_override("font_color", Color(0.7, 0.7, 0.68) if cooling else Color(1.0, 0.94, 0.72))
+	sb.bg_color = Color(0.3, 0.3, 0.3, 0.88) if cooling else Color(0.42, 0.26, 0.13, 0.9)
+	sb.border_color = Color(0.18, 0.18, 0.18) if cooling else Color(0.25, 0.14, 0.06)
+	var k := 1.0 - clampf(cd / maxf(total, 0.01), 0.0, 1.0)
+	bar.size.x = 150.0 * k
+	bar.color = Color(0.62, 0.62, 0.6) if cooling else Color(1.0, 0.94, 0.72)
 
 
 func _build_iris() -> void:

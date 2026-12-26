@@ -3,7 +3,8 @@ extends TrapRhythm
 ## Umpan: ikan di belakang bagasi. Tell: lampu depan berkedip (mengedip) saat kucing mendekat.
 ## Wind-up: lampu mundur putih + "BIP BIP" + lampu hazard. Commit 1: mundur cepat (hitbox bemper).
 ## Serangan susulan: gagang pintu "klik" (lonceng lagi) lalu pintu sopir (kanan, +X) terbanting.
-## Recovery: alarm panik, pintu menganga = jendela aman lewat. Lalu pintu menutup & mobil maju lagi.
+## Recovery: alarm panik, pintu menganga = jendela aman lewat (dipersingkat). Lalu pintu menutup & mobil maju lagi.
+## Pintu sopir adalah recovery palsu bawaan: mobil berhenti mundur seolah selesai, lalu "klik" → pintu terbanting.
 ## Meong Pancingan: Seg1 terpancing langsung; Seg4 (depan gerbang) pura-pura tidur lalu menyerang terlambat.
 ## Lokal: depan mobil = -Z, belakang = +Z, sisi sopir = +X.
 
@@ -34,6 +35,8 @@ func _build() -> void:
 	if punchline == "":
 		punchline = "TIN TIN! Minggir, Pus!"
 	say_height = 2.6
+	# Mobil butuh waktu maju kembali (0.45 dtk) sebelum boleh memicu lagi
+	cooldown_time = maxf(cooldown_time, 0.5)
 	_carrier = Node3D.new()
 	_carrier.name = "Carrier"
 	add_child(_carrier)
@@ -61,7 +64,7 @@ func _build() -> void:
 	_door_pivot.name = "DoorPivot"
 	_door_pivot.position = Vector3(1.08, 0.0, -0.42)
 	_carrier.add_child(_door_pivot)
-	var paint := LevelPropKit.get_mat(body_color, 0.3, 0.25)
+	var paint := LevelPropKit.get_car_paint(body_color)
 	_box(_door_pivot, Vector3(0.0, 0.62, 0.55), Vector3(0.12, 0.62, 1.1), paint)
 	_box(_door_pivot, Vector3(0.0, 1.13, 0.55), Vector3(0.08, 0.4, 1.0), LevelPropKit.get_mat(Color(0.22, 0.32, 0.42), 0.1, 0.4))
 	_box(_door_pivot, Vector3(0.07, 0.78, 0.92), Vector3(0.04, 0.05, 0.18), LevelPropKit.get_mat(Color(0.82, 0.84, 0.87), 0.2, 0.78))
@@ -105,6 +108,11 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> MeshIns
 
 func get_kill_focus() -> Vector3:
 	return _carrier.global_position + Vector3(0.0, 1.0, 0.0)
+
+
+## Meong diukur dari bemper belakang (sisi yang diincar), bukan tengah mobil
+func get_meow_point() -> Vector3:
+	return to_global(Vector3(0.0, 0.0, 2.2))
 
 
 func _idle_process(_delta: float, near: bool) -> void:
@@ -184,7 +192,7 @@ func _on_reset() -> void:
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(_door_pivot, "rotation:y", 0.0, 0.25)
-	tw.tween_property(_carrier, "position:z", 0.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(_carrier, "position:z", 0.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(_carrier, "rotation:x", 0.0, 0.2)
 
 

@@ -918,9 +918,10 @@ static func add_car_colliders(body: CollisionObject3D) -> void:
 
 ## Visual mobil saja (tanpa collider); dipakai mobil parkir statis dan trap Mobil Alarm
 static func add_car_visual(car: Node3D, body_color: Color) -> void:
-	var paint := get_mat(body_color, 0.3, 0.25)
-	var paint_top := get_mat(body_color.lightened(0.06), 0.28, 0.25)
-	var glass := get_mat(Color(0.22, 0.32, 0.42), 0.1, 0.4)
+	# Roughness per area: cat mobil mengilap ber-clearcoat, kaca licin, bumper & ban karet kusam
+	var paint := get_car_paint(body_color)
+	var paint_top := get_car_paint(body_color.lightened(0.06))
+	var glass := get_mat(Color(0.22, 0.32, 0.42), 0.05, 0.4)
 	var bumper_col := Color(0.22, 0.23, 0.25)
 	var chrome := get_mat(Color(0.82, 0.84, 0.87), 0.2, 0.78)
 	var headlight := get_mat(Color(1.0, 0.95, 0.72), 0.18, 0.1, 1.35)
@@ -968,6 +969,22 @@ static func add_car_visual(car: Node3D, body_color: Color) -> void:
 			rim.rotation_degrees.z = 90.0
 			var hub := add_cylinder(car, Vector3(wx + signf(wx) * 0.06, 0.33, wz), 0.07, 0.07, 0.2, bumper_col, false, 0.35, 0.6)
 			hub.rotation_degrees.z = 90.0
+
+
+## Cat mobil: dasar semi-kilap + lapisan clearcoat sangat licin (pantulan probe lingkungan terbaca jelas)
+static func get_car_paint(color: Color) -> StandardMaterial3D:
+	var key := "carpaint_" + color.to_html(true)
+	if _tex_mat_cache.has(key):
+		return _tex_mat_cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.34
+	m.metallic = 0.3
+	m.clearcoat_enabled = true
+	m.clearcoat = 0.85
+	m.clearcoat_roughness = 0.08
+	_tex_mat_cache[key] = m
+	return m
 
 
 static func add_planter_pot(parent: Node3D, pos: Vector3) -> Node3D:

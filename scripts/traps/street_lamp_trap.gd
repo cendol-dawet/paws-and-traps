@@ -3,7 +3,8 @@ extends TrapRhythm
 ## Umpan: lingkaran cahaya hangat di trotoar. Tell: seluruh lampu berputar pelan mengikuti kucing.
 ## Wind-up: tiang berderit melengkung ke belakang (arah bidikan terkunci di awal wind-up).
 ## Commit: membanting ke depan; hitbox tipis sepanjang tiang + kepala lampu (≤ visual).
-## Recovery: tergeletak redup (aman dilompati/dipijak), lalu berdiri lagi. Tipuan pertama Seg2 tanpa derit
+## Recovery: tergeletak redup (aman dilompati/dipijak), lalu berdiri lagi. Recovery palsu (Seg2): berdiri
+## tegak & cahaya hangat lagi seolah selesai, lalu berderit + kedip cepat dan membanting susulan. Tipuan pertama Seg2 tanpa derit
 ## (ancaman nyata selalu berderit + lampu berkedip cepat). Meong: Seg2 terpancing, lajur tipuan pura-pura tuli.
 ## Lokal: tiang berdiri di origin, membanting ke arah -Z (diputar `_aim` dalam batas aim_limit).
 
@@ -28,6 +29,7 @@ func _build() -> void:
 	if punchline == "":
 		punchline = "Silau, ya? Hehe."
 	say_height = 4.6
+	cooldown_time = maxf(cooldown_time, 0.42)  # = lama berdiri lagi di _on_reset
 	_aim = Node3D.new()
 	_aim.name = "Aim"
 	add_child(_aim)
@@ -49,7 +51,8 @@ func _build() -> void:
 	_bulb_mat.albedo_color = Color(1.0, 0.9, 0.6)
 	_bulb_mat.emission_enabled = true
 	_bulb_mat.emission = Color(1.0, 0.82, 0.48)
-	_bulb_mat.emission_energy_multiplier = 1.4
+	# Emissive bloom: bohlam di atas ambang glow (1.05) agar berpendar hangat di sore hari
+	_bulb_mat.emission_energy_multiplier = 3.2
 	var bulb := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.17
@@ -175,8 +178,15 @@ func _recovery_process(_delta: float, t: float) -> void:
 func _on_reset() -> void:
 	_light.light_energy = _base_energy
 	var tw := create_tween()
-	tw.tween_property(_bend, "rotation:x", 0.0, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(_aim, "rotation:y", 0.0, 0.6)
+	tw.tween_property(_bend, "rotation:x", 0.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_aim, "rotation:y", 0.0, 0.4)
+
+
+## Recovery palsu: berdiri tegak seperti biasa, cahaya hangat lagi ("sudah, lewat saja")
+func _on_fake_rest() -> void:
+	_light.light_energy = _base_energy
+	var tw := create_tween()
+	tw.tween_property(_bend, "rotation:x", 0.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _on_kill_gag() -> void:

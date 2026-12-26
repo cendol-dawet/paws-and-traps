@@ -1,15 +1,20 @@
 extends TrapRhythm
 ## Kotak Surat Penembak (Zone 1). Kebohongan: "aku cuma menerima surat".
 ## Tell: bendera kuning naik-turun sendiri & kotak menoleh ke kucing. Wind-up: pintu bergetar terbuka,
-## gulungan koran mengintip. Commit: tembak koran lurus; serangan susulan ±0.45 dtk kemudian (lonceng lagi).
+## gulungan koran mengintip. Commit: tembak koran lurus; serangan susulan 0.6 dtk kemudian (bendera tersentak + decit 0.45 dtk sebelumnya).
 ## Recovery: pintu menganga, terengah-engah = jendela aman lewat. Meong: Seg2 terpancing langsung
 ## (tetap ada tembakan susulan), Seg3 pura-pura tidak dengar lalu menembak terlambat.
 ## Lokal: mulut kotak menghadap -Z.
 
 @export var aim_limit_deg: float = 60.0
-@export var shot_speed: float = 12.5
+@export var shot_speed: float = 14.0
 @export var shot_life: float = 1.4
-@export var followup_delay: float = 0.45
+## Bidikan menebak dari arah lari kucing SAAT decit engsel (tell). Lari lurus terus = kena;
+## berhenti, berbalik, atau Terkam ke samping setelah mendengar decit = koran lewat di depan hidung.
+@export var lead_factor: float = 1.0
+## Tembakan susulan; tell susulan (bendera tersentak + decit) 0.45 dtk sebelumnya (≥ wind-up minimum)
+@export var followup_delay: float = 0.6
+const FOLLOWUP_TELL: float = 0.45
 @export var trigger_size: Vector3 = Vector3(8.0, 2.4, 5.8)
 
 const RED := Color(0.84, 0.24, 0.22)
@@ -20,6 +25,9 @@ var _door: Node3D
 var _flag: Node3D
 var _peek: Node3D
 var _shots_fired: int = 0
+var _pred_pos: Vector3
+var _pred_vel: Vector3
+var _pred_t: float = 0.0
 var _flag_t: float = 0.0
 
 
@@ -181,13 +189,27 @@ func _idle_process(delta: float, near: bool) -> void:
 	_aim.rotation.y = lerp_angle(_aim.rotation.y, yaw_target, clampf(2.0 * delta, 0.0, 1.0))
 
 
+## Catat posisi & laju kucing pada saat tell (decit) untuk tebakan bidikan
+func _sample_prediction() -> void:
+	var p := get_player()
+	if p == null:
+		return
+	_pred_pos = p.global_position
+	var v: Variant = p.get("velocity")
+	_pred_vel = v if v is Vector3 else Vector3.ZERO
+	_pred_vel.y = 0.0
+	_pred_t = 0.0
+
+
 func _on_windup_start() -> void:
 	_shots_fired = 0
+	_sample_prediction()
 	if not is_fake_run:
 		AudioManager.play("creak", -9.0, 1.8)  # decit engsel = tanda tembakan sungguhan
 
 
 func _windup_process(delta: float, progress: float) -> void:
+	_pred_t += delta
 	_aim.rotation.y = lerp_angle(_aim.rotation.y, _yaw_to_player(), clampf(6.0 * delta, 0.0, 1.0))
 	_door.rotation.x = -progress * 1.5 + sin(phase_time * 45.0) * 0.06
 	_peek.position.z = MOUTH.z + 0.18 - progress * 0.2
@@ -206,13 +228,15 @@ func _on_commit_start() -> void:
 
 
 func _commit_process(delta: float, t: float) -> bool:
+	_pred_t += delta
 	_aim.position.z = lerpf(_aim.position.z, 0.0, clampf(10.0 * delta, 0.0, 1.0))
 	if _shots_fired == 1:
 		# Serangan susulan: bidik ulang; tell khas = bendera tersentak naik + decit engsel pintu
 		_aim.rotation.y = lerp_angle(_aim.rotation.y, _yaw_to_player(), clampf(5.0 * delta, 0.0, 1.0))
-		if t >= followup_delay * 0.3 and _flag.rotation.x > -1.3:
+		if t >= followup_delay - FOLLOWUP_TELL and _flag.rotation.x > -1.3:
 			_flag.rotation.x = -1.4
 			AudioManager.play("creak", -8.0, 2.2)
+			_sample_prediction()
 		if t >= followup_delay:
 			_fire()
 	return t >= followup_delay + 0.25
@@ -225,7 +249,20 @@ func _fire() -> void:
 	var p := get_player()
 	var dir := -_aim.global_transform.basis.z
 	if p != null:
-		var target := p.global_position + Vector3(0, 0.3, 0)
+		# Titik temu: posisi saat tell + laju × (waktu sejak tell + waktu terbang), diulang 2× agar konvergen
+		var base := _pred_pos + Vector3(0, 0.3, 0)
+		var target := base
+		for i in 3:
+			var travel := Vector2(target.x - muzzle.x, target.z - muzzle.z).length() / shot_speed
+			target = base + _pred_vel * (_pred_t + travel) * lead_factor
+		target.y = p.global_position.y + 0.3
+		# Bidikan tetap dibatasi sudut leher kotak (aim_limit) agar sudut buta tetap ada
+		var lt := to_local(target)
+		var lim := deg_to_rad(aim_limit_deg)
+		var yaw := clampf(atan2(-lt.x, -lt.z), -lim, lim)
+		_aim.rotation.y = yaw
+		muzzle = _aim.to_global(MOUTH + Vector3(0, 0, -0.3))
+		dir = -_aim.global_transform.basis.z
 		var flat := Vector3(dir.x, 0.0, dir.z).normalized()
 		var dist := Vector2(target.x - muzzle.x, target.z - muzzle.z).length()
 		dir = (flat * maxf(dist, 1.0) + Vector3(0, target.y - muzzle.y, 0)).normalized()

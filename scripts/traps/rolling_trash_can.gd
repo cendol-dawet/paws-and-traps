@@ -1,13 +1,20 @@
 extends Node3D
 
-enum State { IDLE, WINDUP, ROLLING, COOLDOWN }
+enum State { IDLE, WINDUP, ROLLING, REST, COOLDOWN }
 
 @export var roll_speed: float = 15.4
 @export var roll_distance: float = 11.6
-@export var reset_delay: float = 2.0
+## Tahap A: 2.0 → 1.2 dtk tong menghilang sebelum muncul & siap lagi
+@export var reset_delay: float = 1.2
+## Recovery palsu: setelah menggelinding, tong berhenti rebah seolah selesai, lalu mengintip-goyang
+## (tell khas yang sama, 0.45 dtk) dan menggelinding balik ke posisi awal
+@export var roll_back: bool = false
+@export var fake_rest_time: float = 0.5
+@export var roll_back_radius: float = 7.0
 
 var _state: State = State.IDLE
 var _traveled: float = 0.0
+var _dir: float = 1.0
 
 @onready var trigger_zone: Area3D = $TriggerZone
 @onready var can_carrier: Node3D = $CanCarrier
@@ -37,11 +44,11 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var step := roll_speed * delta
-	can_carrier.position.x += step
+	can_carrier.position.x += step * _dir
 	_traveled += step
 
-	# Putar silinder saat menggelinding sepanjang +X lokal
-	spin_pivot.rotation.y -= (roll_speed / 0.42) * delta
+	# Putar silinder saat menggelinding sepanjang ±X lokal
+	spin_pivot.rotation.y -= (roll_speed / 0.42) * delta * _dir
 
 	# Cek tabrakan aktif setiap physics frame agar tidak luput pada kecepatan tinggi
 	for body in hitbox.get_overlapping_bodies():
@@ -50,7 +57,47 @@ func _physics_process(delta: float) -> void:
 			break
 
 	if _traveled >= roll_distance:
+		can_carrier.position.x = roll_distance if _dir > 0.0 else 0.0
+		if roll_back and _dir > 0.0 and _player_near():
+			_fake_rest()
+		else:
+			_enter_cooldown()
+
+
+func _player_near() -> bool:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	return p != null and p.get("is_dead") != true \
+		and p.global_position.distance_to(can_carrier.global_position) < roll_back_radius
+
+
+## Recovery palsu: tong rebah diam (debu reda) seolah sudah selesai, lalu tell susulan & balik
+func _fake_rest() -> void:
+	_state = State.REST
+	set_physics_process(false)
+	roll_dust.emitting = false
+	await get_tree().create_timer(fake_rest_time).timeout
+	if not is_inside_tree() or _state != State.REST:
+		return
+	if not _player_near():
 		_enter_cooldown()
+		return
+	# Tell susulan khas tong: tutup mengintip + bergoyang + decit (0.45 dtk)
+	AudioManager.play("creak", -10.0, 1.4)
+	var lid0 := lid_mesh.position
+	var tw := create_tween()
+	tw.tween_property(lid_mesh, "position:y", lid0.y + 0.12, 0.08)
+	for i in 3:
+		tw.tween_property(spin_pivot, "rotation:y", spin_pivot.rotation.y + 0.25, 0.06)
+		tw.tween_property(spin_pivot, "rotation:y", spin_pivot.rotation.y - 0.25, 0.06)
+	tw.tween_property(lid_mesh, "position:y", lid0.y, 0.05)
+	await tw.finished
+	if not is_inside_tree() or _state != State.REST:
+		return
+	_dir = -1.0
+	_traveled = 0.0
+	_state = State.ROLLING
+	roll_dust.emitting = true
+	set_physics_process(true)
 
 
 func _on_trigger_zone_entered(body: Node3D) -> void:
@@ -66,6 +113,7 @@ func _on_hitbox_entered(body: Node3D) -> void:
 func _start_rolling() -> void:
 	_state = State.ROLLING
 	_traveled = 0.0
+	_dir = 1.0
 	set_physics_process(true)
 
 	# Rebahkan tong sampah 90 derajat & miringkan tutup sedikit
@@ -80,7 +128,7 @@ func _hit_player(player: Node3D) -> void:
 	if player.has_method("set_killer"):
 		player.call("set_killer", self)
 	if player.has_method("hit_by_trap"):
-		var roll_world_dir := global_transform.basis.x.normalized()
+		var roll_world_dir := global_transform.basis.x.normalized() * _dir
 		var away := (player.global_position - can_carrier.global_position)
 		away.y = 0.0
 		var knock_dir := (roll_world_dir * 1.2 + away).normalized()
@@ -99,6 +147,7 @@ func _enter_cooldown() -> void:
 		return
 
 	can_carrier.position = Vector3.ZERO
+	_dir = 1.0
 	_set_upright_pose()
 	can_carrier.visible = true
 	hitbox.monitoring = true

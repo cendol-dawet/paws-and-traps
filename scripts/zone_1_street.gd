@@ -39,6 +39,7 @@ func _ready() -> void:
 
 	# Pencahayaan & atmosfer sore terpadu (visual saja)
 	WorldLook.apply_outdoor($WorldEnvironment, directional_light)
+	_apply_zone_1_look()
 	grass_mesh.material_override = LevelPropKit.get_grass_material()
 	_build_zone_1_environment()
 	_build_zone_1_nature()
@@ -243,8 +244,10 @@ func _build_zone_1_environment() -> void:
 	]:
 		_decor(LAMP_SCENE, lp, 0.0)
 
-	# Kotak surat di (8, -15.2) & (15.2, -43) kini trap; sisanya dekorasi identik
+	# Kotak surat di (8, -15.2) & lajur barat (18, -25.15) kini trap; sisanya dekorasi identik
+	# (yang di lajur x=12 sengaja kembar dengan trap: kebohongannya tetap jalan)
 	_decor(MAILBOX_SCENE, Vector3(-3.3, 0.05, 5.2), -90.0)
+	_decor(MAILBOX_SCENE, Vector3(15.2, 0.05, -51.0), 90.0)
 	_decor(MAILBOX_SCENE, Vector3(7.35, 0.05, -63.5), 90.0)
 
 	# Bangku taman berdiri bersih di tepi trotoar/plaza
@@ -288,6 +291,43 @@ func _build_zone_1_environment() -> void:
 	LevelPropKit.add_mansion(level_props, Vector3(-11.5, 0, -36.0), Color(0.86, 0.79, 0.68), Color(0.74, 0.36, 0.24))
 	LevelPropKit.add_mansion(level_props, Vector3(52.0, 0, -38.0), Color(0.84, 0.78, 0.75), Color(0.38, 0.4, 0.46))
 	LevelPropKit.add_mansion(level_props, Vector3(25.5, 0, -68.5), Color(0.86, 0.81, 0.71), Color(0.74, 0.34, 0.24))
+
+
+## Visual §6 khusus Zone 1 (tanpa menyentuh Environment bersama menu/Zone 2):
+## - ReflectionProbe statis (UPDATE_ONCE, box projection) per ruas jalan: cat mobil, kaca, dan genangan
+##   memantulkan rumah/pagar/langit sore, bukan hanya langit. Murah di Iris Xe (dirender sekali).
+## - HIGH (GPU NVIDIA) saja: volumetric fog hangat tipis + SSR. FALLBACK tetap kabut eksponensial + sun scatter.
+func _apply_zone_1_look() -> void:
+	var env := ($WorldEnvironment as WorldEnvironment).environment.duplicate() as Environment
+	if QualityPreset.detect() == QualityPreset.Preset.HIGH:
+		env.volumetric_fog_enabled = true
+		env.volumetric_fog_density = 0.008
+		env.volumetric_fog_albedo = Color(1.0, 0.8, 0.6)
+		env.volumetric_fog_anisotropy = 0.6
+		env.volumetric_fog_length = 48.0
+		env.volumetric_fog_sky_affect = 0.0
+		env.ssr_enabled = true
+		env.ssr_max_steps = 48
+		env.ssr_fade_in = 0.15
+		env.ssr_fade_out = 2.0
+	($WorldEnvironment as WorldEnvironment).environment = env
+	for r in [
+		[Vector3(0.0, 2.5, -6.0), Vector3(9.0, 6.0, 30.0)],     # Seg1
+		[Vector3(15.8, 2.5, -18.5), Vector3(28.0, 6.0, 9.0)],   # Seg2
+		[Vector3(18.0, 2.5, -27.5), Vector3(20.0, 6.0, 8.0)],   # plaza + lajur barat
+		[Vector3(12.0, 2.5, -44.0), Vector3(9.0, 6.0, 28.0)],   # Seg3
+		[Vector3(4.0, 2.5, -62.0), Vector3(10.0, 6.0, 16.0)],   # Seg4 + gerbang
+	]:
+		var probe := ReflectionProbe.new()
+		probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		probe.box_projection = true
+		probe.size = r[1]
+		probe.position = r[0]
+		probe.max_distance = 60.0
+		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		probe.blend_distance = 1.5
+		probe.mesh_lod_threshold = 4.0
+		level_props.add_child(probe)
 
 
 func _build_zone_1_nature() -> void:

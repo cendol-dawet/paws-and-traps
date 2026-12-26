@@ -223,10 +223,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.0, 0.05, -15.2)
 [node name="Seg2_StreetLamp" parent="Traps" instance=ExtResource("14_trap_lamp")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.6, 0.05, -15.25)
 fake_windups = 1
+fake_recovery = true
 aim_limit_deg = 25.0
 
 [node name="Seg2_HydrantCombo" parent="Traps" instance=ExtResource("16_trap_hydrant")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19.6, 0.05, -21.75)
+fake_recovery = true
 
 [node name="Seg2_ManholeCombo" parent="Traps" instance=ExtResource("7_trap_manhole")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.6, 0.02, -16.8)
@@ -244,13 +246,14 @@ lure_mode = 1
 [node name="Seg3_TrashCanLeftToRight" parent="Traps" instance=ExtResource("4_trap_trash")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 0.02, -39.5)
 roll_distance = 5.6
+roll_back = true
 
 [node name="Seg3_Mailbox" parent="Traps" instance=ExtResource("15_trap_mailbox")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15.2, 0.05, -43.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.0, 0.05, -25.15)
 lure_mode = 2
 
 [node name="Seg3_ManholeLeftCombo" parent="Traps" instance=ExtResource("7_trap_manhole")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 0.02, -48.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 0.02, -45.5)
 slide_direction = Vector3(0, 0, 1)
 
 [node name="Seg4_CarAlarm" parent="Traps" instance=ExtResource("13_trap_car")]

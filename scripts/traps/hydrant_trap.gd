@@ -2,7 +2,8 @@ extends TrapRhythm
 ## Hidran Ngompol (Zone 1, non-fatal). Kebohongan: "aku cuma bocor sedikit, minum yuk".
 ## Umpan: genangan & tetesan air yang ramah. Tell: baut atas berputar sendiri saat kucing mendekat.
 ## Wind-up: baut berputar cepat + gemuruh, hidran menggembung. Commit: semburan lurus mendorong kucing
-## (ke got/jalur trap lain). Recovery: tergagap, menetes deras = jendela aman lewat.
+## (ke got/jalur trap lain). Recovery: tergagap, menetes deras = jendela aman lewat. Recovery palsu (combo Seg2):
+## tetesan berhenti & tutup kembali seolah selesai, lalu baut berputar + gemuruh lagi → semburan susulan lebih pendek.
 ## Meong: combo Seg2 terpancing; penjaga ikan di jalur tipuan pura-pura tuli (muncrat kecil saja).
 ## Lokal: semburan ke arah -Z.
 
@@ -110,7 +111,14 @@ func _build() -> void:
 	pm.bottom_radius = 0.55
 	pm.height = 0.01
 	puddle.mesh = pm
-	puddle.material_override = water
+	# Genangan: permukaan gelap licin yang memantulkan probe lingkungan (bukan air biru transparan)
+	var wet := StandardMaterial3D.new()
+	wet.albedo_color = Color(0.1, 0.12, 0.13, 0.82)
+	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wet.roughness = 0.03
+	wet.metallic = 0.0
+	wet.metallic_specular = 0.9
+	puddle.material_override = wet
 	puddle.position = Vector3(0.05, 0.06, -0.6)
 	puddle.scale = Vector3(1.0, 1.0, 0.7)
 	add_child(puddle)
@@ -209,7 +217,7 @@ func _commit_process(_delta: float, t: float) -> bool:
 		if _is_player(b) and b.has_method("apply_push"):
 			b.call("apply_push", dir * push_strength)
 	_jet_mesh.scale.x = 1.0 + sin(t * 30.0) * 0.06
-	return t >= spray_time
+	return t >= (spray_time * 0.65 if is_followup else spray_time)
 
 
 func _on_recovery_start() -> void:
@@ -236,6 +244,12 @@ func _on_reset() -> void:
 
 func _on_kill_gag() -> void:
 	AudioManager.play("smug", -6.0)
+
+
+## Recovery palsu: kembali tenang seperti hidran biasa (tetesan kecil, tutup outlet terpasang)
+func _on_fake_rest() -> void:
+	_on_reset()
+	_drips.amount = 6
 
 
 ## Pura-pura tuli: cuma muncrat kecil ke atas sebentar ("aku cuma bocor kok")

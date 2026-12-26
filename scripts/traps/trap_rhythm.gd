@@ -6,22 +6,33 @@ extends Node3D
 ## Aturan yang dijaga kerangka ini (lihat docs/BRIEF_GAMEPLAY_TRAP.md §3):
 ## - wind-up ancaman nyata minimal MIN_WINDUP; tell selalu diegetik & khas tiap benda (subclass);
 ## - hitbox (`make_hazard`) hanya monitoring selama COMMIT dan bentuknya dibuat dari ukuran visual;
-## - recovery = jendela aman untuk lewat saja; trap tidak bisa dikalahkan dan tetap hidup;
+## - recovery = jendela aman sempit untuk lewat (jalan + Terkam); trap tidak bisa dikalahkan dan tetap hidup;
+## - recovery palsu (`fake_recovery`): trap pura-pura selesai, lalu menyerang susulan dengan tell khas yang sama;
 ## - tipuan (`fake_windups`) boleh ada, tapi tanpa tanda khas ancaman nyata (dipelajari setelah mati);
 ## - Meong Pancingan (`hear_meow`): trap bisa terpancing, pura-pura tuli, atau menyerang terlambat;
 ## - saat kucing respawn di dekatnya, trap di-reset ke idle dan diblok sebentar.
 
-enum Phase { IDLE, TELL, WINDUP, COMMIT, RECOVERY, COOLDOWN, FROZEN }
+enum Phase { IDLE, TELL, WINDUP, COMMIT, RECOVERY, FAKE_REST, COOLDOWN, FROZEN }
 ## ATTACK = terpancing langsung; IGNORE = pura-pura tuli; LATE = menunggu dulu lalu menyerang
 enum Lure { ATTACK, IGNORE, LATE }
 
 const MIN_WINDUP: float = 0.4
+## Batas bawah recovery: cukup untuk satu Terkam (1.6 m) + beberapa langkah
+const MIN_RECOVERY: float = 0.55
 const RESPAWN_RESET_RADIUS: float = 14.0
 const RESPAWN_BLOCK_TIME: float = 1.0
 
 @export var windup_time: float = 0.5
-@export var recovery_time: float = 1.4
-@export var cooldown_time: float = 1.0
+## Jendela lewat (Tahap A: dipersingkat dari 1.4 → 0.8 dtk)
+@export var recovery_time: float = 0.8
+## Jeda sebelum trap siap memicu lagi (Tahap A: 1.0 → 0.4 dtk)
+@export var cooldown_time: float = 0.4
+## Recovery palsu: setelah recovery, trap pura-pura selesai selama fake_rest_time
+## lalu menyerang susulan (wind-up dengan tell khas yang sama, min 0.4 dtk) bila kucing masih dekat
+@export var fake_recovery: bool = false
+@export var fake_rest_time: float = 0.45
+## Jarak kucing (dari titik meong trap) agar serangan susulan dilakukan
+@export var followup_radius: float = 5.5
 @export var tell_radius: float = 9.0
 ## Jumlah wind-up tipuan di awal (tanpa tanda khas ancaman nyata, lalu "Bercanda~")
 @export var fake_windups: int = 0
@@ -46,6 +57,9 @@ var _player: Node3D
 var _fakes_left: int = 0
 var _respawn_block: float = 0.0
 var _late_t: float = -1.0
+var _followup_used: bool = false
+## true selama wind-up/commit serangan susulan recovery palsu
+var is_followup: bool = false
 var _trigger_count: int = 0
 var _triggers: Array[Area3D] = []
 var _hazards: Array[Area3D] = []
@@ -53,7 +67,7 @@ var _hazards: Array[Area3D] = []
 
 func _ready() -> void:
 	windup_time = maxf(windup_time, MIN_WINDUP)
-	recovery_time = maxf(recovery_time, 1.0)
+	recovery_time = maxf(recovery_time, MIN_RECOVERY)
 	_fakes_left = fake_windups
 	_build()
 	if decor_only:
@@ -85,6 +99,11 @@ func _on_fake() -> void: pass
 func _on_kill_gag() -> void: pass
 ## Reaksi saat pura-pura tidak mendengar meong (gerak kecil khas benda)
 func _on_ignore_meow() -> void: pass
+## Recovery palsu: trap berpose "sudah selesai" (subclass menganimasikan pose normal)
+func _on_fake_rest() -> void: pass
+## Titik yang diukur Meong Pancingan (default origin trap)
+func get_meow_point() -> Vector3:
+	return global_position
 ## Arah pental kucing saat kena (default menjauh dari trap)
 func _knock_dir(player: Node3D) -> Vector3:
 	var d := player.global_position - global_position
@@ -190,14 +209,40 @@ func _physics_process(delta: float) -> void:
 		Phase.RECOVERY:
 			_recovery_process(delta, phase_time)
 			if phase_time >= recovery_time:
-				_on_reset()
-				lured = false
-				_enter(Phase.COOLDOWN)
+				if fake_recovery and not _followup_used and _player_near_for_followup():
+					_followup_used = true
+					_enter(Phase.FAKE_REST)
+					_on_fake_rest()
+				else:
+					_finish_cycle()
+		Phase.FAKE_REST:
+			if phase_time >= fake_rest_time:
+				if _respawn_block <= 0.0 and _player_near_for_followup():
+					is_followup = true
+					is_fake_run = false
+					_enter(Phase.WINDUP)
+					_on_windup_start()
+				else:
+					_finish_cycle()
 		Phase.COOLDOWN:
 			if phase_time >= cooldown_time:
 				_enter(Phase.IDLE)
 		_:
 			pass
+
+
+func _finish_cycle() -> void:
+	_on_reset()
+	lured = false
+	is_followup = false
+	_followup_used = false
+	_enter(Phase.COOLDOWN)
+
+
+func _player_near_for_followup() -> bool:
+	var p := get_player()
+	return p != null and p.get("is_dead") != true \
+		and p.global_position.distance_to(get_meow_point()) < followup_radius
 
 
 func _enter(p: Phase) -> void:
@@ -207,6 +252,8 @@ func _enter(p: Phase) -> void:
 
 func _start_windup() -> void:
 	_late_t = -1.0
+	is_followup = false
+	_followup_used = false
 	is_fake_run = _fakes_left > 0
 	if is_fake_run:
 		_fakes_left -= 1
@@ -285,6 +332,8 @@ func _on_player_respawned(p: Node3D) -> void:
 	_set_all_hazards(false)
 	_late_t = -1.0
 	lured = false
+	is_followup = false
+	_followup_used = false
 	_on_reset()
 	_enter(Phase.IDLE)
 	_respawn_block = RESPAWN_BLOCK_TIME
