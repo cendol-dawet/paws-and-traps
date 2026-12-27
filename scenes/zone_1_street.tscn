@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://scenes/traps/runaway_box_trap.tscn" id="20_trap_box"]
 [ext_resource type="PackedScene" path="res://scenes/traps/sandal_emak_trap.tscn" id="21_trap_sandal"]
 [ext_resource type="PackedScene" path="res://scenes/traps/leaf_manhole_trap.tscn" id="22_trap_leafgot"]
+[ext_resource type="PackedScene" path="res://scenes/traps/chained_dog_trap.tscn" id="23_trap_chaindog"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_zone1"]
 sky_top_color = Color(0.36, 0.55, 0.74, 1)
@@ -282,6 +283,9 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15.9, 0, -51.5)
 
 [node name="Seg4_LeafManhole" parent="Traps" instance=ExtResource("22_trap_leafgot")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.0, 0.02, -56.0)
+
+[node name="ForkRight_ChainedDog" parent="Traps" instance=ExtResource("23_trap_chaindog")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38.3, 0, -36.8)
 
 [node name="GrandEstateGate" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.0, 0, -70.0)

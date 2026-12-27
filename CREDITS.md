@@ -12,6 +12,11 @@ Aset pihak ketiga yang dipakai di game ini. Semua diunduh pada 17 Desember 2026.
 - Dipakai sebagai: kucing pemain (`assets/characters/cat/black_cat.glb`).
 - Perubahan: kalung merah ditambahkan di Blender (`tools/cat/prepare_black_cat.py`), lonceng emas, shader bulu dan mata baru, skala dan orientasi disesuaikan.
 
+### Anjing Rantai "Si Manis" — buatan sendiri (tanpa sumber luar)
+
+- Dibuat di Blender dari primitif elipsoid yang dilebur (voxel remesh), dihaluskan, didesimasi (±10k tris), warna bulu sebagai vertex color: `tools/dog/build_chained_dog.py` → `assets/characters/dog/chained_dog.glb`.
+- Dipakai sebagai: anjing rantai Zone 1 (`scripts/traps/chained_dog_trap.gd`). Fallback prosedural tersedia bila file model tidak ada.
+
 ### KayKit : Forest Nature Pack (FREE 1.0) — Kay Lousberg (CC0)
 
 - Pembuat: Kay Lousberg, https://www.kaylousberg.com

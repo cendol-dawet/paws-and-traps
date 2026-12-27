@@ -59,7 +59,7 @@ func play_victory() -> void:
 
 ## SFX gameplay Tahap A (semua sintesis). Nama: bell, pounce, beep, alarm, creak, slam, pop,
 ## gush, balas, fake, chomp, fish, fanfare, clang, smug, honk, fizzle; Tahap A+: jingle, shutter, patter,
-## rustle, sniff, growl, bark, coo, flutter, hus, slap, squeak
+## rustle, sniff, growl, bark, coo, flutter, hus, slap, squeak; anjing rantai: chain, yelp, snore
 func play(sfx_name: String, volume_db: float = -5.0, pitch: float = 1.0) -> void:
 	var s: AudioStreamWAV = _named.get(sfx_name)
 	if s == null:
@@ -120,6 +120,10 @@ func _generate_all_streams() -> void:
 		"hus": _synth_hus(0.5),
 		"slap": _synth_slap(),
 		"squeak": _synth_squeak(),
+		# Anjing rantai
+		"chain": _synth_chain(),
+		"yelp": _synth_yelp(),
+		"snore": _synth_snore(1.1),
 	}
 
 
@@ -336,6 +340,61 @@ func _synth_squeak() -> AudioStreamWAV:
 
 
 ## Ambil stream bernama (untuk pemutar milik node lain, mis. lonceng kucing)
+## Rantai tersentak: deretan denting mata rantai baja yang cepat lalu mereda
+func _synth_chain() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.5)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var hits := [0.0, 0.028, 0.05, 0.085, 0.11, 0.16, 0.22, 0.3]
+	var freqs := [2380.0, 2910.0, 2140.0, 3320.0, 2650.0, 3050.0, 2290.0, 2780.0]
+	for i in range(count):
+		var tt := float(i) / float(SAMPLE_RATE)
+		var v := 0.0
+		for k in range(hits.size()):
+			var lt: float = tt - float(hits[k])
+			if lt < 0.0:
+				continue
+			var amp := pow(0.8, float(k))
+			var f: float = freqs[k]
+			v += (sin(TAU * f * lt) * 0.5 + sin(TAU * f * 1.47 * lt) * 0.3 + sin(TAU * f * 2.31 * lt) * 0.15) \
+				* exp(-lt * 38.0) * amp
+			v += randf_range(-0.25, 0.25) * exp(-lt * 400.0) * amp
+		buf[i] = v * 0.5
+	return _make_wav(buf)
+
+
+## Anjing kaing kecil saat terjungkal: nada tinggi melengking turun
+func _synth_yelp() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.3)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var freq := lerpf(1150.0, 620.0, t) + sin(t * TAU * 14.0) * 40.0
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var env := minf(t * 25.0, 1.0) * pow(1.0 - t, 1.3)
+		buf[i] = (sin(phase) * 0.55 + sin(phase * 2.0) * 0.22 + sin(phase * 3.0) * 0.08) * env * 0.6
+	return _make_wav(buf)
+
+
+## Dengkur tidur: tarikan napas berdesis rendah + getar langit-langit
+func _synth_snore(duration: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * duration)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var lp := 0.0
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		lp = lerpf(lp, randf_range(-1.0, 1.0), 0.08)
+		phase += TAU * (38.0 + 6.0 * sin(t * PI)) / float(SAMPLE_RATE)
+		var env := sin(clampf(t / 0.7, 0.0, 1.0) * PI) * 0.8 + 0.2 * sin(clampf((t - 0.7) / 0.3, 0.0, 1.0) * PI)
+		var flutter := 0.5 + 0.5 * signf(sin(phase))
+		buf[i] = lp * (0.35 + 0.65 * flutter) * env * 0.45
+	return _make_wav(buf)
+
+
 func get_stream(sfx_name: String) -> AudioStreamWAV:
 	return _named.get(sfx_name)
 

@@ -138,7 +138,8 @@ func _build_zone_1_environment() -> void:
 
 	# GERBANG 3 (KANAN - TAMAN JEBAKAN BUNTU): Timur ke x=38.0 -> Utara sepanjang x=38.0 (lebar 5.6)
 	LevelPropKit.add_box_mat(level_props, Vector3(34.8, 0.0, -27.5), Vector3(12.0, 0.04, 5.6), stone_dark_mat, true)
-	LevelPropKit.add_box_mat(level_props, Vector3(38.0, 0.0, -39.65), Vector3(5.8, 0.04, 18.7), stone_dark_mat, true)
+	# z -30.3..-43.0 = halaman rumput anjing rantai (ForkRight_ChainedDog): tanah rumput, bukan batu
+	LevelPropKit.add_box_mat(level_props, Vector3(38.0, 0.0, -46.0), Vector3(5.8, 0.04, 6.0), stone_dark_mat, true)
 
 	# Trotoar bertekstur batu ramping (lebar 0.9) di antara tepi aspal & pagar semak (y = 0.05)
 	LevelPropKit.add_box_mat(level_props, Vector3(-3.25, 0.025, -7.1), Vector3(0.9, 0.05, 30.6), stone_mat, false)
@@ -234,8 +235,7 @@ func _build_zone_1_environment() -> void:
 
 	# Cobblestone & gerbang hitam solid di Cabang Kanan + kelanjutan jalan terbuka di belakangnya
 	LevelPropKit.add_cobble_path_batch(level_props, [
-		Vector3(32.5, 0.02, -27.5), Vector3(35.8, 0.02, -27.5), Vector3(38.0, 0.02, -30.5),
-		Vector3(38.0, 0.02, -34.0), Vector3(38.0, 0.02, -37.5), Vector3(38.0, 0.02, -41.0),
+		Vector3(32.5, 0.02, -27.5), Vector3(35.8, 0.02, -27.5),
 		Vector3(38.0, 0.02, -44.5), Vector3(38.0, 0.02, -47.2),
 		Vector3(38.0, 0.02, -51.5), Vector3(38.0, 0.02, -54.5), Vector3(38.0, 0.02, -57.5)
 	], 1.35)
@@ -245,7 +245,7 @@ func _build_zone_1_environment() -> void:
 	for lp in [
 		Vector3(-3.3, 0.05, 2.0), Vector3(3.3, 0.05, -12.5), Vector3(18.0, 0.05, -15.2),
 		Vector3(29.2, 0.05, -22.2), Vector3(15.2, 0.05, -33.5), Vector3(8.7, 0.05, -50.0),
-		Vector3(0.65, 0.05, -60.5), Vector3(40.2, 0.02, -34.5)
+		Vector3(0.65, 0.05, -60.5), Vector3(40.3, 0.02, -30.9)
 	]:
 		_decor(LAMP_SCENE, lp, 0.0)
 
@@ -286,7 +286,7 @@ func _build_zone_1_environment() -> void:
 		Vector3(2.0, 0.05, -21.8), Vector3(23.2, 0.05, -15.3), Vector3(29.3, 0.05, -17.5),
 		Vector3(24.0, 0.02, -32.2), Vector3(28.0, 0.02, -34.5), Vector3(24.0, 0.02, -37.5),
 		Vector3(28.0, 0.02, -40.8), Vector3(24.0, 0.02, -42.5),
-		Vector3(35.5, 0.02, -32.0), Vector3(40.4, 0.02, -38.0), Vector3(8.7, 0.05, -31.0),
+		Vector3(35.5, 0.02, -31.2), Vector3(40.4, 0.02, -42.6), Vector3(8.7, 0.05, -31.0),
 		Vector3(15.3, 0.05, -36.5), Vector3(8.7, 0.05, -44.0), Vector3(15.3, 0.05, -55.5),
 		Vector3(0.65, 0.05, -54.5), Vector3(7.4, 0.05, -61.2), Vector3(0.65, 0.05, -68.0),
 		Vector3(7.4, 0.05, -68.0), Vector3(-3.3, 0.05, 0.8), Vector3(3.3, 0.05, -1.8),
@@ -366,6 +366,8 @@ func _build_zone_1_nature() -> void:
 		"far_tree_max_band": 60,
 		"falling_leaf_emitters": 8,
 		"trap_clear_radius": 2.0,
+		# rumput botak halaman anjing rantai: lingkaran jangkauan bebas rumput 3D
+		"extra_clear_circles": [Vector3(38.3, 4.75, -36.8)],
 	})
 
 

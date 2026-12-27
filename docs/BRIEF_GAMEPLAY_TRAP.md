@@ -67,8 +67,11 @@ Kematian: kill cam ke trap yang puas + punchline, siluet kapur di titik mati, ir
 | Hidran ×2 (non-fatal) | "Cuma bocor sedikit" | Baut atas berputar sendiri, menggembung, gemuruh | Combo got ATTACK, penjaga ikan IGNORE |
 | Tutup got ×3, tong sampah ×2 | — | Tutup berdenting/bergetar 0,4 dtk; tong mengintip & bergoyang 0,45 dtk | Got tidak terpancing, tong ATTACK |
 | Gag gerbang mansion | Karpet merah, "SELAMAT DATANG", fanfare | Derit + gemetar | Banting di depan muka → menyelinap di sela jeruji (0,5 m) → gerbang membuka lagi dengan sebal |
+| Anjing Rantai "Si Manis" (jalur kanan, depan ikan risiko) | "Si Manis lagi tidur pulas" | Kuping terkulai → tegak, mata terbuka, geram + bangkit (wind-up 0,5 dtk) | ATTACK: lari ke arah suara di dalam lingkaran; suara di luar = tersentak di sisi itu |
 
 **Kotak surat Seg2** dinilai ulang **setelah** skill disetel: dengan radius 5 m dan pancingan satu trap, cek apakah ATTACK masih masuk akal, apakah perlu jadi LATE/IGNORE, dipindah, atau diberi recovery palsu. Putuskan dari uji, catat alasannya di laporan.
+
+**Anjing Rantai**: kejar hanya di dalam jangkauan 4,6 m (rumput botak melingkar + rantai tergeletak; cincin aus = ujung rantai). Akselerasi cepat, puncak 4,9 m/s (< kucing 5,4), membidik ke depan lari kucing, belok terbatas. Di ujung rantai tersentak + denting + terjungkal 1,05 dtk = recovery. Hitbox moncong ≤ visual. Pola: tidur pulas → tidur ayam (berjaga di tepi menghadap kucing). Kesulitan dari membaca radius: pancing ke satu sisi, menyelinap sisi lain.
 
 Pohon, pot, dan selang sudah dihapus dari Zone 1. Panjat mengikuti visual (kap/atap mobil, dudukan bangku, bibir pot); pagar semak punya batas tak terlihat di layer 2.
 
