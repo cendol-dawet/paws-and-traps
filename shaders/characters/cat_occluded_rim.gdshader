@@ -6,9 +6,9 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_back, shadows_
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform vec4 rim_color : source_color = vec4(1.0, 0.7, 0.36, 1.0);
-uniform float strength = 0.75;
+uniform float strength = 0.45;
 // Jarak minimum penghalang di depan kucing (abaikan kucing menutupi dirinya sendiri)
-uniform float min_gap = 0.3;
+uniform float min_gap = 1.1;
 
 void fragment() {
 	float d = texture(depth_tex, SCREEN_UV).r;

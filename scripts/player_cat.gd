@@ -14,16 +14,16 @@ extends CharacterBody3D
 @export var rotation_speed: float = 18.0
 @export var camera_follow_speed: float = 12.0
 @export var pivot_height: float = 0.7
-@export var spring_length: float = 5.0
-@export var default_pitch_deg: float = -24.0
+@export var spring_length: float = 4.0
+@export var default_pitch_deg: float = -20.0
 @export var mouse_sensitivity: float = 0.22
 @export var key_turn_speed: float = 115.0
 @export var pad_turn_speed: float = 150.0
 ## Kamera kembali ke belakang arah lari (hanya saat bergerak) setelah jeda tanpa input kamera
-@export var recenter_delay: float = 1.0
-@export var recenter_max_deg: float = 45.0
+@export var recenter_delay: float = 1.5
+@export var recenter_max_deg: float = 25.0
 ## Lookahead searah gerak (0 saat diam)
-@export var lookahead_dist: float = 1.2
+@export var lookahead_dist: float = 0.6
 ## Terkam: dash pendek untuk menghindar/menyeberang (bukan serangan), tanpa i-frame, sekali di udara.
 ## Tahap A: 10 m/s × 0.16 dtk = 1.6 m; sisa laju sesudah dash dipangkas agar jarak tidak bertambah
 @export var pounce_speed: float = 10.0
@@ -39,14 +39,14 @@ extends CharacterBody3D
 @export var polaroid_time: float = 1.05
 
 const BASE_FOV: float = 60.0
-const RUN_FOV_ADD: float = 4.0
+const RUN_FOV_ADD: float = 2.0
 const RUN_FOV_SETTLE: float = 0.3
-const POUNCE_FOV_ADD: float = 3.0
+const POUNCE_FOV_ADD: float = 1.5
 const POUNCE_FOV_TIME: float = 0.12
 const LOOKAHEAD_SETTLE: float = 0.35
 const VERT_SETTLE: float = 0.25
 const VERT_FOLLOW: float = 0.6
-const IDLE_CAM_LEN: float = 3.5
+const IDLE_CAM_LEN: float = 3.2
 const IDLE_CAM_IN: float = 1.5
 const IDLE_CAM_OUT: float = 0.15
 const IDLE_ORBIT_DEG: float = 8.0
@@ -166,6 +166,7 @@ var _turn_boost: bool = false
 var _last_move_dir: Vector3 = Vector3.FORWARD
 var _lookahead: Vector3 = Vector3.ZERO
 var _cam_y: float = 0.0
+var _cam_focus: Vector3 = Vector3.ZERO
 var _ground_y: float = 0.0
 var _run_fov: float = 0.0
 var _pounce_fov_t: float = 0.0
@@ -255,6 +256,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func snap_camera() -> void:
 	_lookahead = Vector3.ZERO
 	_cam_y = global_position.y
+	_cam_focus = global_position
 	_ground_y = global_position.y
 	_idle_cam_k = 0.0
 	_run_fov = 0.0
@@ -1309,7 +1311,14 @@ func _update_camera(delta: float) -> void:
 		var y := global_position.y
 		var ty := y if (is_on_floor() or y < _ground_y) else _ground_y + (y - _ground_y) * VERT_FOLLOW
 		_cam_y = lerpf(_cam_y, ty, _settle_k(VERT_SETTLE, delta))
-		camera_pivot.global_position = Vector3(global_position.x, _cam_y + pivot_height, global_position.z) + _lookahead
+		# Zona mati gaya Stray: gerak kecil tidak menggerakkan kamera, fokus hanya mengejar
+		# kelebihan jarak di luar 0,35 m lalu diperedam halus.
+		var flat_delta := Vector3(global_position.x - _cam_focus.x, 0.0, global_position.z - _cam_focus.z)
+		if flat_delta.length() > 0.35:
+			_cam_focus += flat_delta.normalized() * (flat_delta.length() - 0.35)
+		_cam_focus.y = _cam_y
+		var cam_target := _cam_focus + Vector3(0.0, pivot_height, 0.0) + _lookahead
+		camera_pivot.global_position = camera_pivot.global_position.lerp(cam_target, _settle_k(0.25, delta))
 	else:
 		# Mati: tanpa kamera khusus. Ikuti pelan tanpa terperosok ke lubang (polaroid yang bercerita).
 		var target_pos := Vector3(global_position.x, maxf(global_position.y, _ground_y) + pivot_height, global_position.z)
