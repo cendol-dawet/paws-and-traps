@@ -6,7 +6,7 @@ extends Node3D
 ## Aturan yang dijaga kerangka ini (lihat docs/BRIEF_GAMEPLAY_TRAP.md §3):
 ## - wind-up ancaman nyata minimal MIN_WINDUP; tell selalu diegetik & khas tiap benda (subclass);
 ## - hitbox (`make_hazard`) hanya monitoring selama COMMIT dan bentuknya dibuat dari ukuran visual;
-## - recovery = jendela aman sempit untuk lewat (jalan + Terkam); trap tidak bisa dikalahkan dan tetap hidup;
+## - recovery = jendela aman sempit untuk lewat (jalan/sprint, tanpa dash); trap tidak bisa dikalahkan dan tetap hidup;
 ## - recovery palsu (`fake_recovery`): trap pura-pura selesai, lalu menyerang susulan dengan tell khas yang sama;
 ## - tipuan (`fake_windups`) boleh ada, tapi tanpa tanda khas ancaman nyata (dipelajari setelah mati);
 ## - Meong Pancingan (`hear_meow`): trap bisa terpancing, pura-pura tuli, atau menyerang terlambat;
@@ -22,8 +22,9 @@ enum Phase { IDLE, TELL, WINDUP, COMMIT, RECOVERY, FAKE_REST, COOLDOWN, FROZEN }
 ## ATTACK = terpancing langsung; IGNORE = pura-pura tuli; LATE = menunggu dulu lalu menyerang
 enum Lure { ATTACK, IGNORE, LATE }
 
-const MIN_WINDUP: float = 0.4
-## Batas bawah recovery: cukup untuk satu Terkam (1.6 m) + beberapa langkah
+## Tahap 1 rombak (dash dibuang): tell/wind-up ancaman nyata minimal 0,7 dtk
+const MIN_WINDUP: float = 0.7
+## Batas bawah recovery: cukup untuk beberapa langkah sprint
 const MIN_RECOVERY: float = 0.55
 const RESPAWN_RESET_RADIUS: float = 14.0
 const RESPAWN_BLOCK_TIME: float = 1.0
@@ -43,7 +44,7 @@ const TELL_RADIUS: float = 8.0
 ## Jeda sebelum trap siap memicu lagi (Tahap A: 1.0 → 0.4 dtk)
 @export var cooldown_time: float = 0.4
 ## Recovery palsu: setelah recovery, trap pura-pura selesai selama fake_rest_time
-## lalu menyerang susulan (wind-up dengan tell khas yang sama, min 0.4 dtk) bila kucing masih dekat
+## lalu menyerang susulan (wind-up dengan tell khas yang sama, min 0.7 dtk) bila kucing masih dekat
 @export var fake_recovery: bool = false
 @export var fake_rest_time: float = 0.45
 ## Jarak kucing (dari titik meong trap) agar serangan susulan dilakukan

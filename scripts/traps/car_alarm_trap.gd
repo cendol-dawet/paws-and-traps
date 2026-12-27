@@ -13,7 +13,8 @@ const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
 @export var body_color: Color = Color(0.16, 0.30, 0.56)
 @export var reverse_distance: float = 3.0
 @export var reverse_time: float = 0.34
-@export var door_delay: float = 0.45
+## Tell susulan "klik" gagang pintu → banting: ≥ 0,7 dtk (TrapRhythm.MIN_WINDUP)
+@export var door_delay: float = 0.7
 ## Pusat & ukuran area pemicu di belakang mobil (lokal)
 @export var trigger_center: Vector3 = Vector3(1.0, 1.0, 3.9)
 @export var trigger_size: Vector3 = Vector3(5.0, 2.0, 3.2)
@@ -158,7 +159,7 @@ func _commit_process(delta: float, t: float) -> bool:
 		# Tell susulan khas mobil: "klik" gagang pintu + kaca sopir bergetar
 		AudioManager.play("pop", -3.0, 1.8)
 		var jig := create_tween()
-		for i in 3:
+		for i in int(ceil(door_delay / 0.1)) - 1:
 			jig.tween_property(_door_pivot, "rotation:y", 0.05, 0.05)
 			jig.tween_property(_door_pivot, "rotation:y", 0.0, 0.05)
 	var td := t - reverse_time - door_delay

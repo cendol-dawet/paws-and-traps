@@ -1,7 +1,18 @@
 extends CharacterBody3D
 
-@export var move_speed: float = 5.4
-## Tahap A+: 0 → 5,4 m/s dalam ≤ 0,10 dtk, berhenti dalam ≤ 0,12 dtk, balik arah ≤ 0,11 dtk
+## Tahap 1 rombak: jalan 3,8 m/s, sprint (tahan Shift) 5,2 m/s. Kelelahan tidak pernah memperlambat jalan.
+@export var move_speed: float = 3.8
+@export var sprint_speed: float = 5.2
+## Stamina sprint: penuh = 3,5 dtk sprint; isi ulang mulai 0,8 dtk setelah berhenti sprint, 0→penuh 4,5 dtk.
+## Habis total = sprint terkunci sampai terisi lagi 25%. Tanpa bar: tanda hanya visual/audio + lingkaran Shift.
+@export var stamina_time: float = 3.5
+@export var stamina_regen_delay: float = 0.8
+@export var stamina_regen_time: float = 4.5
+@export var stamina_unlock: float = 0.25
+## E: panjat/loncat berbantuan ke permukaan "climbable" di depan (kap/atap mobil, kardus, pagar tembok)
+@export var climb_max_up: float = 1.95
+@export var climb_reach: float = 3.2
+## Akselerasi: 0 → laju penuh dalam ≤ 0,10 dtk, berhenti dalam ≤ 0,12 dtk, balik arah ≤ 0,11 dtk
 @export var acceleration: float = 60.0
 @export var friction: float = 46.0
 @export var reverse_accel: float = 110.0
@@ -17,18 +28,12 @@ extends CharacterBody3D
 @export var spring_length: float = 2.7
 @export var default_pitch_deg: float = -12.0
 @export var mouse_sensitivity: float = 0.22
-@export var key_turn_speed: float = 115.0
 @export var pad_turn_speed: float = 150.0
 ## Kamera kembali ke belakang arah lari (hanya saat bergerak) setelah jeda tanpa input kamera
 @export var recenter_delay: float = 1.5
 @export var recenter_max_deg: float = 25.0
 ## Lookahead searah gerak (0 saat diam)
 @export var lookahead_dist: float = 0.6
-## Terkam: dash pendek untuk menghindar/menyeberang (bukan serangan), tanpa i-frame, sekali di udara.
-## Tahap A: 10 m/s × 0.16 dtk = 1.6 m; sisa laju sesudah dash dipangkas agar jarak tidak bertambah
-@export var pounce_speed: float = 10.0
-@export var pounce_time: float = 0.16
-@export var pounce_cooldown: float = 2.75
 ## Meong Pancingan: memancing SATU trap (searah hadap kucing, lalu yang terdekat) dalam radius
 @export var meow_radius: float = 5.0
 @export var meow_cooldown: float = 8.0
@@ -41,8 +46,6 @@ extends CharacterBody3D
 const BASE_FOV: float = 60.0
 const RUN_FOV_ADD: float = 2.0
 const RUN_FOV_SETTLE: float = 0.3
-const POUNCE_FOV_ADD: float = 1.5
-const POUNCE_FOV_TIME: float = 0.12
 const LOOKAHEAD_SETTLE: float = 0.35
 const VERT_SETTLE: float = 0.25
 const VERT_FOLLOW: float = 0.6
@@ -52,7 +55,8 @@ const IDLE_CAM_OUT: float = 0.15
 const IDLE_ORBIT_DEG: float = 8.0
 const SHAKE_COMMIT := Vector2(0.04, 0.1)
 const SHAKE_DEATH := Vector2(0.08, 0.15)
-const SPRING_MARGIN: float = 0.3
+const SPRING_MARGIN: float = 0.05
+const CAM_PROBE_R: float = 0.16
 const OCCLUDER_ALPHA: float = 0.3
 ## Idle hidup (detik diam)
 const IDLE_SIT_T: float = 3.0
@@ -105,7 +109,29 @@ var is_dead: bool = false
 var controls_locked: bool = false
 var anim_time: float = 0.0
 var idle_time: float = 0.0
-var is_pouncing: bool = false
+## Sprint & stamina (0..1). Nilai kelelahan dibaca cat_rig.gd (telinga, lidah, napas): visual saja.
+var stamina: float = 1.0
+var is_sprinting: bool = false
+var sprint_locked: bool = false
+var fatigue_ears: float = 0.0
+var fatigue_tongue: float = 0.0
+var fatigue_pant: float = 0.0
+var _regen_wait: float = 0.0
+var _breath_t: float = 0.0
+var _breath_player: AudioStreamPlayer
+var _vignette: ColorRect
+var _vignette_mat: ShaderMaterial
+var _chaos_bell_t: float = 0.0
+## Panjat E
+var is_climbing: bool = false
+var _climb_t: float = 0.0
+var _climb_dur: float = 0.0
+var _climb_from: Vector3 = Vector3.ZERO
+var _climb_to: Vector3 = Vector3.ZERO
+var _climb_leap: bool = false
+var _climb_scan_t: float = 0.0
+var _climb_target: Vector3 = Vector3.INF
+var _climb_prompt: Label3D
 
 var _base_body_y: float = 0.23
 var _push_velocity: Vector3 = Vector3.ZERO
@@ -120,9 +146,6 @@ var _cam_pitch_deg: float = -20.0
 var _coyote: float = 0.0
 var _jump_buffer: float = 0.0
 var _jumping: bool = false
-var _pounce_t: float = 0.0
-var _pounce_cd: float = 0.0
-var _air_pounce_ready: bool = true
 var _cam_idle_t: float = 0.0
 var _meow_cd: float = 0.0
 
@@ -169,13 +192,13 @@ var _cam_y: float = 0.0
 var _cam_focus: Vector3 = Vector3.ZERO
 var _ground_y: float = 0.0
 var _run_fov: float = 0.0
-var _pounce_fov_t: float = 0.0
 var _idle_cam_k: float = 0.0
 var _idle_orbit_t: float = 0.0
 var _step_phase: float = 0.0
 var _bell_player: AudioStreamPlayer
 var _bell_pitch_i: int = 0
 var _faded: Dictionary = {}
+var _pivot_probe: SphereShape3D
 var _fade_scan_t: float = 0.0
 var _polaroid_layer: CanvasLayer
 var _polaroid_card: Control
@@ -213,6 +236,12 @@ func _ready() -> void:
 	camera_pivot.top_level = true
 	spring_arm.spring_length = spring_length
 	spring_arm.margin = SPRING_MARGIN
+	# Bola (bukan sinar): kamera berhenti ≥ radius dari permukaan, near plane tidak menembus tembok
+	var cam_probe := SphereShape3D.new()
+	cam_probe.radius = CAM_PROBE_R
+	spring_arm.shape = cam_probe
+	_pivot_probe = SphereShape3D.new()
+	_pivot_probe.radius = CAM_PROBE_R
 	spring_arm.add_excluded_object(get_rid())
 	camera_3d.fov = BASE_FOV
 	camera_3d.current = true
@@ -229,6 +258,13 @@ func _ready() -> void:
 	_bell_player.bus = "Master"
 	_bell_player.stream = AudioManager.get_stream("jingle") if AudioManager.has_method("get_stream") else null
 	add_child(_bell_player)
+	_breath_player = AudioStreamPlayer.new()
+	_breath_player.name = "BreathAudio"
+	_breath_player.bus = "Master"
+	_breath_player.stream = AudioManager.get_stream("pant") if AudioManager.has_method("get_stream") else null
+	add_child(_breath_player)
+	_build_vignette()
+	_build_climb_prompt()
 	_prev_yaw = visual_root.rotation.y
 	snap_camera()
 
@@ -260,7 +296,6 @@ func snap_camera() -> void:
 	_ground_y = global_position.y
 	_idle_cam_k = 0.0
 	_run_fov = 0.0
-	_pounce_fov_t = 0.0
 	if is_instance_valid(camera_pivot):
 		camera_pivot.global_position = global_position + Vector3(0.0, pivot_height, 0.0)
 		camera_pivot.rotation_degrees = Vector3(0.0, _cam_yaw_deg, 0.0)
@@ -290,8 +325,7 @@ func hit_by_trap(knockback_dir: Vector3 = Vector3.UP) -> void:
 		_killer = _guess_killer()
 	_death_caption = _caption_for(_killer)
 	is_dead = true
-	is_pouncing = false
-	_pounce_t = 0.0
+	_end_climb()
 	_death_t = 0.0
 	_respawning = false
 	_gag_played = false
@@ -364,6 +398,10 @@ func _respawn_now() -> void:
 	_cam_yaw_deg = _saved_yaw
 	_cam_pitch_deg = _saved_pitch
 	_respawn_grace = respawn_grace_time
+	stamina = 1.0
+	sprint_locked = false
+	is_sprinting = false
+	_regen_wait = 0.0
 	is_dead = false
 	GameManager.respawn_player(self)
 	snap_camera()
@@ -423,7 +461,7 @@ func startle() -> void:
 		return
 	startle_amt = 1.0
 	_wake()
-	if is_on_floor() and _pounce_t <= 0.0:
+	if is_on_floor() and not is_climbing:
 		var g := (ProjectSettings.get_setting("physics/3d/default_gravity", 9.8) as float) * 1.45
 		velocity.y = maxf(velocity.y, sqrt(2.0 * g * 0.26))
 		_jumping = false
@@ -461,8 +499,8 @@ func _physics_process(delta: float) -> void:
 	elif not visual_root.visible:
 		visual_root.visible = true
 
-	_pounce_cd = maxf(_pounce_cd - delta, 0.0)
 	_meow_cd = maxf(_meow_cd - delta, 0.0)
+	_update_fatigue(delta)
 	_update_skill_hud()
 
 	var grav := ProjectSettings.get_setting("physics/3d/default_gravity", 9.8) as float
@@ -488,10 +526,18 @@ func _physics_process(delta: float) -> void:
 		if not _polaroid_shown and _death_t >= 0.06:
 			_polaroid_shown = true
 			_show_polaroid()
-		# Lompat/Terkam melewati polaroid
-		var skip := _death_t > 0.2 and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("pounce"))
+		# Lompat/E melewati polaroid
+		var skip := _death_t > 0.2 and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("interact"))
 		if (skip or _death_t >= 0.06 + polaroid_time) and not _respawning:
 			_begin_respawn()
+		_update_camera(delta)
+		return
+
+	if is_climbing:
+		_climb_process(delta)
+		_update_climb_prompt(delta, false)
+		_update_bell(delta)
+		_update_procedural_animation(delta)
 		_update_camera(delta)
 		return
 
@@ -500,6 +546,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= grav * 1.45 * delta
 
 	if controls_locked:
+		is_sprinting = false
+		_update_climb_prompt(delta, false)
 		velocity.x = move_toward(velocity.x, 0.0, friction * delta)
 		velocity.z = move_toward(velocity.z, 0.0, friction * delta)
 		move_and_slide()
@@ -510,7 +558,6 @@ func _physics_process(delta: float) -> void:
 	# Coyote time & jump buffer agar lompat terasa responsif
 	if is_on_floor():
 		_coyote = coyote_time
-		_air_pounce_ready = true
 		if velocity.y <= 0.0:
 			_jumping = false
 	else:
@@ -533,12 +580,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y *= jump_cut
 		_jumping = false
 
-	# Putar kamera horizontal alternatif dengan tombol Q / E dan stik kanan
+	# Putar kamera: mouse dan stik kanan (Q/E dilepas: E sekarang panjat/loncat)
 	var turn := 0.0
-	if Input.is_physical_key_pressed(KEY_Q):
-		turn += key_turn_speed
-	if Input.is_physical_key_pressed(KEY_E):
-		turn -= key_turn_speed
 	var rx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
 	var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
 	if absf(rx) > 0.2:
@@ -560,24 +603,32 @@ func _physics_process(delta: float) -> void:
 	if move_dir.length_squared() > 1.0:
 		move_dir = move_dir.normalized()
 
-	# Terkam (dash) & Meong Pancingan, masing-masing dengan cooldown
-	if Input.is_action_just_pressed("pounce") and _pounce_cd <= 0.0 and _pounce_t <= 0.0 \
-			and (is_on_floor() or _air_pounce_ready):
-		_wake()
-		_start_pounce(move_dir)
+	# Meong Pancingan (cooldown) & sprint (tahan, stamina)
 	if Input.is_action_just_pressed("meow") and _meow_cd <= 0.0:
 		_wake()
 		_meow()
+	var moving := move_dir.length_squared() > 0.04
+	is_sprinting = Input.is_action_pressed("sprint") and moving and not sprint_locked and stamina > 0.0
+	if Input.is_action_just_pressed("sprint"):
+		_wake()
+
+	# E: panjat/loncat ke titik yang sedang ditandai prompt
+	_update_climb_prompt(delta, true)
+	if Input.is_action_just_pressed("interact") and _climb_target != Vector3.INF:
+		_wake()
+		_start_climb(_climb_target)
+		_update_procedural_animation(delta)
+		_update_camera(delta)
+		return
 
 	var desired_vel := Vector3.ZERO
 	if move_dir.length_squared() > 0.001:
 		var dir_norm := move_dir.normalized()
-		desired_vel = dir_norm * move_speed * move_dir.length()
+		desired_vel = dir_norm * (sprint_speed if is_sprinting else move_speed) * move_dir.length()
 
 		# Rotasi halus menghadap arah lari (-Z adalah depan visual_root)
-		if _pounce_t <= 0.0:
-			var target_yaw := atan2(-dir_norm.x, -dir_norm.z)
-			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, clampf(rotation_speed * delta, 0.0, 1.0))
+		var target_yaw := atan2(-dir_norm.x, -dir_norm.z)
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, clampf(rotation_speed * delta, 0.0, 1.0))
 
 		_last_move_dir = dir_norm
 		# Recenter: hanya saat bergerak, ≤ 45°/dtk, mulai 1,0 dtk setelah input kamera terakhir
@@ -588,36 +639,23 @@ func _physics_process(delta: float) -> void:
 			var step := deg_to_rad(recenter_max_deg) * delta * absf(input_vec.x)
 			_cam_yaw_deg += rad_to_deg(clampf(diff, -step, step))
 
-	if _pounce_t > 0.0:
-		_pounce_t -= delta
-		if _pounce_t <= 0.0:
-			is_pouncing = false
-			# Rem setelah dash: laju dipangkas ke laju lari (atau hampir berhenti tanpa input)
-			# agar Terkam tetap ±1.6 m, bukan meluncur lebih jauh
-			var hv := Vector2(velocity.x, velocity.z)
-			var cap := move_speed * move_dir.length() if move_dir.length_squared() > 0.001 else 1.2
-			if hv.length() > cap:
-				hv = hv.normalized() * cap
-			velocity.x = hv.x
-			velocity.z = hv.y
-	else:
-		var target_horiz := desired_vel + _push_velocity
-		var has_input := move_dir.length_squared() > 0.001 or _push_velocity.length_squared() > 0.01
-		var hv := Vector2(velocity.x, velocity.z)
-		var th := Vector2(target_horiz.x, target_horiz.z)
-		var accel_rate := acceleration if has_input else friction
-		# Balik arah tajam: rem + akselerasi sekaligus (seluruh manuver ≤ ±0,1 dtk)
-		if has_input and hv.length_squared() > 0.25 and hv.dot(th) < 0.0:
-			_turn_boost = true
-		if not has_input or hv.distance_to(th) < 0.05:
-			_turn_boost = false
-		if _turn_boost:
-			accel_rate = reverse_accel
-		if not is_on_floor():
-			accel_rate *= air_control
-		hv = hv.move_toward(th, accel_rate * delta)
-		velocity.x = hv.x
-		velocity.z = hv.y
+	var target_horiz := desired_vel + _push_velocity
+	var has_input := move_dir.length_squared() > 0.001 or _push_velocity.length_squared() > 0.01
+	var hv := Vector2(velocity.x, velocity.z)
+	var th := Vector2(target_horiz.x, target_horiz.z)
+	var accel_rate := acceleration if has_input else friction
+	# Balik arah tajam: rem + akselerasi sekaligus (seluruh manuver ≤ ±0,1 dtk)
+	if has_input and hv.length_squared() > 0.25 and hv.dot(th) < 0.0:
+		_turn_boost = true
+	if not has_input or hv.distance_to(th) < 0.05:
+		_turn_boost = false
+	if _turn_boost:
+		accel_rate = reverse_accel
+	if not is_on_floor():
+		accel_rate *= air_control
+	hv = hv.move_toward(th, accel_rate * delta)
+	velocity.x = hv.x
+	velocity.z = hv.y
 
 	# Redam gaya dorong eksternal secara halus setelah keluar dari area pendorong
 	_push_velocity = _push_velocity.move_toward(Vector3.ZERO, 24.0 * delta)
@@ -639,28 +677,264 @@ func _physics_process(delta: float) -> void:
 	_update_camera(delta)
 
 
-# ---------------------------------------------------------------- Terkam
-func _start_pounce(move_dir: Vector3) -> void:
-	var dir := move_dir
-	if dir.length_squared() < 0.01:
-		var f := -visual_root.global_transform.basis.z
-		dir = Vector3(f.x, 0.0, f.z)
-	dir = dir.normalized()
-	visual_root.rotation.y = atan2(-dir.x, -dir.z)
-	velocity.x = dir.x * pounce_speed
-	velocity.z = dir.z * pounce_speed
-	if is_on_floor():
-		velocity.y = 2.6
+# ---------------------------------------------------------------- sprint & kelelahan
+## Stamina turun selama sprint, isi ulang pelan setelah jeda. Habis = terkunci sampai 25%.
+## Kelelahan hanya visual/audio (napas, telinga, lidah, lonceng, vignette); laju jalan tidak pernah turun.
+func _update_fatigue(delta: float) -> void:
+	if is_dead or is_climbing:
+		is_sprinting = false
+	if is_sprinting:
+		stamina = maxf(stamina - delta / maxf(stamina_time, 0.01), 0.0)
+		_regen_wait = stamina_regen_delay
+		if stamina <= 0.0:
+			sprint_locked = true
+			is_sprinting = false
+	elif _regen_wait > 0.0:
+		_regen_wait = maxf(_regen_wait - delta, 0.0)
 	else:
-		_air_pounce_ready = false
-		velocity.y = maxf(velocity.y, 1.4)
+		stamina = minf(stamina + delta / maxf(stamina_regen_time, 0.01), 1.0)
+	if sprint_locked and stamina >= stamina_unlock:
+		sprint_locked = false
+	var s := stamina
+	fatigue_pant = clampf((0.5 - s) / 0.5, 0.0, 1.0)
+	fatigue_ears = clampf((0.3 - s) / 0.15, 0.0, 1.0)
+	fatigue_tongue = clampf((0.15 - s) / 0.08, 0.0, 1.0)
+	# Napas: terdengar mulai 50%, makin cepat & berat di bawah 30%
+	if s < 0.5 and not is_dead and _breath_player != null and _breath_player.stream != null:
+		_breath_t -= delta
+		if _breath_t <= 0.0:
+			var heavy := s < 0.3
+			_breath_t = lerpf(0.8, 0.36, fatigue_pant)
+			_breath_player.volume_db = lerpf(-27.0, -13.0, fatigue_pant) + (2.0 if heavy else 0.0)
+			_breath_player.pitch_scale = (0.86 if heavy else 1.0) * randf_range(0.96, 1.04)
+			_breath_player.play()
+	else:
+		_breath_t = 0.0
+	if _vignette_mat != null:
+		var v := clampf((0.3 - s) / 0.3, 0.0, 1.0) * (0.0 if is_dead else 1.0)
+		_vignette_mat.set_shader_parameter("amount", v * 0.7)
+		_vignette.visible = v > 0.001
+
+
+## Lonceng kacau: stamina hampir habis / terkunci (kosmetik, ikut gerak)
+func _bell_chaotic() -> bool:
+	return stamina < 0.1 or sprint_locked
+
+
+func _build_vignette() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "FatigueLayer"
+	layer.layer = 8
+	add_child(layer)
+	_vignette = ColorRect.new()
+	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """
+shader_type canvas_item;
+uniform float amount = 0.0;
+void fragment() {
+	vec2 p = UV - vec2(0.5);
+	p.x *= 1.55;
+	float v = smoothstep(0.36, 0.95, length(p)) * amount;
+	COLOR = vec4(0.06, 0.02, 0.02, v);
+}
+"""
+	_vignette_mat = ShaderMaterial.new()
+	_vignette_mat.shader = sh
+	_vignette.material = _vignette_mat
+	_vignette.visible = false
+	layer.add_child(_vignette)
+
+
+# ---------------------------------------------------------------- panjat / loncat E
+## Badan StaticBody (atau induknya) di grup "climbable" = objek fungsional panjat/loncat.
+static func _is_climbable(col: Object) -> bool:
+	var n := col as Node
+	return n != null and (n.is_in_group("climbable") or (n.get_parent() != null and n.get_parent().is_in_group("climbable")))
+
+
+func _ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, from_inside: bool = false) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(a, b)
+	q.collision_mask = 1
+	q.collide_with_areas = false
+	q.hit_from_inside = from_inside
+	q.exclude = [get_rid()]
+	return space.intersect_ray(q)
+
+
+## Cari titik panjat/loncat di depan kucing pada permukaan atas objek climbable:
+## - naik: 0,3–1,95 m di atas kaki, tepinya ≤ 1,25 m di depan;
+## - loncat antar-objek (atap mobil ke atap mobil berikutnya): dari atas objek climbable,
+##   beda tinggi −1,0..+0,9 m, jarak 0,9–climb_reach, permukaan lain dari pijakan sekarang.
+## Kandidat tertinggi dipilih (atap > kap); tembok biasa/trap yang lebih tinggi menghentikan pencarian.
+func _find_climb_target() -> Vector3:
+	if not is_on_floor() or is_dead or controls_locked:
+		return Vector3.INF
+	var f3 := -visual_root.global_transform.basis.z
+	var fwd := Vector3(f3.x, 0.0, f3.z)
+	if fwd.length_squared() < 0.01:
+		return Vector3.INF
+	fwd = fwd.normalized()
+	var space := get_world_3d().direct_space_state
+	var pos := global_position
+	var under := _ray(space, pos + Vector3(0, 0.2, 0), pos + Vector3(0, -0.35, 0))
+	var floor_key := ""
+	var on_climbable := false
+	if not under.is_empty():
+		floor_key = "%d:%d" % [under["collider_id"], under["shape"]]
+		on_climbable = _is_climbable(under["collider"])
+	var best := Vector3.INF
+	var best_key := ""
+	var side := Vector3(-fwd.z, 0.0, fwd.x) * 0.06
+	var gap_seen := false
+	var d := 0.4
+	while d <= climb_reach + 0.01:
+		var p := pos + fwd * d
+		# dua sinar sejajar (±6 cm) agar sela tumpukan/sambungan kotak tidak meloloskan sinar
+		var hit := _ray(space, Vector3(p.x, pos.y + climb_max_up + 0.4, p.z) + side, Vector3(p.x, pos.y - 1.3, p.z) + side, true)
+		var hit2 := _ray(space, Vector3(p.x, pos.y + climb_max_up + 0.4, p.z) - side, Vector3(p.x, pos.y - 1.3, p.z) - side, true)
+		if hit.is_empty() or (not hit2.is_empty() and (hit2["position"] as Vector3).y > (hit["position"] as Vector3).y + 0.05):
+			hit = hit2
+		d += 0.2
+		if hit.is_empty():
+			gap_seen = true
+			continue
+		var hp: Vector3 = hit["position"]
+		var dh := hp.y - pos.y
+		var climbable := _is_climbable(hit["collider"])
+		if dh < -0.45 and not climbable:
+			gap_seen = true  # celah sampai lantai di antara pijakan dan objek berikutnya
+		if not climbable:
+			if dh > 0.3:
+				break  # penghalang biasa (tembok tinggi, trap) menutup jalan
+			continue
+		var key := "%d:%d" % [hit["collider_id"], hit["shape"]]
+		if key == floor_key or key == best_key or (hit["normal"] as Vector3).y < 0.8:
+			continue
+		var up_ok := dh > 0.3 and dh <= climb_max_up and d - 0.2 <= 1.25
+		# loncat hanya melintasi celah (antar-mobil); turun ke kap sendiri cukup berjalan
+		var leap_ok := on_climbable and gap_seen and dh > -1.0 and dh <= 0.9 and d - 0.2 >= 0.9
+		if not (up_ok or leap_ok):
+			continue
+		if best != Vector3.INF and hp.y <= best.y + 0.05:
+			continue
+		# Mendarat sedikit masuk dari tepi bila permukaannya cukup lebar
+		var deeper := _ray(space, Vector3(hp.x, hp.y + 0.6, hp.z) + fwd * 0.3, Vector3(hp.x, hp.y - 0.3, hp.z) + fwd * 0.3)
+		if not deeper.is_empty() and "%d:%d" % [deeper["collider_id"], deeper["shape"]] == key \
+				and absf((deeper["position"] as Vector3).y - hp.y) < 0.05:
+			hp = deeper["position"]
+		if _climb_clear(space, pos, hp):
+			best = hp
+			best_key = key
+	return best
+
+
+## Ruang cukup untuk badan di titik mendarat dan sepanjang lintasan (naik dulu, lalu maju)
+func _climb_clear(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	var top := maxf(from.y, to.y) + 0.45
+	if not _ray(space, from + Vector3(0, 0.3, 0), Vector3(from.x, top, from.z)).is_empty():
+		return false
+	if not _ray(space, Vector3(from.x, top, from.z), Vector3(to.x, top, to.z)).is_empty():
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.16
+	cap.height = 0.5
+	q.shape = cap
+	q.transform = Transform3D(Basis.IDENTITY, to + Vector3(0, 0.32, 0))
+	q.collision_mask = 1
+	q.collide_with_areas = false
+	q.exclude = [get_rid()]
+	return space.intersect_shape(q, 1).is_empty()
+
+
+func _build_climb_prompt() -> void:
+	_climb_prompt = Label3D.new()
+	_climb_prompt.name = "ClimbPrompt"
+	_climb_prompt.text = "E"
+	_climb_prompt.font_size = 40
+	_climb_prompt.outline_size = 10
+	_climb_prompt.pixel_size = 0.0045
+	_climb_prompt.modulate = Color(1.0, 0.96, 0.84, 0.95)
+	_climb_prompt.outline_modulate = Color(0.12, 0.07, 0.03, 0.9)
+	_climb_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_climb_prompt.no_depth_test = true
+	_climb_prompt.top_level = true
+	_climb_prompt.visible = false
+	add_child(_climb_prompt)
+
+
+func _update_climb_prompt(delta: float, allowed: bool) -> void:
+	if not allowed:
+		_climb_target = Vector3.INF
+		_climb_scan_t = 0.0
+	else:
+		_climb_scan_t -= delta
+		if _climb_scan_t <= 0.0:
+			_climb_scan_t = 0.08
+			_climb_target = _find_climb_target()
+	if _climb_prompt != null:
+		_climb_prompt.visible = _climb_target != Vector3.INF
+		if _climb_prompt.visible:
+			var bob := sin(idle_time * 5.0) * 0.03
+			_climb_prompt.global_position = _climb_target + Vector3(0, 0.38 + bob, 0)
+
+
+func _start_climb(to: Vector3) -> void:
+	is_climbing = true
+	is_sprinting = false
+	_climb_t = 0.0
+	_climb_from = global_position
+	_climb_to = to
+	var dh := to.y - _climb_from.y
+	var dist := Vector2(to.x - _climb_from.x, to.z - _climb_from.z).length()
+	_climb_leap = dh < 0.3
+	_climb_dur = 0.26 + 0.07 * dist + 0.08 * maxf(dh, 0.0)
+	var dir := Vector3(to.x - _climb_from.x, 0.0, to.z - _climb_from.z)
+	if dir.length_squared() > 0.001:
+		visual_root.rotation.y = atan2(-dir.x, -dir.z)
+	velocity = Vector3.ZERO
+	_push_velocity = Vector3.ZERO
 	_jumping = false
-	_pounce_t = pounce_time
-	_pounce_cd = pounce_cooldown
-	_pounce_fov_t = POUNCE_FOV_TIME
-	is_pouncing = true
-	_ring_bell(-16.0, 1.1)
-	AudioManager.play("pounce", -6.0, randf_range(0.95, 1.1))
+	_climb_target = Vector3.INF
+	AudioManager.play_jump()
+	_ring_bell(-17.0, 1.08)
+
+
+func _climb_process(delta: float) -> void:
+	_climb_t += delta
+	var s := clampf(_climb_t / maxf(_climb_dur, 0.01), 0.0, 1.0)
+	var hs: float
+	var vs: float
+	var hump: float
+	var dist := Vector2(_climb_to.x - _climb_from.x, _climb_to.z - _climb_from.z).length()
+	if _climb_leap:
+		hs = s
+		vs = s
+		hump = 0.3 + 0.12 * dist
+	else:
+		# naik dulu (tepi tidak ditembus), lalu maju ke atas permukaan
+		hs = smoothstep(0.3, 1.0, s)
+		vs = smoothstep(0.0, 0.62, s)
+		hump = 0.16
+	var prev := global_position
+	var np := Vector3(lerpf(_climb_from.x, _climb_to.x, hs),
+		lerpf(_climb_from.y, _climb_to.y, vs) + hump * sin(PI * s),
+		lerpf(_climb_from.z, _climb_to.z, hs))
+	global_position = np
+	velocity = (np - prev) / maxf(delta, 0.001)
+	if s >= 1.0:
+		_end_climb()
+		global_position = _climb_to + Vector3(0, 0.02, 0)
+		velocity = Vector3(0.0, -1.0, 0.0)
+		move_and_slide()
+		_ring_bell(-20.0, 1.05)
+
+
+func _end_climb() -> void:
+	is_climbing = false
+	_climb_t = 0.0
 
 
 ## Meong Pancingan: kucing mengeong; trap dalam jangkauan bisa terpancing, pura-pura tuli, atau telat.
@@ -781,10 +1055,10 @@ func _build_skill_hud() -> void:
 	box.add_theme_constant_override("separation", 6)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(box)
-	for k in [SkillRing.Kind.POUNCE, SkillRing.Kind.MEOW]:
+	for k in [SkillRing.Kind.SPRINT, SkillRing.Kind.MEOW]:
 		var r := SkillRing.new()
 		r.kind = k
-		r.key_text = "Shift" if k == SkillRing.Kind.POUNCE else "F"
+		r.key_text = "Shift" if k == SkillRing.Kind.SPRINT else "F"
 		box.add_child(r)
 		_hud_rings.append(r)
 
@@ -792,7 +1066,9 @@ func _build_skill_hud() -> void:
 func _update_skill_hud() -> void:
 	if _hud_rings.size() < 2:
 		return
-	(_hud_rings[0] as SkillRing).set_cooldown(_pounce_cd / maxf(pounce_cooldown, 0.01))
+	# Shift = indikator cadangan stamina (sektor gelap = stamina terpakai, redup = terkunci)
+	(_hud_rings[0] as SkillRing).locked = sprint_locked
+	(_hud_rings[0] as SkillRing).set_cooldown(1.0 - stamina)
 	(_hud_rings[1] as SkillRing).set_cooldown(_meow_cd / maxf(meow_cooldown, 0.01))
 
 
@@ -943,7 +1219,7 @@ func _caption_for(k: Node3D) -> String:
 # ---------------------------------------------------------------- idle hidup
 func _update_idle(delta: float, has_input: bool) -> void:
 	var hspeed := Vector2(velocity.x, velocity.z).length()
-	var still := is_on_floor() and not has_input and hspeed < 0.25 and _pounce_t <= 0.0 \
+	var still := is_on_floor() and not has_input and hspeed < 0.25 and not is_climbing \
 		and _push_velocity.length_squared() < 0.04
 	if not still:
 		if _still_t > 0.0:
@@ -1018,9 +1294,16 @@ func _update_attention(delta: float) -> void:
 # ---------------------------------------------------------------- lonceng (kosmetik, tanpa info gameplay)
 func _update_bell(delta: float) -> void:
 	var hspeed := Vector2(velocity.x, velocity.z).length()
-	var ratio := clampf(hspeed / move_speed, 0.0, 1.0)
+	var ratio := clampf(hspeed / sprint_speed, 0.0, 1.0)
 	if not is_on_floor() or ratio < 0.15:
 		_step_phase = 0.0
+		return
+	# Hampir habis / terkunci: gemerincing kacau (jeda & nada tak beraturan), tetap kosmetik
+	if _bell_chaotic():
+		_chaos_bell_t -= delta
+		if _chaos_bell_t <= 0.0:
+			_chaos_bell_t = randf_range(0.06, 0.2)
+			_ring_bell(randf_range(-24.0, -17.0), randf_range(0.82, 1.32))
 		return
 	# Gemerincing tiap dua langkah, makin cepat & sedikit makin keras saat berlari
 	_step_phase += delta * lerpf(1.6, 3.2, ratio)
@@ -1216,7 +1499,7 @@ static func _x_mark(p: Vector2, c: Vector2) -> float:
 func _update_procedural_animation(delta: float) -> void:
 	idle_time += delta
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
-	var speed_ratio := clampf(horiz_speed / move_speed, 0.0, 1.0)
+	var speed_ratio := clampf(horiz_speed / sprint_speed, 0.0, 1.0)
 
 	if is_instance_valid(run_dust_particles):
 		run_dust_particles.emitting = is_on_floor() and speed_ratio > 0.28 and not is_dead and not controls_locked
@@ -1236,15 +1519,6 @@ func _update_procedural_animation(delta: float) -> void:
 	lean_roll = lerpf(lean_roll, roll_t, clampf(delta * 12.0, 0.0, 1.0))
 	lean_pitch = lerpf(lean_pitch, pitch_t, clampf(delta * 10.0, 0.0, 1.0))
 	_tail_lag = lerpf(_tail_lag, clampf(-yaw_rate * 0.06, -0.6, 0.6), clampf(delta * 6.0, 0.0, 1.0))
-
-	if _pounce_t > 0.0:
-		body_pivot.rotation.x = lerpf(body_pivot.rotation.x, -0.32, 20.0 * delta)
-		leg_fl.rotation.x = lerpf(leg_fl.rotation.x, -1.1, 22.0 * delta)
-		leg_fr.rotation.x = lerpf(leg_fr.rotation.x, -1.1, 22.0 * delta)
-		leg_bl.rotation.x = lerpf(leg_bl.rotation.x, 1.0, 22.0 * delta)
-		leg_br.rotation.x = lerpf(leg_br.rotation.x, 1.0, 22.0 * delta)
-		tail_pivot.rotation.x = lerpf(tail_pivot.rotation.x, -0.1, 12.0 * delta)
-		return
 
 	if not is_on_floor():
 		var air_pitch := clampf(velocity.y * 0.06, -0.25, 0.28)
@@ -1302,7 +1576,7 @@ func _update_camera(delta: float) -> void:
 		# Lookahead searah gerak (0 saat diam), halus 0,35 dtk
 		var la_target := Vector3.ZERO
 		if hspeed > 0.4 and not controls_locked:
-			la_target = Vector3(velocity.x, 0.0, velocity.z).normalized() * lookahead_dist * clampf(hspeed / move_speed, 0.0, 1.0)
+			la_target = Vector3(velocity.x, 0.0, velocity.z).normalized() * lookahead_dist * clampf(hspeed / sprint_speed, 0.0, 1.0)
 		_lookahead = _lookahead.lerp(la_target, _settle_k(LOOKAHEAD_SETTLE, delta))
 		# Vertikal: di lantai ikut penuh; di udara naik hanya 60% dari tinggi lompat (cakrawala tenang,
 		# kucing tetap terlihat naik-turun untuk menilai pendaratan); turun di bawah lantai ikut penuh.
@@ -1319,20 +1593,17 @@ func _update_camera(delta: float) -> void:
 		_cam_focus.y = _cam_y
 		var cam_target := _cam_focus + Vector3(0.0, pivot_height, 0.0) + _lookahead
 		camera_pivot.global_position = camera_pivot.global_position.lerp(cam_target, _settle_k(0.25, delta))
+		_guard_pivot()
 	else:
 		# Mati: tanpa kamera khusus. Ikuti pelan tanpa terperosok ke lubang (polaroid yang bercerita).
 		var target_pos := Vector3(global_position.x, maxf(global_position.y, _ground_y) + pivot_height, global_position.z)
 		camera_pivot.global_position = camera_pivot.global_position.lerp(target_pos, clampf(5.5 * delta, 0.0, 1.0))
 		_lookahead = Vector3.ZERO
 
-	# FOV: lari +4 (kembali 0,3 dtk), Terkam +3 selama 0,12 dtk (tanpa translasi)
-	var running := is_on_floor() and hspeed > move_speed * 0.85 and not is_dead
+	# FOV: sprint +2 (kembali 0,3 dtk)
+	var running := is_on_floor() and is_sprinting and hspeed > move_speed * 1.05 and not is_dead
 	_run_fov = lerpf(_run_fov, RUN_FOV_ADD if running else 0.0, _settle_k(RUN_FOV_SETTLE, delta))
-	var pf := 0.0
-	if _pounce_fov_t > 0.0:
-		_pounce_fov_t = maxf(_pounce_fov_t - delta, 0.0)
-		pf = POUNCE_FOV_ADD * sin(PI * (1.0 - _pounce_fov_t / POUNCE_FOV_TIME))
-	camera_3d.fov = BASE_FOV + _run_fov + pf
+	camera_3d.fov = BASE_FOV + _run_fov
 
 	# Kamera idle: setelah kucing duduk (diam ≥ 3 dtk) mendekat ke 3,5 m dalam 1,5 dtk + orbit ≤ 8°.
 	# Kembali ≤ 0,15 dtk saat bergerak / tell dalam 5 m / input kamera. Yaw pivot (arah input) tidak disentuh.
@@ -1364,6 +1635,27 @@ func _update_camera(delta: float) -> void:
 	# Offset bahu dibuang: kamera di tengah menjaga presisi lompat ke atap/kap mobil sempit.
 
 	_update_occluders(delta)
+
+
+## Tahap 1 (blockout sempit): pangkal spring arm (fokus tertinggal 0,35 m + lookahead) tidak boleh
+## berada di dalam/menempel tembok, gerobak, atau mobil. Sapu bola kecil dari kepala kucing ke pivot;
+## bila tertahan, pivot berhenti di titik aman. Nilai dasar kamera (2,7 m, pitch −12°) tidak berubah.
+func _guard_pivot() -> void:
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3(0.0, 0.32, 0.0)
+	var to := camera_pivot.global_position
+	if from.distance_squared_to(to) < 0.0001:
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _pivot_probe
+	q.transform = Transform3D(Basis.IDENTITY, from)
+	q.motion = to - from
+	q.collision_mask = 1
+	q.collide_with_areas = false
+	q.exclude = [get_rid()]
+	var r := space.cast_motion(q)
+	if r.size() == 2 and r[0] < 1.0:
+		camera_pivot.global_position = from + (to - from) * r[0]
 
 
 ## Benda ber-collider di antara kamera dan kucing memudar ke 30% alfa (visual saja, collider tetap).

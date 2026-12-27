@@ -1,7 +1,7 @@
 extends TrapRhythm
 ## Kotak Surat Penembak (Zone 1). Kebohongan: "aku cuma menerima surat".
 ## Tell: bendera kuning naik-turun sendiri & kotak menoleh ke kucing. Wind-up: pintu bergetar terbuka,
-## gulungan koran mengintip. Commit: tembak koran lurus; serangan susulan 0.6 dtk kemudian (bendera tersentak + decit 0.45 dtk sebelumnya).
+## gulungan koran mengintip. Commit: tembak koran lurus; serangan susulan 0,85 dtk kemudian (bendera tersentak + decit 0,7 dtk sebelumnya).
 ## Recovery: pintu menganga, terengah-engah = jendela aman lewat. Meong: Seg2 terpancing langsung
 ## (tetap ada tembakan susulan), Seg3 pura-pura tidak dengar lalu menembak terlambat.
 ## Lokal: mulut kotak menghadap -Z.
@@ -12,9 +12,9 @@ extends TrapRhythm
 ## Bidikan menebak dari arah lari kucing SAAT decit engsel (tell). Lari lurus terus = kena;
 ## berhenti, berbalik, atau Terkam ke samping setelah mendengar decit = koran lewat di depan hidung.
 @export var lead_factor: float = 1.0
-## Tembakan susulan; tell susulan (bendera tersentak + decit) 0.45 dtk sebelumnya (≥ wind-up minimum)
-@export var followup_delay: float = 0.6
-const FOLLOWUP_TELL: float = 0.45
+## Tembakan susulan; tell susulan (bendera tersentak + decit) 0,7 dtk sebelumnya (= wind-up minimum)
+@export var followup_delay: float = 0.85
+const FOLLOWUP_TELL: float = TrapRhythm.MIN_WINDUP
 @export var trigger_size: Vector3 = Vector3(8.0, 2.4, 5.8)
 
 const RED := Color(0.84, 0.24, 0.22)

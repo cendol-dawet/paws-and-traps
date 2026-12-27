@@ -124,6 +124,8 @@ func _generate_all_streams() -> void:
 		"chain": _synth_chain(),
 		"yelp": _synth_yelp(),
 		"snore": _synth_snore(1.1),
+		# Kelelahan kucing (sprint)
+		"pant": _synth_pant(0.3),
 	}
 
 
@@ -392,6 +394,27 @@ func _synth_snore(duration: float) -> AudioStreamWAV:
 		var env := sin(clampf(t / 0.7, 0.0, 1.0) * PI) * 0.8 + 0.2 * sin(clampf((t - 0.7) / 0.3, 0.0, 1.0) * PI)
 		var flutter := 0.5 + 0.5 * signf(sin(phase))
 		buf[i] = lp * (0.35 + 0.65 * flutter) * env * 0.45
+	return _make_wav(buf)
+
+
+## Napas terengah kucing: dua hembusan pendek berdesis ("hah-hah"), noise disaring + sedikit nada
+func _synth_pant(duration: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * duration)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var lp := 0.0
+	var bp := 0.0
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var n := randf_range(-1.0, 1.0)
+		lp = lerpf(lp, n, 0.35)
+		bp = lerpf(bp, lp, 0.5)
+		phase += TAU * (310.0 - 60.0 * t) / float(SAMPLE_RATE)
+		var e1 := sin(clampf(t / 0.42, 0.0, 1.0) * PI)
+		var e2 := sin(clampf((t - 0.5) / 0.42, 0.0, 1.0) * PI) * 0.75
+		var env := maxf(e1, e2)
+		buf[i] = ((lp - bp) * 1.6 + sin(phase) * 0.08) * env * 0.5
 	return _make_wav(buf)
 
 

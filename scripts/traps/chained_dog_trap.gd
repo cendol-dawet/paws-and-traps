@@ -26,6 +26,12 @@ const TEX_FUR_NORMAL := "res://assets/textures/characters/fur_normal.png"
 ## Batas X lokal halaman (pagar semak kiri/kanan) untuk badan anjing
 @export var yard_min_x: float = -2.95
 @export var yard_max_x: float = 2.35
+## Batas Z lokal badan anjing (tembok seberang lorong sempit). Default tanpa batas.
+@export var yard_min_z: float = -99.0
+@export var yard_max_z: float = 99.0
+## Tahap 1 blockout: jejak wilayah disamarkan (bukan dihapus): cincin aus tipis + gores cakar di lantai
+## abu-abu sebagai decal pudar, tanpa rumput botak/bibir rumput. Rantai & kandang tetap.
+@export var territory_subtle: bool = false
 ## Posisi kandang (lokal, pusat alas) dan rumah tidur anjing
 @export var kennel_pos: Vector3 = Vector3(-0.3, 0.0, -1.2)
 @export var home_pos: Vector3 = Vector3(-0.3, 0.0, -0.2)
@@ -146,6 +152,9 @@ func _build_yard() -> void:
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			TrapMesh.sphere(bone, Vector3(0.1 * sx, 0.0, 0.018 * sz), 0.024, bone_mat)
+	if territory_subtle:
+		_build_subtle_territory()
+		return
 	# Rumput botak melingkar (opaque, menerima shadow & SSAO; di luar lingkaran = tanah biasa)
 	var patch := MeshInstance3D.new()
 	patch.name = "BaldPatch"
@@ -165,6 +174,64 @@ func _build_yard() -> void:
 		if q.x > yard_min_x - 0.15 and q.x < yard_max_x + 0.15:
 			lip.append(q + Vector3(0, 0.0, 0))
 	load("res://scripts/level_prop_kit.gd").add_grass_tufts_batch(self, lip, 0.62)
+
+
+## Jejak wilayah samar: decal cincin aus tipis di jangkauan rantai + gores cakar acak (tetap, tanpa acak
+## per run) di dalam lingkaran. Terbaca bila dicari (setelah mati sekali), tidak mencolok dari jauh.
+func _build_subtle_territory() -> void:
+	var sz := 256
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var half := reach + 0.5
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4646
+	var scratches: Array = []
+	for i in range(26):
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * (reach - 0.5)
+		scratches.append([Vector2(cos(a), sin(a)) * r, rng.randf() * PI, rng.randf_range(0.18, 0.4)])
+	var alpha := PackedFloat32Array()
+	alpha.resize(sz * sz)
+	var px := float(sz) / (half * 2.0)
+	for y in range(sz):
+		for x in range(sz):
+			var p := (Vector2(x, y) / float(sz) * 2.0 - Vector2.ONE) * half
+			var ring := 1.0 - smoothstep(0.06, 0.32, absf(p.length() - (reach - 0.2)))
+			alpha[y * sz + x] = ring * 0.85
+	# gores cakar: tiga garis sejajar pendek, hanya piksel di sekitar tiap goresan yang dihitung
+	for sc in scratches:
+		var c: Vector2 = sc[0]
+		var dir := Vector2(cos(float(sc[1])), sin(float(sc[1])))
+		var ln: float = sc[2]
+		var cx := int((c.x + half) * px)
+		var cy := int((c.y + half) * px)
+		var rr := int((ln + 0.15) * px) + 1
+		for y in range(maxi(cy - rr, 0), mini(cy + rr, sz)):
+			for x in range(maxi(cx - rr, 0), mini(cx + rr, sz)):
+				var q := (Vector2(x, y) / float(sz) * 2.0 - Vector2.ONE) * half - c
+				var along := q.dot(dir)
+				if absf(along) >= ln:
+					continue
+				var across := q.dot(Vector2(-dir.y, dir.x))
+				for k in [-0.05, 0.0, 0.05]:
+					if absf(across - k) < 0.012:
+						alpha[y * sz + x] = maxf(alpha[y * sz + x], 0.7 * (1.0 - absf(along) / ln))
+	for y in range(sz):
+		for x in range(sz):
+			var a := alpha[y * sz + x]
+			if a > 0.004:
+				var grain := 0.6 + 0.4 * fposmod(sin(x * 12.9898 + y * 78.233) * 43758.5453, 1.0)
+				img.set_pixel(x, y, Color(0.14, 0.11, 0.09, a * grain))
+	var dec := Decal.new()
+	dec.name = "TerritoryDecal"
+	dec.size = Vector3(half * 2.0, 0.6, half * 2.0)
+	dec.texture_albedo = ImageTexture.create_from_image(img)
+	dec.modulate = Color(1, 1, 1, 0.42)
+	dec.albedo_mix = 1.0
+	dec.normal_fade = 0.4
+	dec.cull_mask = 1
+	dec.position = Vector3(0, 0.1, 0)
+	add_child(dec)
 
 
 func _bald_material() -> ShaderMaterial:
@@ -517,6 +584,7 @@ func _step(delta: float, target: Vector3, max_speed: float, can_jerk: bool, turn
 	var f := _fwd(_yaw)
 	var np := _pos + f * _speed * delta
 	np.x = clampf(np.x, yard_min_x, yard_max_x)
+	np.z = clampf(np.z, yard_min_z, yard_max_z)
 	np = _avoid_kennel(np)
 	var collar := np + f * COLLAR_OFF
 	var L := _chain_len()

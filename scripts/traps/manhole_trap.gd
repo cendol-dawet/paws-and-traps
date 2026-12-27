@@ -53,7 +53,7 @@ func _on_trigger_entered(body: Node3D) -> void:
 		_windup_then_open(body)
 
 
-## Wind-up 0.4 dtk: tutup bergetar berdenting (tell khas benda), baru bergeser
+## Wind-up ≥ 0,7 dtk (TrapRhythm.MIN_WINDUP): tutup bergetar berdenting (tell khas benda), baru bergeser
 func _windup_then_open(body: Node3D) -> void:
 	_state = State.OPENING
 	# Kombo: tunggu ≥ 0,6 dtk setelah commit trap lain di dekat (maks 2 trap berurutan)
@@ -65,7 +65,10 @@ func _windup_then_open(body: Node3D) -> void:
 	TrapRhythm.notify_tell(self, global_position)
 	AudioManager.play("clang", -14.0, 1.6)
 	var tw := create_tween()
-	for i in 4:
+	var rattles := int(ceil(TrapRhythm.MIN_WINDUP / 0.1))
+	for i in rattles:
+		if i == 3:
+			tw.tween_callback(AudioManager.play.bind("clang", -15.0, 1.75))
 		tw.tween_property(lid_pivot, "position:y", _lid_closed_pos.y + 0.05, 0.05)
 		tw.tween_property(lid_pivot, "position:y", _lid_closed_pos.y, 0.05)
 	await tw.finished

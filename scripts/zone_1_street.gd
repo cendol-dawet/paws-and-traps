@@ -1,28 +1,50 @@
 extends Node3D
 
-const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
 const WorldLook = preload("res://scripts/visual/world_look.gd")
-const NatureScatter = preload("res://scripts/visual/nature_scatter.gd")
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
 const ZONE_2_SCENE: String = "res://scenes/zone_2_garden.tscn"
 const LAMP_SCENE := preload("res://scenes/traps/street_lamp_trap.tscn")
 const MAILBOX_SCENE := preload("res://scenes/traps/mailbox_trap.tscn")
 const HYDRANT_SCENE := preload("res://scenes/traps/hydrant_trap.tscn")
-const BOX_SCENE := preload("res://scenes/traps/runaway_box_trap.tscn")
 const LEAF_GOT_SCENE := preload("res://scenes/traps/leaf_manhole_trap.tscn")
-const DOG_FENCE_SCENE := preload("res://scenes/traps/dog_fence_trap.tscn")
 ## Ikan berdecit (tell ikan risiko): umpan di belakang Mobil Alarm Seg1 dan umpan troll karpet merah
 const SQUEAKY_FISH: Array[int] = [1, 4]
 
-## Ikan: atap mobil (uji panjat), umpan di belakang Mobil Alarm, umpan di semburan hidran jalur tipuan,
-## umpan troll di karpet merah gerbang, dan di depan lampu Seg2 (dalam jangkauan bantingannya).
+## Ikan: atap mobil (uji panjat E), umpan di belakang Mobil Alarm, kantong hidran penjaga,
+## ceruk kandang Si Manis (risiko), umpan troll di karpet merah gerbang.
 const FISH_SPOTS: Array[Vector3] = [
-	Vector3(1.65, 2.0, 2.9),
-	Vector3(-1.65, 0.45, -7.3),
-	Vector3(11.8, 0.45, -18.6),
-	Vector3(37.2, 0.45, -44.5),
-	Vector3(4.0, 0.45, -68.5),
+	Vector3(1.5, 1.62, 2.6),
+	Vector3(-1.4, 0.45, -7.3),
+	Vector3(1.9, 0.45, -41.8),
+	Vector3(15.8, 0.45, -41.3),
+	Vector3(-1.0, 0.45, -72.5),
 ]
+
+## ---------------------------------------------------------------- Tahap 1 rombak: BLOCKOUT KASAR
+## Jalur utama tunggal berkelok, sempit, padat; kotak abu-abu tanpa dekor final. Lantai (x0, x1, z0, z1)
+## dunia; dinding 3 m dibuat otomatis mengelilingi gabungan lantai. Objek fungsional maksimal lima jenis:
+## mobil loncat, kardus panjat, pagar tembok panjat, celah gerobak, trap. Tanpa jalur atas.
+const FLOORS: Array = [
+	[-2.6, 2.6, -20.8, 8.2],     # Seg1 gang start (5,2 m)
+	[-3.4, -2.6, -2.0, -0.4],    # ceruk tong sampah Seg1
+	[2.6, 22.0, -20.8, -16.0],   # Seg2 ke timur (4,8 m)
+	[17.6, 22.0, -39.6, -20.8],  # Seg3 ke utara (4,4 m)
+	[4.0, 17.6, -39.6, -36.6],   # lorong Si Manis (3,0 m, titik sempit tengah zona)
+	[11.6, 16.4, -42.0, -39.6],  # ceruk kandang Si Manis
+	[4.0, 8.4, -62.0, -36.6],    # Seg5 ke utara (4,4 m), mobil berjejer
+	[0.8, 4.0, -43.4, -40.2],    # kantong hidran penjaga ikan
+	[3.2, 4.0, -46.8, -45.2],    # ceruk tong sampah Seg5
+	[-4.0, 8.4, -66.4, -62.0],   # Seg6 ke barat, celah gerobak
+	[-4.1, 2.1, -80.0, -66.4],   # Seg7 menuju gerbang mansion
+]
+const WALL_H: float = 3.0
+const WALL_T: float = 1.0
+const COL_FLOOR := Color(0.41, 0.41, 0.42)
+const COL_WALL := Color(0.6, 0.6, 0.62)
+const COL_CLIMB_WALL := Color(0.74, 0.72, 0.64)
+const COL_BOX := Color(0.66, 0.57, 0.43)
+const COL_CAR := Color(0.38, 0.45, 0.56)
+const COL_CART := Color(0.48, 0.37, 0.28)
 
 var _zone_completed: bool = false
 var _fish_label: Label
@@ -45,9 +67,8 @@ func _ready() -> void:
 	# Pencahayaan & atmosfer sore terpadu (visual saja)
 	WorldLook.apply_outdoor($WorldEnvironment, directional_light)
 	_apply_zone_1_look()
-	grass_mesh.material_override = LevelPropKit.get_grass_material()
-	_build_zone_1_environment()
-	_build_zone_1_nature()
+	grass_mesh.material_override = _blockout_mat(COL_FLOOR, 0.92)
+	_build_zone_1_blockout()
 
 	if GameManager.has_checkpoint:
 		var cp := GameManager.current_checkpoint_pos
@@ -93,7 +114,7 @@ func _update_stats_labels() -> void:
 		_fish_label.text = "Ikan: %d/%d" % [GameManager.fish_collected, GameManager.fish_total]
 
 
-## Dekorasi kota yang identik dengan versi trap (lampu, kotak surat, hidran)
+## Dekorasi kota yang identik dengan versi trap (lampu, kotak surat, daun): kebohongannya tetap jalan
 func _decor(scene: PackedScene, pos: Vector3, rot_y_deg: float = 0.0) -> void:
 	var n := scene.instantiate() as Node3D
 	n.set("decor_only", true)
@@ -102,216 +123,154 @@ func _decor(scene: PackedScene, pos: Vector3, rot_y_deg: float = 0.0) -> void:
 	level_props.add_child(n)
 
 
-func _build_zone_1_environment() -> void:
-	var asphalt_mat := LevelPropKit.get_asphalt_material()
-	var stone_mat := LevelPropKit.get_paving_material()  # trotoar paving beton
-	var stone_dark_mat := LevelPropKit.get_stone_material(true)
-	var line_col := Color(0.88, 0.84, 0.75)
-	var wall_tint := Color(0.85, 0.79, 0.69)
+static var _grid_tex: ImageTexture
 
-	# --- 1. JALAN ASPAL BERTEKSTUR (DIPERSEMPIT ~5.4-5.6 UNIT AGAR LEBIH MENEGANGKAN DI POV THIRD-PERSON) ---
-	# Segmen A: Start Utara (x: -2.8..+2.8, z: -21.3..+8.0)
-	LevelPropKit.add_box_mat(level_props, Vector3(0.0, 0.0, -6.65), Vector3(5.6, 0.04, 29.3), asphalt_mat, true)
-	for dz in [5, 1, -3, -7, -11, -15]:
-		LevelPropKit.add_box(level_props, Vector3(0.0, 0.025, float(dz)), Vector3(0.24, 0.01, 1.9), line_col, false)
-
-	# Segmen B: Belok Kanan Timur (x: +2.8..+28.8, z: -21.3..-15.7, center z = -18.5)
-	LevelPropKit.add_box_mat(level_props, Vector3(15.8, 0.0, -18.5), Vector3(26.0, 0.04, 5.6), asphalt_mat, true)
-	for dx in [6, 11, 16, 21]:
-		LevelPropKit.add_box(level_props, Vector3(float(dx), 0.025, -18.5), Vector3(1.9, 0.01, 0.24), line_col, false)
-
-	# Segmen C: Plaza Percabangan 3 Gerbang (x: +23.2..+28.8, z: -30.6..-21.3)
-	LevelPropKit.add_box_mat(level_props, Vector3(26.0, 0.0, -25.95), Vector3(5.6, 0.04, 9.3), asphalt_mat, true)
-
-	# GERBANG 1 (KIRI - JALUR BENAR): Barat ke x=12.0 -> Utara sepanjang x=12.0 (lebar 5.6: x=9.2..14.8) -> Barat ke x=4.0 -> Gerbang (-70)
-	LevelPropKit.add_box_mat(level_props, Vector3(16.2, 0.0, -27.5), Vector3(14.0, 0.04, 5.6), asphalt_mat, true)
-	LevelPropKit.add_box_mat(level_props, Vector3(12.0, 0.0, -44.6), Vector3(5.6, 0.04, 28.6), asphalt_mat, true)
-	for dz in [-34, -39, -44, -49, -54]:
-		LevelPropKit.add_box(level_props, Vector3(12.0, 0.025, float(dz)), Vector3(0.24, 0.01, 1.9), line_col, false)
-	LevelPropKit.add_box_mat(level_props, Vector3(5.2, 0.0, -56.0), Vector3(8.0, 0.04, 5.8), asphalt_mat, true)
-	LevelPropKit.add_box_mat(level_props, Vector3(4.0, 0.0, -64.45), Vector3(5.8, 0.04, 11.1), asphalt_mat, true)
-	for dz in [-61, -66]:
-		LevelPropKit.add_box(level_props, Vector3(4.0, 0.025, float(dz)), Vector3(0.24, 0.01, 1.8), line_col, false)
-
-	# GERBANG 2 (TENGAH - LORONG JEBAKAN TEMBUS KE UTARA): x=26.0, lebar 4.8 (x: 23.6..28.4)
-	LevelPropKit.add_box_mat(level_props, Vector3(26.0, 0.0, -37.55), Vector3(4.8, 0.04, 13.9), stone_dark_mat, true)
-
-	# GERBANG 3 (KANAN - TAMAN JEBAKAN BUNTU): Timur ke x=38.0 -> Utara sepanjang x=38.0 (lebar 5.6)
-	LevelPropKit.add_box_mat(level_props, Vector3(34.8, 0.0, -27.5), Vector3(12.0, 0.04, 5.6), stone_dark_mat, true)
-	# z -30.3..-43.0 = halaman rumput anjing rantai (ForkRight_ChainedDog): tanah rumput, bukan batu
-	LevelPropKit.add_box_mat(level_props, Vector3(38.0, 0.0, -46.0), Vector3(5.8, 0.04, 6.0), stone_dark_mat, true)
-
-	# Trotoar bertekstur batu ramping (lebar 0.9) di antara tepi aspal & pagar semak (y = 0.05)
-	LevelPropKit.add_box_mat(level_props, Vector3(-3.25, 0.025, -7.1), Vector3(0.9, 0.05, 30.6), stone_mat, false)
-	LevelPropKit.add_box_mat(level_props, Vector3(3.25, 0.025, -3.45), Vector3(0.9, 0.05, 22.9), stone_mat, false)
-	LevelPropKit.add_box_mat(level_props, Vector3(2.8, 0.025, -21.75), Vector3(11.2, 0.05, 0.9), stone_mat, false)
-	LevelPropKit.add_box_mat(level_props, Vector3(16.7, 0.025, -15.25), Vector3(26.0, 0.05, 0.9), stone_mat, false)
-	LevelPropKit.add_box_mat(level_props, Vector3(29.25, 0.025, -19.8), Vector3(0.9, 0.05, 9.8), stone_mat, false)
-	LevelPropKit.add_box_mat(level_props, Vector3(8.75, 0.025, -39.4), Vector3(0.9, 0.05, 27.6), stone_mat, false)
-	LevelPropKit.add_box_mat(level_props, Vector3(15.25, 0.025, -44.6), Vector3(0.9, 0.05, 28.6), stone_mat, false)
-	LevelPropKit.add_box_mat(level_props, Vector3(0.65, 0.025, -61.5), Vector3(0.9, 0.05, 17.0), stone_mat, false)
-	LevelPropKit.add_box_mat(level_props, Vector3(7.35, 0.025, -64.45), Vector3(0.9, 0.05, 11.1), stone_mat, false)
-
-	# --- 2. DINDING TRIMMED & PAGAR SEMAK RAPAT (KORIDOR SEMPIT & 100% BEBAS CELAH) ---
-	LevelPropKit.add_trimmed_wall(level_props, Vector3(0.0, 1.4, 8.6), Vector3(10.8, 2.8, 0.8), wall_tint)
-
-	# Segmen A Kiri & Kanan (inner face x = ±3.7)
-	LevelPropKit.add_hedge(level_props, Vector3(-4.4, 0.9, -7.2), Vector3(1.4, 1.8, 32.4))
-	LevelPropKit.add_trimmed_wall(level_props, Vector3(-5.5, 1.4, -7.2), Vector3(0.7, 2.8, 32.8), wall_tint)
-	LevelPropKit.add_hedge(level_props, Vector3(4.4, 0.9, -3.1), Vector3(1.4, 1.8, 23.8))
-	LevelPropKit.add_trimmed_wall(level_props, Vector3(5.5, 1.4, -3.1), Vector3(0.7, 2.8, 24.2), wall_tint)
-
-	# Mobil Parkir Segmen A: rapi di tepi aspal + penghalang cone/hidran rapat menutup celah samping!
-	LevelPropKit.add_parked_car(level_props, Vector3(1.65, 0.02, 2.6), Color(0.84, 0.22, 0.19), 0.0)
-	_decor(HYDRANT_SCENE, Vector3(3.25, 0.05, 2.6), 90.0)
-	LevelPropKit.add_traffic_cone(level_props, Vector3(3.25, 0.05, 0.6))
-	# Mobil biru di (-1.65, -10.8) kini trap Seg1_CarAlarm (Traps)
-	LevelPropKit.add_traffic_cone(level_props, Vector3(-3.25, 0.05, -10.8))
-	LevelPropKit.add_traffic_cone(level_props, Vector3(-3.25, 0.05, -12.8))
-
-	# Segmen B Utara & Selatan (inner face z = -22.2 & -14.8 -> ruang jalan + trotoar sempit & padat!)
-	LevelPropKit.add_hedge(level_props, Vector3(1.9, 0.9, -22.95), Vector3(14.0, 1.8, 1.5))
-	LevelPropKit.add_trimmed_wall(level_props, Vector3(1.9, 1.4, -24.05), Vector3(14.6, 2.8, 0.7), wall_tint)
-	LevelPropKit.add_hedge(level_props, Vector3(15.6, 0.9, -23.0), Vector3(15.4, 1.8, 3.4))
-	LevelPropKit.add_hedge(level_props, Vector3(17.1, 0.9, -14.05), Vector3(26.8, 1.8, 1.5))
-	LevelPropKit.add_trimmed_wall(level_props, Vector3(17.1, 1.4, -12.95), Vector3(27.4, 2.8, 0.7), wall_tint)
-
-	# Mobil Parkir Segmen B: kuning mustard & putih krem + cone/pot penutup celah samping trotoar!
-	LevelPropKit.add_parked_car(level_props, Vector3(8.8, 0.02, -20.15), Color(0.86, 0.68, 0.18), 90.0)
-	LevelPropKit.add_traffic_cone(level_props, Vector3(8.8, 0.05, -21.65))
-	LevelPropKit.add_traffic_cone(level_props, Vector3(10.8, 0.05, -21.65))
-	LevelPropKit.add_parked_car(level_props, Vector3(15.2, 0.02, -16.85), Color(0.92, 0.89, 0.81), -90.0)
-	_decor(HYDRANT_SCENE, Vector3(15.2, 0.05, -15.35))
-	LevelPropKit.add_traffic_cone(level_props, Vector3(13.2, 0.05, -15.35))
-
-	# Sisi Timur Segmen C menuju Gerbang Kanan (tersambung rapat tanpa celah)
-	LevelPropKit.add_hedge(level_props, Vector3(30.4, 0.9, -19.0), Vector3(1.4, 1.8, 11.4))
-	LevelPropKit.add_hedge(level_props, Vector3(36.2, 0.9, -23.95), Vector3(12.8, 1.8, 1.5))
-
-	# DUA PULAU PEMBATAS RAPI (Di balik gerbang hitam Lorong Tengah & Kanan DIBUKA jadi halaman terbuka!)
-	# Pulau Barat (x: 15.7..23.6, z: -30.3..-60.4 -> menutup rapat sisi kanan jalan x=12!)
-	LevelPropKit.add_hedge(level_props, Vector3(19.65, 1.0, -45.35), Vector3(7.9, 2.0, 30.1), true)
-
-	# Pulau Timur (x: 28.4..35.1, z: -30.3..-50.4)
-	LevelPropKit.add_hedge(level_props, Vector3(31.75, 1.0, -40.35), Vector3(6.7, 2.0, 20.1), true)
-
-	# Batas Luar Jalur Kanan (x = 38.0) tanpa dinding buntu di balik gerbang hitam!
-	LevelPropKit.add_hedge(level_props, Vector3(41.7, 0.9, -36.8), Vector3(1.6, 1.8, 27.2))
-	LevelPropKit.add_trimmed_wall(level_props, Vector3(42.85, 1.4, -36.8), Vector3(0.7, 2.8, 27.8), wall_tint)
-
-	# Batas Jalur Kiri (Benar) sepanjang x=12.0 dan tikungan ke Gerbang Akhir (x=4.0, z=-70)
-	LevelPropKit.add_hedge(level_props, Vector3(7.5, 0.9, -38.1), Vector3(1.6, 1.8, 30.6))
-	LevelPropKit.add_hedge(level_props, Vector3(3.6, 0.9, -52.35), Vector3(9.4, 1.8, 1.5))
-	LevelPropKit.add_hedge(level_props, Vector3(-0.6, 0.9, -61.2), Vector3(1.6, 1.8, 19.2))
-	LevelPropKit.add_hedge(level_props, Vector3(12.6, 0.9, -59.65), Vector3(9.8, 1.8, 1.5))
-	LevelPropKit.add_hedge(level_props, Vector3(8.6, 0.9, -64.9), Vector3(1.6, 1.8, 11.4))
-	# Penutup sayap kiri-kanan GrandEstateGate
-	LevelPropKit.add_hedge(level_props, Vector3(-0.7, 1.0, -70.0), Vector3(2.2, 2.0, 1.5))
-	LevelPropKit.add_hedge(level_props, Vector3(8.7, 1.0, -70.0), Vector3(2.2, 2.0, 1.5))
-	# Mobil Parkir mendekati Gerbang Akhir: biru tua + penutup celah samping
-	# Mobil di depan gerbang kini trap Seg4_CarAlarm (Traps)
-
-	# Zebra cross & properti sudut jalan agar persimpangan tidak kosong
-	LevelPropKit.add_zebra_crossing(level_props, Vector3(0.0, 0.02, -15.2), 5.2, 0.0)
-	LevelPropKit.add_zebra_crossing(level_props, Vector3(26.0, 0.02, -22.2), 5.2, 0.0)
-	LevelPropKit.add_zebra_crossing(level_props, Vector3(4.0, 0.02, -67.5), 5.2, 0.0)
-	LevelPropKit.add_planter_pot(level_props, Vector3(29.1, 0.05, -15.6))
-	LevelPropKit.add_planter_pot(level_props, Vector3(7.3, 0.05, -60.5))
-
-	# --- 3. DEKORASI JALAN TIPUAN (DECOY PATH) AGAR TERLIHAT MEYAKINKAN SEPERTI JALUR UTAMA! ---
-	# Papan panah menyesatkan di Plaza Checkpoint 2 yang menunjuk lurus ke Lorong Tengah & Kanan
-	LevelPropKit.add_signpost_arrow(level_props, Vector3(24.0, 0.02, -29.6), 90.0)
-	LevelPropKit.add_signpost_arrow(level_props, Vector3(29.2, 0.02, -25.4), 0.0)
-
-	# Cobblestone rapi & gerbang hitam solid + kelanjutan jalan terbuka di balik gerbang (tidak ketahuan buntu!)
-	LevelPropKit.add_cobble_path_batch(level_props, [
-		Vector3(26.0, 0.02, -32.2), Vector3(26.0, 0.02, -35.0),
-		Vector3(26.0, 0.02, -37.8), Vector3(26.0, 0.02, -40.6), Vector3(26.0, 0.02, -42.8),
-		# Kelanjutan jalan di balik gerbang hitam menuju pekarangan rumah
-		Vector3(26.0, 0.02, -46.0), Vector3(26.0, 0.02, -49.0), Vector3(26.0, 0.02, -52.0), Vector3(26.0, 0.02, -55.0)
-	], 1.35)
-	LevelPropKit.add_decoy_gate(level_props, Vector3(26.0, 0.02, -43.6), 0.0, 6.2)
-	_decor(LAMP_SCENE, Vector3(27.9, 0.02, -40.2), 180.0)
-
-	# Cobblestone & gerbang hitam solid di Cabang Kanan + kelanjutan jalan terbuka di belakangnya
-	LevelPropKit.add_cobble_path_batch(level_props, [
-		Vector3(32.5, 0.02, -27.5), Vector3(35.8, 0.02, -27.5),
-		Vector3(38.0, 0.02, -44.5), Vector3(38.0, 0.02, -47.2),
-		Vector3(38.0, 0.02, -51.5), Vector3(38.0, 0.02, -54.5), Vector3(38.0, 0.02, -57.5)
-	], 1.35)
-	LevelPropKit.add_decoy_gate(level_props, Vector3(38.0, 0.02, -49.1), 0.0, 7.6)
-
-	# --- 4. DEKORASI RAME, POHON CEMARA PUFFY, & RUMPUT BERGOYANG ANGIN ---
-	for lp in [
-		Vector3(-3.3, 0.05, 2.0), Vector3(3.3, 0.05, -12.5), Vector3(18.0, 0.05, -15.2),
-		Vector3(29.2, 0.05, -22.2), Vector3(15.2, 0.05, -33.5), Vector3(8.7, 0.05, -50.0),
-		Vector3(0.65, 0.05, -60.5), Vector3(40.3, 0.02, -30.9)
-	]:
-		_decor(LAMP_SCENE, lp, 0.0)
-
-	# Kotak surat di (8, -15.2) & lajur barat (18, -25.15) kini trap; sisanya dekorasi identik
-	# (yang di lajur x=12 sengaja kembar dengan trap: kebohongannya tetap jalan)
-	_decor(MAILBOX_SCENE, Vector3(-3.3, 0.05, 6.5), -90.0)
-	_decor(MAILBOX_SCENE, Vector3(15.2, 0.05, -47.8), 90.0)
-
-	# Tahap A+: kembaran dekorasi trap baru (kebohongannya tetap jalan): kardus yang memang kardus,
-	# tumpukan daun yang memang daun, pagar kayu tanpa anjing
-	_decor(BOX_SCENE, Vector3(-2.95, 0.05, 7.4), 12.0)
-	_decor(BOX_SCENE, Vector3(8.85, 0.05, -31.4), 80.0)
-	_decor(BOX_SCENE, Vector3(29.2, 0.05, -17.2), -20.0)
-	_decor(LEAF_GOT_SCENE, Vector3(-3.25, 0.05, -5.4), 0.0)
-	_decor(LEAF_GOT_SCENE, Vector3(15.25, 0.05, -36.2), 40.0)
-	_decor(LEAF_GOT_SCENE, Vector3(0.65, 0.05, -58.8), 110.0)
-	_decor(DOG_FENCE_SCENE, Vector3(24.0, 0.05, -14.9), 180.0)
-	_decor(MAILBOX_SCENE, Vector3(7.35, 0.05, -63.5), 90.0)
-
-	# Bangku taman berdiri bersih di tepi trotoar/plaza
-	LevelPropKit.add_bench(level_props, Vector3(-3.15, 0.05, -18.5), 90.0)
-	LevelPropKit.add_bench(level_props, Vector3(40.1, 0.02, -41.5), -90.0)
-	LevelPropKit.add_bench(level_props, Vector3(0.75, 0.05, -66.0), 90.0)
-
-	# Pohon cemara berlapis dekorasi di halaman rumput luar pagar
-	for tp in [
-		Vector3(-8.2, 0, 3.5), Vector3(-8.2, 0, -15.5), Vector3(8.2, 0, -5.5),
-		Vector3(19.0, 0, -9.8), Vector3(34.2, 0, -15.0), Vector3(45.5, 0, -30.5),
-		Vector3(45.5, 0, -44.5), Vector3(3.2, 0, -36.0), Vector3(3.2, 0, -45.5),
-		Vector3(-4.2, 0, -58.0), Vector3(-4.2, 0, -67.0), Vector3(12.2, 0, -65.5)
-	]:
-		LevelPropKit.add_tree(level_props, tp, 1.0)
-
-	# Kelompok helai rumput 3D bergoyang angin & bunga (MultiMeshInstance3D: sangat hemat draw calls!)
-	LevelPropKit.add_grass_tufts_batch(level_props, [
-		Vector3(-3.3, 0.05, 6.4), Vector3(3.3, 0.05, 5.5), Vector3(-3.3, 0.05, -3.5),
-		Vector3(3.3, 0.05, -8.5), Vector3(-3.3, 0.05, -15.2), Vector3(6.5, 0.05, -15.3),
-		Vector3(2.0, 0.05, -21.8), Vector3(23.2, 0.05, -15.3), Vector3(29.3, 0.05, -17.5),
-		Vector3(24.0, 0.02, -32.2), Vector3(28.0, 0.02, -34.5), Vector3(24.0, 0.02, -37.5),
-		Vector3(28.0, 0.02, -40.8), Vector3(24.0, 0.02, -42.5),
-		Vector3(35.5, 0.02, -31.2), Vector3(40.4, 0.02, -42.6), Vector3(8.7, 0.05, -31.0),
-		Vector3(15.3, 0.05, -36.5), Vector3(8.7, 0.05, -44.0), Vector3(15.3, 0.05, -55.5),
-		Vector3(0.65, 0.05, -54.5), Vector3(7.4, 0.05, -61.2), Vector3(0.65, 0.05, -68.0),
-		Vector3(7.4, 0.05, -68.0), Vector3(-3.3, 0.05, 0.8), Vector3(3.3, 0.05, -1.8),
-		Vector3(11.5, 0.05, -15.3), Vector3(16.0, 0.05, -21.8)
-	], 1.1)
-
-	LevelPropKit.add_flowers_batch(level_props, [
-		Vector3(-3.3, 0.05, 3.8), Vector3(3.3, 0.05, -10.5), Vector3(21.5, 0.05, -15.2),
-		Vector3(24.2, 0.02, -35.8), Vector3(27.8, 0.02, -33.2), Vector3(27.8, 0.02, -42.0),
-		Vector3(40.2, 0.02, -32.2), Vector3(35.8, 0.02, -42.5), Vector3(15.2, 0.05, -50.0),
-		Vector3(0.65, 0.05, -67.5), Vector3(7.35, 0.05, -66.5)
-	])
-
-	# Deretan rumah mewah bertekstur plester
-	LevelPropKit.add_mansion(level_props, Vector3(-15.5, 0, -5.0), Color(0.86, 0.8, 0.7), Color(0.74, 0.34, 0.24))
-	LevelPropKit.add_mansion(level_props, Vector3(15.5, 0, -2.0), Color(0.78, 0.82, 0.82), Color(0.35, 0.38, 0.42))
-	LevelPropKit.add_mansion(level_props, Vector3(-11.5, 0, -36.0), Color(0.86, 0.79, 0.68), Color(0.74, 0.36, 0.24))
-	LevelPropKit.add_mansion(level_props, Vector3(52.0, 0, -38.0), Color(0.84, 0.78, 0.75), Color(0.38, 0.4, 0.46))
-	LevelPropKit.add_mansion(level_props, Vector3(25.5, 0, -68.5), Color(0.86, 0.81, 0.71), Color(0.74, 0.34, 0.24))
+## Material blockout: warna polos + kisi 1 m tipis (triplanar dunia) agar skala & jarak terbaca
+func _blockout_mat(col: Color, rough: float = 0.85) -> StandardMaterial3D:
+	if _grid_tex == null:
+		var sz := 64
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var line := x < 2 or y < 2
+				var half := x == sz / 2 or y == sz / 2
+				var v := 0.78 if line else (0.92 if half else 1.0)
+				img.set_pixel(x, y, Color(v, v, v))
+		img.generate_mipmaps()
+		_grid_tex = ImageTexture.create_from_image(img)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.albedo_texture = _grid_tex
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE
+	m.roughness = rough
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
 
 
-## Visual §6 khusus Zone 1 (tanpa menyentuh Environment bersama menu/Zone 2):
-## - ReflectionProbe statis (UPDATE_ONCE, box projection) per ruas jalan: cat mobil, kaca, dan genangan
-##   memantulkan rumah/pagar/langit sore, bukan hanya langit. Murah di Iris Xe (dirender sekali).
-## - HIGH (GPU NVIDIA) saja: volumetric fog hangat tipis + SSR. FALLBACK tetap kabut eksponensial + sun scatter.
+func _box(pos: Vector3, size: Vector3, mat: Material, climbable: bool = false, parent: Node3D = null) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = size
+	cs.shape = sh
+	body.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	body.add_child(mi)
+	(parent if parent != null else level_props).add_child(body)
+	body.position = pos
+	if climbable:
+		body.add_to_group("climbable")
+	return body
+
+
+## Kurangi persegi b dari a (x0, x1, z0, z1): hasil 0–4 persegi
+static func _rect_sub(a: Array, b: Array) -> Array:
+	if b[0] >= a[1] or b[1] <= a[0] or b[2] >= a[3] or b[3] <= a[2]:
+		return [a]
+	var out: Array = []
+	if b[0] > a[0]:
+		out.append([a[0], b[0], a[2], a[3]])
+	if b[1] < a[1]:
+		out.append([b[1], a[1], a[2], a[3]])
+	var x0: float = maxf(a[0], b[0])
+	var x1: float = minf(a[1], b[1])
+	if b[2] > a[2]:
+		out.append([x0, x1, a[2], b[2]])
+	if b[3] < a[3]:
+		out.append([x0, x1, b[3], a[3]])
+	return out
+
+
+func _build_zone_1_blockout() -> void:
+	var wall_mat := _blockout_mat(COL_WALL)
+	# Dinding: pita setebal WALL_T di keempat sisi tiap lantai, dikurangi semua lantai (tanpa celah)
+	var walls: Array = []
+	for f in FLOORS:
+		var x0: float = f[0]
+		var x1: float = f[1]
+		var z0: float = f[2]
+		var z1: float = f[3]
+		for band in [[x0 - WALL_T, x1 + WALL_T, z0 - WALL_T, z0], [x0 - WALL_T, x1 + WALL_T, z1, z1 + WALL_T],
+				[x0 - WALL_T, x0, z0, z1], [x1, x1 + WALL_T, z0, z1]]:
+			var pieces: Array = [band]
+			for g in FLOORS:
+				var nxt: Array = []
+				for pc in pieces:
+					nxt.append_array(_rect_sub(pc, g))
+				pieces = nxt
+			walls.append_array(pieces)
+	for w in walls:
+		var sx: float = w[1] - w[0]
+		var sz: float = w[3] - w[2]
+		if sx < 0.05 or sz < 0.05:
+			continue
+		_box(Vector3((w[0] + w[1]) * 0.5, WALL_H * 0.5, (w[2] + w[3]) * 0.5), Vector3(sx, WALL_H, sz), wall_mat)
+
+	# --- objek fungsional
+	# Mobil loncat (E: kap → atap → atap berikutnya). Seg1: satu mobil tutorial, ikan di atap.
+	_car(Vector3(1.5, 0.0, 2.6))
+	# Seg5: tiga mobil berjejer menempel dinding timur = jalur aman terlihat di atas got + Sandal Emak
+	for cz in [-48.6, -53.4, -58.2]:
+		_car(Vector3(7.3, 0.0, cz))
+	# Kardus panjat: tumpukan menutup Seg2 (setinggi 1,4 m), satu kardus pijakan di depan
+	_box_stack(Vector3(14.1, 0.0, -18.4), 4.8)
+	# Pagar tembok panjat melintang Seg3 (1,6 m) sebelum lorong Si Manis
+	var cw := _blockout_mat(COL_CLIMB_WALL, 0.8)
+	var fence := _box(Vector3(19.8, 0.8, -33.0), Vector3(4.4, 1.6, 0.4), cw, true)
+	# lis gelap di puncak (visual saja) = tanda "bisa dipanjat", beda dari tembok 3 m
+	var lis := MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(4.42, 0.08, 0.44)
+	lis.mesh = lm
+	lis.material_override = _blockout_mat(COL_CLIMB_WALL.darkened(0.4))
+	lis.position = Vector3(0, 0.77, 0)
+	fence.add_child(lis)
+	# Celah gerobak Seg6: gerobak 1,7 m menutup lorong, sisa celah 0,6 m di sisi selatan
+	var cart := _blockout_mat(COL_CART, 0.8)
+	_box(Vector3(1.4, 0.95, -63.9), Vector3(1.6, 1.3, 3.8), cart)
+	_box(Vector3(1.4, 1.75, -63.9), Vector3(1.9, 0.1, 4.0), _blockout_mat(COL_CART.darkened(0.3)))
+	for wz in [-62.6, -65.2]:
+		_box(Vector3(1.4, 0.2, wz), Vector3(1.7, 0.4, 0.4), _blockout_mat(Color(0.2, 0.2, 0.22)))
+
+	# --- dekor pasif kembar trap (kebohongan tetap jalan), tanpa dekor final
+	_decor(LAMP_SCENE, Vector3(2.45, 0.02, -5.5), 90.0)
+	_decor(LAMP_SCENE, Vector3(17.75, 0.02, -24.5), -90.0)
+	_decor(MAILBOX_SCENE, Vector3(-2.45, 0.02, 6.4), -90.0)
+	_decor(LEAF_GOT_SCENE, Vector3(5.0, 0.02, -60.6), 30.0)
+
+
+## Mobil blockout: badan bawah (kap & bagasi 0,75 m) dan kabin (atap 1,35 m) = dua permukaan climbable
+func _car(pos: Vector3) -> void:
+	var body_mat := _blockout_mat(COL_CAR, 0.55)
+	var cab_mat := _blockout_mat(COL_CAR.darkened(0.25), 0.5)
+	_box(pos + Vector3(0, 0.45, 0), Vector3(1.8, 0.6, 4.0), body_mat, true)
+	_box(pos + Vector3(0, 1.05, 0.15), Vector3(1.6, 0.6, 2.0), cab_mat, true)
+	for wx in [-0.8, 0.8]:
+		for wz in [-1.3, 1.3]:
+			_box(pos + Vector3(wx, 0.08, wz), Vector3(0.22, 0.16, 0.6), _blockout_mat(Color(0.12, 0.12, 0.13)))
+
+
+## Kardus bertumpuk melintang lorong (dua lapis × 0,7 m) + kardus pijakan 0,6 m di sisi datang (−X)
+func _box_stack(center: Vector3, width: float) -> void:
+	var n := int(round(width / 1.2))
+	var w := width / float(n)
+	for i in range(n):
+		var z := center.z - width * 0.5 + w * (float(i) + 0.5)
+		var c := COL_BOX.lightened(0.06 * float(i % 2))
+		# collider rapat tanpa celah (sinar panjat & kapsul kucing tidak lolos di sela kardus)
+		_box(Vector3(center.x, 0.35, z), Vector3(1.0, 0.7, w), _blockout_mat(c), true)
+		_box(Vector3(center.x + 0.05 * float((i % 3) - 1), 1.05, z), Vector3(0.9, 0.7, w), _blockout_mat(c.darkened(0.08)), true)
+	_box(Vector3(center.x - 1.0, 0.3, center.z + width * 0.5 - 0.9), Vector3(0.8, 0.6, 0.8), _blockout_mat(COL_BOX.darkened(0.12)), true)
+
+
+## Look Zone 1 (tanpa menyentuh Environment bersama menu/Zone 2). HIGH (GPU NVIDIA) saja:
+## volumetric fog hangat tipis + SSR. FALLBACK tetap kabut eksponensial + sun scatter.
 func _apply_zone_1_look() -> void:
 	var env := ($WorldEnvironment as WorldEnvironment).environment.duplicate() as Environment
 	if QualityPreset.detect() == QualityPreset.Preset.HIGH:
@@ -326,49 +285,6 @@ func _apply_zone_1_look() -> void:
 		env.ssr_fade_in = 0.15
 		env.ssr_fade_out = 2.0
 	($WorldEnvironment as WorldEnvironment).environment = env
-	for r in [
-		[Vector3(0.0, 2.5, -6.0), Vector3(9.0, 6.0, 30.0)],     # Seg1
-		[Vector3(15.8, 2.5, -18.5), Vector3(28.0, 6.0, 9.0)],   # Seg2
-		[Vector3(18.0, 2.5, -27.5), Vector3(20.0, 6.0, 8.0)],   # plaza + lajur barat
-		[Vector3(12.0, 2.5, -44.0), Vector3(9.0, 6.0, 28.0)],   # Seg3
-		[Vector3(4.0, 2.5, -62.0), Vector3(10.0, 6.0, 16.0)],   # Seg4 + gerbang
-	]:
-		var probe := ReflectionProbe.new()
-		probe.update_mode = ReflectionProbe.UPDATE_ONCE
-		probe.box_projection = true
-		probe.size = r[1]
-		probe.position = r[0]
-		probe.max_distance = 60.0
-		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
-		probe.blend_distance = 1.5
-		probe.mesh_lod_threshold = 4.0
-		level_props.add_child(probe)
-
-
-func _build_zone_1_nature() -> void:
-	# Dekorasi alam otomatis (tanpa collision): bunga & rumput di kaki pagar semak,
-	# rumput halaman, batu kecil, daun gugur, dan pohon latar di balik pagar.
-	# Area trap & checkpoint otomatis dikosongkan supaya tanda bahaya tetap terlihat.
-	NatureScatter.scatter(self, level_props, {
-		"seed": 101,
-		"bounds": Rect2(Vector2(-16.0, -78.0), Vector2(68.0, 92.0)),
-		"spawn": spawn_point.global_position,
-		"lawn_density": 0.16,
-		"lawn_far_density": 0.05,
-		"lawn_band": 24,
-		"verge_density": 0.06,
-		"verge_on_floor": true,
-		"verge_floor_max": 0.3,
-		"verge_max": 0.6,
-		"rock_density": 0.002,
-		"far_tree_count": 34,
-		"far_tree_min_band": 10,
-		"far_tree_max_band": 60,
-		"falling_leaf_emitters": 8,
-		"trap_clear_radius": 2.0,
-		# rumput botak halaman anjing rantai: lingkaran jangkauan bebas rumput 3D
-		"extra_clear_circles": [Vector3(38.3, 4.75, -36.8)],
-	})
 
 
 func _unhandled_input(event: InputEvent) -> void:

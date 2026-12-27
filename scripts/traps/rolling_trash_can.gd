@@ -7,7 +7,7 @@ enum State { IDLE, WINDUP, ROLLING, REST, COOLDOWN }
 ## Tahap A: 2.0 → 1.2 dtk tong menghilang sebelum muncul & siap lagi
 @export var reset_delay: float = 1.2
 ## Recovery palsu: setelah menggelinding, tong berhenti rebah seolah selesai, lalu mengintip-goyang
-## (tell khas yang sama, 0.45 dtk) dan menggelinding balik ke posisi awal
+## (tell khas yang sama, ≥ 0,7 dtk) dan menggelinding balik ke posisi awal
 @export var roll_back: bool = false
 @export var fake_rest_time: float = 0.5
 @export var roll_back_radius: float = 7.0
@@ -88,13 +88,13 @@ func _fake_rest() -> void:
 	if not _player_near():
 		_enter_cooldown()
 		return
-	# Tell susulan khas tong: tutup mengintip + bergoyang + decit (0.45 dtk)
+	# Tell susulan khas tong: tutup mengintip + bergoyang + decit (≥ 0,7 dtk)
 	TrapRhythm.notify_tell(self, can_carrier.global_position)
 	AudioManager.play("creak", -10.0, 1.4)
 	var lid0 := lid_mesh.position
 	var tw := create_tween()
-	tw.tween_property(lid_mesh, "position:y", lid0.y + 0.12, 0.08)
-	for i in 3:
+	tw.tween_property(lid_mesh, "position:y", lid0.y + 0.12, 0.1)
+	for i in 5:
 		tw.tween_property(spin_pivot, "rotation:y", spin_pivot.rotation.y + 0.25, 0.06)
 		tw.tween_property(spin_pivot, "rotation:y", spin_pivot.rotation.y - 0.25, 0.06)
 	tw.tween_property(lid_mesh, "position:y", lid0.y, 0.05)
@@ -212,7 +212,7 @@ func _is_player(body: Node3D) -> bool:
 	return body != null and (body.is_in_group("player") or body.name == "PlayerCat")
 
 
-## Wind-up 0.45 dtk: tutup terangkat mengintip, tong bergoyang (tell khas benda), lalu menggelinding
+## Wind-up ≥ 0,7 dtk: tutup terangkat mengintip, tong bergoyang (tell khas benda), lalu menggelinding
 func _windup_then_roll(body: Node3D) -> void:
 	_state = State.WINDUP
 	# Kombo (kecuali dipancing meong = pilihan pemain): tunggu jeda setelah commit trap lain
@@ -224,8 +224,8 @@ func _windup_then_roll(body: Node3D) -> void:
 	TrapRhythm.notify_tell(self, global_position)
 	AudioManager.play("creak", -10.0, 1.4)
 	var tw := create_tween()
-	tw.tween_property(lid_mesh, "position:y", 1.2, 0.08)
-	for i in 3:
+	tw.tween_property(lid_mesh, "position:y", 1.2, 0.1)
+	for i in 5:
 		tw.tween_property(tip_pivot, "rotation:z", 0.12, 0.06)
 		tw.tween_property(tip_pivot, "rotation:z", -0.12, 0.06)
 	tw.tween_property(tip_pivot, "rotation:z", 0.0, 0.05)

@@ -3,7 +3,7 @@ extends Control
 ## Lingkaran skill HUD (Tahap A+): ikon unik digambar prosedural, cooldown radial, denyut lembut saat siap.
 ## Tanpa teks panjang: hanya huruf tombol kecil di bawah lingkaran.
 
-enum Kind { POUNCE, MEOW }
+enum Kind { SPRINT, MEOW }
 
 const RADIUS: float = 30.0
 const INK := Color(1.0, 0.94, 0.78)
@@ -12,10 +12,12 @@ const FACE := Color(0.30, 0.17, 0.08, 0.86)
 const FACE_DIM := Color(0.16, 0.15, 0.14, 0.86)
 const RIM := Color(0.98, 0.78, 0.42)
 
-var kind: Kind = Kind.POUNCE
+var kind: Kind = Kind.SPRINT
 var key_text: String = ""
-## 0 = siap, 1 = baru dipakai
+## 0 = siap, 1 = baru dipakai (SPRINT: bagian stamina yang terpakai)
 var cd_frac: float = 0.0
+## SPRINT: stamina habis, terkunci sampai 25%
+var locked: bool = false
 
 var _t: float = 0.0
 var _ready_flash: float = 0.0
@@ -43,22 +45,23 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var c := Vector2(size.x * 0.5, RADIUS + 8.0)
-	var ready := cd_frac <= 0.0
+	var ready := (not locked) if kind == Kind.SPRINT else cd_frac <= 0.0
+	var full := cd_frac <= 0.0
 	# Denyut lembut saat siap (napas 1,1 Hz) + kilat singkat ketika baru siap
 	var breath := 0.5 + 0.5 * sin(_t * TAU * 0.55)
-	var r := RADIUS * (1.0 + (0.035 * breath if ready else 0.0) + 0.08 * _ready_flash)
-	if ready:
+	var r := RADIUS * (1.0 + (0.035 * breath if full else 0.0) + 0.08 * _ready_flash)
+	if full:
 		var glow := RIM
 		glow.a = 0.16 + 0.18 * breath + 0.5 * _ready_flash
 		draw_circle(c, r + 5.0, glow)
 	draw_circle(c, r + 2.5, Color(0.08, 0.04, 0.02, 0.75))
 	draw_circle(c, r, FACE if ready else FACE_DIM)
 	var ink := INK if ready else INK_DIM
-	if kind == Kind.POUNCE:
-		_draw_claw(c, r, ink)
+	if kind == Kind.SPRINT:
+		_draw_dash(c, r, ink)
 	else:
 		_draw_wave(c, r, ink)
-	if not ready:
+	if not full:
 		# Sisa cooldown: sektor gelap menyusut searah jarum jam dari atas
 		var pts := PackedVector2Array([c])
 		var steps := 40
@@ -82,25 +85,16 @@ func _draw() -> void:
 		draw_string(font, pos, key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 
 
-## Tiga goresan cakar miring yang meruncing di kedua ujung (Terkam): "///" robek, beda dari gelombang
-func _draw_claw(c: Vector2, r: float, ink: Color) -> void:
-	var dir := Vector2(-0.5, 1.0).normalized()      # dari kanan-atas ke kiri-bawah
-	var nrm := Vector2(dir.y, -dir.x)
+## Sprint: tiga garis laju + chevron ganda ">>" (beda bentuk dari gelombang Meong)
+func _draw_dash(c: Vector2, r: float, ink: Color) -> void:
 	for i in range(3):
-		var center := c + nrm * (float(i) - 1.0) * r * 0.36 + Vector2(0, (float(i) - 1.0) * -r * 0.06)
-		var length := r * (1.15 if i == 1 else 0.95)
-		var left := PackedVector2Array()
-		var right := PackedVector2Array()
-		var n := 10
-		for k in range(n + 1):
-			var t := float(k) / float(n)
-			var p := center + dir * (t - 0.5) * length + nrm * sin(t * PI) * r * 0.06
-			var w := r * 0.11 * sin(t * PI) + 0.6
-			left.append(p + nrm * w)
-			right.append(p - nrm * w)
-		right.reverse()
-		left.append_array(right)
-		draw_colored_polygon(left, ink)
+		var y := (float(i) - 1.0) * r * 0.3
+		var x0 := c.x - r * (0.62 - 0.1 * absf(float(i) - 1.0))
+		draw_line(Vector2(x0, c.y + y), Vector2(c.x - r * 0.18, c.y + y), ink, 3.0 - absf(float(i) - 1.0), true)
+	for k in range(2):
+		var x := c.x - r * 0.06 + float(k) * r * 0.3
+		var pts := PackedVector2Array([Vector2(x, c.y - r * 0.38), Vector2(x + r * 0.3, c.y), Vector2(x, c.y + r * 0.38)])
+		draw_polyline(pts, ink, 4.0, true)
 
 
 ## Mulut kecil + tiga gelombang suara (Meong)

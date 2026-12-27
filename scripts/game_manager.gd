@@ -35,12 +35,13 @@ func _setup_input_map() -> void:
 	_register_key_action("move_forward", [KEY_W, KEY_UP])
 	_register_key_action("move_back", [KEY_S, KEY_DOWN])
 	_register_key_action("jump", [KEY_SPACE])
-	# Skill kucing: Terkam (dash) = Shift, Meong Pancingan = F (Q/E sudah dipakai putar kamera)
-	_register_key_action("pounce", [KEY_SHIFT])
+	# Skill kucing: Sprint (tahan, stamina) = Shift, Meong Pancingan = F, panjat/loncat = E
+	_register_key_action("sprint", [KEY_SHIFT])
 	_register_key_action("meow", [KEY_F])
+	_register_key_action("interact", [KEY_E])
 	_register_key_action("pause_menu", [KEY_ESCAPE])
 
-	# Gamepad: stik kiri + d-pad untuk gerak, A lompat, X/RB terkam, Start menu
+	# Gamepad: stik kiri + d-pad untuk gerak, A lompat, X/RB sprint, B panjat, Start menu
 	_register_axis("move_left", JOY_AXIS_LEFT_X, -1.0)
 	_register_axis("move_right", JOY_AXIS_LEFT_X, 1.0)
 	_register_axis("move_forward", JOY_AXIS_LEFT_Y, -1.0)
@@ -50,7 +51,8 @@ func _setup_input_map() -> void:
 	_register_pad("move_forward", [JOY_BUTTON_DPAD_UP])
 	_register_pad("move_back", [JOY_BUTTON_DPAD_DOWN])
 	_register_pad("jump", [JOY_BUTTON_A])
-	_register_pad("pounce", [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER])
+	_register_pad("sprint", [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER])
+	_register_pad("interact", [JOY_BUTTON_B])
 	_register_pad("meow", [JOY_BUTTON_Y])
 	_register_pad("pause_menu", [JOY_BUTTON_START])
 

@@ -77,6 +77,8 @@ var _model_mode := false
 var _model_pitch: Node3D
 var _anim_tree: AnimationTree
 var _pose: SkeletonModifier3D
+## Lidah menjulur saat stamina sprint ≤ 15% (visual saja), ikut tulang rahang
+var _tongue: Node3D
 var _bell_mount: Node3D
 var _bell_hang: Node3D
 var _air := 0.0
@@ -618,7 +620,8 @@ func _animate(delta: float) -> void:
 		var ear := _ears[i]
 		var r: Vector3 = ear.get_meta("rest")
 		var tw := sin(_twitch * PI) * 0.35 if i == _twitch_side else 0.0
-		var back_amt := _dead * 0.75 + (0.18 if (not on_floor and vel.y < -1.0) else 0.0)
+		var back_amt := _dead * 0.75 + (0.18 if (not on_floor and vel.y < -1.0) else 0.0) \
+			+ (float(_player.get("fatigue_ears")) * 0.5 if _player != null else 0.0)
 		ear.rotation = Vector3(r.x + back_amt, r.y, r.z + (tw if i == 0 else -tw))
 
 	# ---- kedip mata; mata terpejam saat mati, menyipit senang saat duduk menang
@@ -856,6 +859,32 @@ func _build_model() -> void:
 			_bell_mount.add_child(_bell_hang)
 			var bell := _add(_bell_hang, "Bell", null, Vector3(0, -0.026, 0))
 			_add_bell_parts(bell)
+		# ---- lidah (tersembunyi; menjulur saat sangat lelah)
+		if skel.find_bone("Jaw") >= 0 and get_parent() is CharacterBody3D:
+			var jatt := BoneAttachment3D.new()
+			jatt.name = "JawTongue"
+			jatt.bone_name = "Jaw"
+			skel.add_child(jatt)
+			var ji := skel.find_bone("Jaw")
+			_tongue = Node3D.new()
+			_tongue.name = "Tongue"
+			_tongue.transform = skel.get_bone_global_rest(ji).affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.214, 0.232))
+			jatt.add_child(_tongue)
+			var tmi := MeshInstance3D.new()
+			var cm := CapsuleMesh.new()
+			cm.radius = 0.011
+			cm.height = 0.05
+			cm.radial_segments = 10
+			cm.rings = 3
+			tmi.mesh = cm
+			tmi.material_override = _std("tongue", Color(0.86, 0.36, 0.42), 0.45)
+			tmi.rotation = Vector3(deg_to_rad(118.0), 0.0, 0.0)
+			tmi.position = Vector3(0.0, -0.01, 0.014)
+			tmi.scale = Vector3(1.5, 1.0, 0.55)
+			tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_tongue.add_child(tmi)
+			_tongue.scale = Vector3.ONE * 0.001
+			_tongue.visible = false
 	model.set_meta("cat_gen", true)
 
 
@@ -944,7 +973,18 @@ func _animate_model(delta: float) -> void:
 			_pose.set("tail_yaw", _tail_pivot.rotation.y * 0.55 * (1.0 - _sit * 0.4))
 			_pose.set("tail_lift", clampf(0.3 - _tail_pivot.rotation.x, -0.2, 0.8) * 0.7 * (1.0 - _sit) + PROUD_TAIL * (1.0 - _sit) * (1.0 - _dead) + _dead * 0.4)
 		var startle: float = float(_player.get("startle_amt")) if _player != null else 0.0
-		_pose.set("ear_back", maxf(maxf(_dead, startle * 0.9), 0.25 if (not on_floor and vel.y < -1.0) else 0.0))
+		# kelelahan sprint (player_cat.gd): telinga turun ≤ 30%, rahang terengah, lidah ≤ 15%
+		var f_ears: float = float(_player.get("fatigue_ears")) if _player != null else 0.0
+		var f_pant: float = float(_player.get("fatigue_pant")) if _player != null else 0.0
+		var f_tongue: float = float(_player.get("fatigue_tongue")) if _player != null else 0.0
+		f_ears *= 1.0 - _dead
+		f_tongue *= 1.0 - _dead
+		_pose.set("ear_back", maxf(maxf(maxf(_dead, startle * 0.9), 0.25 if (not on_floor and vel.y < -1.0) else 0.0), f_ears * 0.6))
+		_pose.set("pant", (0.2 * f_tongue + 0.07 * f_pant * (0.5 + 0.5 * sin(_t * 15.0))) * (1.0 - _dead))
+		if _tongue != null:
+			var tg := f_tongue * (0.92 + 0.08 * sin(_t * 15.0))
+			_tongue.visible = tg > 0.02
+			_tongue.scale = Vector3.ONE * maxf(tg, 0.001)
 
 	# lonceng: menggantung mengikuti gravitasi + ayunan pegas dari percepatan badan
 	if _bell_hang != null:

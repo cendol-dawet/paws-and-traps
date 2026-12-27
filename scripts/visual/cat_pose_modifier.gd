@@ -16,6 +16,7 @@ var lick := 0.0           # jilat kaki depan kanan
 var scratch := 0.0        # garuk telinga kiri dengan kaki belakang kiri
 var yawn := 0.0           # menguap
 var act_t := 0.0          # detik sejak aksi mulai
+var pant := 0.0           # rad, rahang terbuka terengah (kelelahan sprint, ditulis cat_rig.gd)
 
 var _bones: Dictionary = {}
 
@@ -78,6 +79,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var open := sin(clampf(act_t / 1.5, 0.0, 1.0) * PI)
 		hp += 0.55 * yawn * open
 		_rotate_global(sk, _bones.get("Jaw", -1), Quaternion(Vector3.RIGHT, 0.95 * yawn * open))
+	if pant > 0.001 and yawn < 0.05:
+		_rotate_global(sk, _bones.get("Jaw", -1), Quaternion(Vector3.RIGHT, pant))
 	# kepala: putaran dibagi ke leher & kepala supaya lehernya ikut, bukan kepala patah
 	var q_head := Quaternion(Vector3.UP, hy) * Quaternion(Vector3.RIGHT, -hp) * Quaternion(Vector3.BACK, hr)
 	var q_half := Quaternion.IDENTITY.slerp(q_head, 0.35)
