@@ -14,8 +14,8 @@ extends CharacterBody3D
 @export var rotation_speed: float = 18.0
 @export var camera_follow_speed: float = 12.0
 @export var pivot_height: float = 0.45
-@export var spring_length: float = 3.2
-@export var default_pitch_deg: float = -14.0
+@export var spring_length: float = 2.7
+@export var default_pitch_deg: float = -12.0
 @export var mouse_sensitivity: float = 0.22
 @export var key_turn_speed: float = 115.0
 @export var pad_turn_speed: float = 150.0
@@ -46,7 +46,7 @@ const POUNCE_FOV_TIME: float = 0.12
 const LOOKAHEAD_SETTLE: float = 0.35
 const VERT_SETTLE: float = 0.25
 const VERT_FOLLOW: float = 0.6
-const IDLE_CAM_LEN: float = 2.7
+const IDLE_CAM_LEN: float = 2.3
 const IDLE_CAM_IN: float = 1.5
 const IDLE_CAM_OUT: float = 0.15
 const IDLE_ORBIT_DEG: float = 8.0
@@ -272,7 +272,7 @@ func snap_camera() -> void:
 		camera_3d.position = Vector3.ZERO
 		camera_3d.rotation = Vector3.ZERO
 		camera_3d.h_offset = 0.0
-		camera_3d.v_offset = 0.22
+		camera_3d.v_offset = 0.28
 
 
 ## Trap memberi tahu siapa pembunuhnya sebelum hit_by_trap (untuk kill cam)
@@ -1357,10 +1357,10 @@ func _update_camera(delta: float) -> void:
 		var decay := _shake_time / _shake_duration
 		var amp := _shake_intensity * decay
 		camera_3d.h_offset = randf_range(-amp, amp)
-		camera_3d.v_offset = 0.22 + randf_range(-amp, amp)
+		camera_3d.v_offset = 0.28 + randf_range(-amp, amp)
 	else:
 		camera_3d.h_offset = 0.0
-		camera_3d.v_offset = 0.22
+		camera_3d.v_offset = 0.28
 	# Offset bahu dibuang: kamera di tengah menjaga presisi lompat ke atap/kap mobil sempit.
 
 	_update_occluders(delta)
