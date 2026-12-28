@@ -43,7 +43,15 @@ const GAMEPLAY_SCALE := 1.2
 const PROUD_HEAD := 0.10             # dagu sedikit terangkat: postur tegak percaya diri
 const PROUD_TAIL := 0.35             # ekor plume dibawa lebih tinggi
 const LEAP_T := 0.19                 # detik di klip Run saat kaki paling terentang
-const LOCO_POINTS := {"Idle": 0.0, "Walk": 0.7, "Trot": 2.0, "Run": 4.0}
+## Titik blend dalam m/s game: jalan 3,8 = Trot (diagonal), sprint 5,2 = Run (gallop)
+const LOCO_POINTS := {"Idle": 0.0, "Walk": 1.0, "Trot": 3.8, "Run": 5.2}
+## Laju telapak saat menapak di klip asli (m/s ruang model, skala 1), diukur dari tulang Front_Paw_L
+const NAT_WALK := 0.148
+const NAT_TROT := 0.40
+const NAT_RUN := 0.745
+## Pembesaran ayun kaki: jalan / sprint (langkah sprint lebih panjang dan terentang)
+const STRIDE_WALK := 1.8
+const STRIDE_RUN := 2.05
 
 static var _meshes: Dictionary = {}
 static var _mats: Dictionary = {}
@@ -87,6 +95,13 @@ var _bell_vel := Vector2.ZERO
 var _prev_root_pos := Vector3.ZERO
 var _prev_root_vel := Vector3.ZERO
 # Idle hidup (Tahap A+): bobot pose jilat / garuk / menguap + waktu aksi
+var _skel: Skeleton3D
+var _paw_f := -1
+var _paw_h := -1
+var _paw_f_up := true
+var _paw_h_up := true
+var _loco_pos := 0.0
+var _was_climbing := false
 var _w_lick := 0.0
 var _w_scratch := 0.0
 var _w_yawn := 0.0
@@ -747,6 +762,29 @@ static func _pose_animation(src: Animation, t: float) -> Animation:
 	return a
 
 
+var _pending_ref: Dictionary = {}
+
+
+## Pose berdiri (Idle t=0) tiap tulang kaki = acuan pembesaran ayun langkah
+func _stride_ref_from(idle: Animation, skels: Array) -> void:
+	_pending_ref = {}
+	if skels.is_empty():
+		return
+	var sk := skels[0] as Skeleton3D
+	for bn in ["Front_Upper_L", "Front_Upper_R", "Hind_Upper_L", "Hind_Upper_R",
+			"Front_Lower_L", "Front_Lower_R", "Hind_Lower_L", "Hind_Lower_R"]:
+		var bi := sk.find_bone(bn)
+		if bi < 0:
+			continue
+		var q := sk.get_bone_rest(bi).basis.get_rotation_quaternion()
+		if idle != null:
+			for i in range(idle.get_track_count()):
+				if idle.track_get_type(i) == Animation.TYPE_ROTATION_3D and String(idle.track_get_path(i)).ends_with(":" + bn):
+					q = idle.rotation_track_interpolate(i, 0.0)
+					break
+		_pending_ref[bn] = q
+
+
 func _build_model() -> void:
 	_clear_generated(self)
 	var ps := load(CAT_MODEL) as PackedScene
@@ -802,6 +840,7 @@ func _build_model() -> void:
 		if not lib.has_animation("Leap") and lib.has_animation("Run"):
 			lib.add_animation("Leap", _pose_animation(lib.get_animation("Run"), LEAP_T))
 		ap.stop()
+		_stride_ref_from(lib.get_animation("Idle") if lib.has_animation("Idle") else null, skels)
 		_anim_tree = AnimationTree.new()
 		_anim_tree.name = "CatAnimTree"
 		var bt := AnimationNodeBlendTree.new()
@@ -842,6 +881,10 @@ func _build_model() -> void:
 		_pose = POSE_MODIFIER.new()
 		_pose.name = "CatPose"
 		skel.add_child(_pose)
+		_pose.set("stride_ref", _pending_ref)
+		_skel = skel
+		_paw_f = skel.find_bone("Front_Paw_L")
+		_paw_h = skel.find_bone("Hind_Paw_L")
 		# ---- lonceng emas di depan-bawah kalung, ikut tulang leher
 		var neck := skel.find_bone("Neck1")
 		if neck >= 0:
@@ -907,20 +950,40 @@ func _animate_model(delta: float) -> void:
 	_sit = move_toward(_sit, sit_target, delta * (2.0 if sit_target > _sit else 10.0))
 	_dead = move_toward(_dead, 1.0 if dead else 0.0, delta * 8.0)
 	_update_idle_weights(delta, idle_pose if idle_sit else 0)
-	var air_target := 1.0 if (dead or not on_floor) else 0.0
+	var climbing: bool = _player != null and _player.get("is_climbing") == true
+	var air_target := 1.0 if (dead or not on_floor or climbing) else 0.0
 	_air = move_toward(_air, air_target, delta * (7.0 if air_target > _air else 9.0))
 	if speed < 0.15 and on_floor and not dead:
 		_idle_time += delta
 	else:
 		_idle_time = 0.0
 
+	var sk_spr: float = float(_player.get("sprint_blend")) if _player != null else 0.0
+	sk_spr *= 1.0 - _dead
 	if _anim_tree != null:
 		var e := _sit * _sit * (3.0 - 2.0 * _sit)
-		_anim_tree.set("parameters/loco/blend_position", speed)
-		# klip berjalan di tempat; laju dipercepat sedikit di kecepatan lari game (5,4 m/s)
-		_anim_tree.set("parameters/speed/scale", lerpf(1.0, 1.75, clampf((speed - 2.0) / 3.4, 0.0, 1.0)))
+		# Gait berpindah halus (±0,18 dtk) Trot → Run; laju klip disetel dari laju telapak klip yang sedang
+		# dominan supaya panjang langkah × irama = laju gerak (telapak menapak, tidak meluncur)
+		_loco_pos = move_toward(_loco_pos, minf(speed, 5.6), delta * (8.0 if speed > _loco_pos else 14.0))
+		_anim_tree.set("parameters/loco/blend_position", _loco_pos)
+		var nat: float
+		if _loco_pos <= 1.0:
+			nat = NAT_WALK
+		elif _loco_pos <= 3.8:
+			nat = lerpf(NAT_WALK, NAT_TROT, (_loco_pos - 1.0) / 2.8)
+		else:
+			nat = lerpf(NAT_TROT, NAT_RUN, clampf((_loco_pos - 3.8) / 1.4, 0.0, 1.0))
+		var amp := lerpf(1.0, STRIDE_WALK, clampf(_loco_pos / 3.8, 0.0, 1.0))
+		amp = lerpf(amp, STRIDE_RUN, clampf((_loco_pos - 3.8) / 1.4, 0.0, 1.0))
+		amp = lerpf(amp, 1.0, maxf(_air, _sit))
+		var sc := MODEL_SCALE * scale.x
+		var ts := clampf(speed / maxf(nat * amp * sc, 0.01), 0.6, 4.0) if speed > 0.2 else 1.0
+		_anim_tree.set("parameters/speed/scale", ts)
 		_anim_tree.set("parameters/air/blend_amount", _air)
 		_anim_tree.set("parameters/sit/blend_amount", e)
+		if _pose != null:
+			_pose.set("stride_amp", amp)
+	_paw_steps(on_floor and not dead and speed > 0.6 and _air < 0.3, sk_spr)
 
 	# squash & stretch pegas (visual saja): mendarat = squash, lepas landas = sedikit stretch
 	if _player != null and not dead:
@@ -929,6 +992,11 @@ func _animate_model(delta: float) -> void:
 		if on_floor and not _prev_floor and _prev_vy < -2.0:
 			_sq = clampf(_prev_vy * 0.022, -0.17, -0.07)
 			_sqv = 0.0
+		# mendarat dari panjat: squash lembut, pegas mengembalikan ke pose jalan/idle
+		if _was_climbing and not climbing:
+			_sq = -0.1
+			_sqv = 0.0
+	_was_climbing = climbing
 	var acc_sq := -170.0 * _sq - 18.0 * _sqv
 	_sqv += acc_sq * delta
 	_sq += _sqv * delta
@@ -942,13 +1010,19 @@ func _animate_model(delta: float) -> void:
 	if _model_pitch != null:
 		var lr: float = float(_player.get("lean_roll")) if _player != null else 0.0
 		var lp: float = float(_player.get("lean_pitch")) if _player != null else 0.0
-		_model_pitch.rotation.x = _body.rotation.x * _air * (1.0 - _dead) + lp * (1.0 - _air) * (1.0 - _sit)
+		# sprint: badan condong ke depan dan sedikit merendah (halus lewat sprint_blend)
+		var pitch_x := _body.rotation.x * _air * (1.0 - _dead) + (lp - 0.085 * sk_spr) * (1.0 - _air) * (1.0 - _sit)
+		var crouch := 0.0
+		if climbing:
+			pitch_x = float(_player.get("climb_pitch"))
+			crouch = float(_player.get("climb_crouch"))
+		_model_pitch.rotation.x = lerpf(_model_pitch.rotation.x, pitch_x, clampf(delta * 18.0, 0.0, 1.0))
 		_model_pitch.rotation.z = lr * (1.0 - _dead) * (1.0 - _sit)
 		if not _menu_mode:
 			var puff: float = float(_player.get("startle_amt")) if _player != null else 0.0
 			var f := 1.0 + _sq
 			_model_pitch.scale = Vector3(1.0 - 0.45 * _sq + 0.06 * puff, f + 0.05 * puff, 1.0 - 0.15 * _sq)
-			_model_pitch.position.y = MODEL_PITCH_H * MODEL_SCALE * f
+			_model_pitch.position.y = MODEL_PITCH_H * MODEL_SCALE * f - 0.03 * sk_spr * (1.0 - _air) - 0.07 * crouch
 
 	# kepala: menoleh pelan saat diam lama; menoleh netral ke sumber bahaya/umpan (player_cat.gd)
 	var lw := 0.0
@@ -966,12 +1040,25 @@ func _animate_model(delta: float) -> void:
 		_pose.set("yawn", _w_yawn)
 		_pose.set("act_t", _act_t)
 		if _head != null:
-			_pose.set("head_pitch", _head.rotation.x * 0.6 + lpitch + PROUD_HEAD * (1.0 - _dead) * (1.0 - _air * 0.5))
+			var ch: float = float(_player.get("climb_head")) if (_player != null and climbing) else 0.0
+			_pose.set("head_pitch", _head.rotation.x * 0.6 + lpitch + PROUD_HEAD * (1.0 - _dead) * (1.0 - _air * 0.5) - 0.06 * sk_spr + ch)
 			_pose.set("head_yaw", _head.rotation.y)
 			_pose.set("head_roll", -_head.rotation.z)
 		if _tail_pivot != null:
-			_pose.set("tail_yaw", _tail_pivot.rotation.y * 0.55 * (1.0 - _sit * 0.4))
-			_pose.set("tail_lift", clampf(0.3 - _tail_pivot.rotation.x, -0.2, 0.8) * 0.7 * (1.0 - _sit) + PROUD_TAIL * (1.0 - _sit) * (1.0 - _dead) + _dead * 0.4)
+			# sprint: ekor rendah lurus ke belakang, mengalir (gelombang kecil), bukan dikibas
+			var ty := _tail_pivot.rotation.y * 0.55 * (1.0 - _sit * 0.4) * (1.0 - 0.7 * sk_spr) + sin(_t * 9.0) * 0.1 * sk_spr
+			var tl := clampf(0.3 - _tail_pivot.rotation.x, -0.2, 0.8) * 0.7 * (1.0 - _sit) * (1.0 - 0.6 * sk_spr) \
+				+ PROUD_TAIL * (1.0 - _sit) * (1.0 - _dead) * (1.0 - 0.95 * sk_spr) - 0.12 * sk_spr + _dead * 0.4
+			if climbing:
+				# ekor menyeimbangkan: turun sedikit dan berayun lawan arah badan
+				ty = sin(_t * 6.5) * 0.45
+				tl = -0.2 + 0.15 * sin(_t * 4.0)
+			_pose.set("tail_yaw", ty)
+			_pose.set("tail_lift", tl)
+		_pose.set("climb_reach", float(_player.get("climb_reach_w")) if _player != null else 0.0)
+		_pose.set("climb_push", float(_player.get("climb_push_w")) if _player != null else 0.0)
+		_pose.set("climb_tuck", float(_player.get("climb_tuck_w")) if _player != null else 0.0)
+		_pose.set("climb_t", float(_player.get("_climb_t")) if _player != null else 0.0)
 		var startle: float = float(_player.get("startle_amt")) if _player != null else 0.0
 		# kelelahan sprint (player_cat.gd): telinga turun ≤ 30%, rahang terengah, lidah ≤ 15%
 		var f_ears: float = float(_player.get("fatigue_ears")) if _player != null else 0.0
@@ -979,7 +1066,7 @@ func _animate_model(delta: float) -> void:
 		var f_tongue: float = float(_player.get("fatigue_tongue")) if _player != null else 0.0
 		f_ears *= 1.0 - _dead
 		f_tongue *= 1.0 - _dead
-		_pose.set("ear_back", maxf(maxf(maxf(_dead, startle * 0.9), 0.25 if (not on_floor and vel.y < -1.0) else 0.0), f_ears * 0.6))
+		_pose.set("ear_back", maxf(maxf(maxf(maxf(_dead, startle * 0.9), 0.25 if (not on_floor and vel.y < -1.0) else 0.0), f_ears * 0.6), 0.55 * sk_spr))
 		_pose.set("pant", (0.2 * f_tongue + 0.07 * f_pant * (0.5 + 0.5 * sin(_t * 15.0))) * (1.0 - _dead))
 		if _tongue != null:
 			var tg := f_tongue * (0.92 + 0.08 * sin(_t * 15.0))
@@ -1008,3 +1095,25 @@ func _animate_model(delta: float) -> void:
 			hang = _bell_mount.global_transform.basis.orthonormalized()
 		var sc := _model_pitch.global_transform.basis.get_scale().x * 0.85 * BELL_SIZE
 		_bell_hang.global_basis = hang * Basis.from_scale(Vector3.ONE * sc)
+
+
+## Suara langkah sinkron telapak klip: jalan = satu ketukan lembut per siklus (depan kiri),
+## sprint = depan + belakang kiri (ketukan rapat gallop). Deteksi dari tinggi telapak di ruang skeleton.
+func _paw_steps(active: bool, sprint_k: float) -> void:
+	if _skel == null or _paw_f < 0 or _player == null:
+		return
+	var yf := _skel.get_bone_global_pose(_paw_f).origin.y
+	if active and _paw_f_up and yf < 0.017:
+		_player.call("paw_step", false, sprint_k)
+	if yf < 0.017:
+		_paw_f_up = false
+	elif yf > 0.024:
+		_paw_f_up = true
+	if _paw_h >= 0:
+		var yh := _skel.get_bone_global_pose(_paw_h).origin.y
+		if active and sprint_k > 0.5 and _paw_h_up and yh < 0.017:
+			_player.call("paw_step", true, sprint_k)
+		if yh < 0.017:
+			_paw_h_up = false
+		elif yh > 0.024:
+			_paw_h_up = true

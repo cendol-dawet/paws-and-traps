@@ -126,6 +126,7 @@ func _generate_all_streams() -> void:
 		"snore": _synth_snore(1.1),
 		# Kelelahan kucing (sprint)
 		"pant": _synth_pant(0.3),
+		"pawstep": _synth_pawstep(),
 	}
 
 
@@ -420,6 +421,22 @@ func _synth_pant(duration: float) -> AudioStreamWAV:
 
 func get_stream(sfx_name: String) -> AudioStreamWAV:
 	return _named.get(sfx_name)
+
+
+## Telapak kucing di aspal: ketuk empuk sangat pendek (thump rendah + gesek halus)
+func _synth_pawstep() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.07)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	var n := 0.0
+	for i in range(count):
+		var t := float(i) / float(SAMPLE_RATE)
+		phase += TAU * lerpf(190.0, 90.0, t / 0.07) / float(SAMPLE_RATE)
+		n = lerpf(n, randf_range(-1.0, 1.0), 0.35)
+		var env := minf(t * 900.0, 1.0) * exp(-t * 75.0)
+		buf[i] = (sin(phase) * 0.6 + n * 0.5) * env * 0.7
+	return _make_wav(buf)
 
 
 ## Meong: nada naik lalu turun ("me-oww") dengan vibrato & harmonik sengau

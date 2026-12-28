@@ -10,7 +10,7 @@ extends TrapRhythm
 @export var shot_speed: float = 14.0
 @export var shot_life: float = 1.4
 ## Bidikan menebak dari arah lari kucing SAAT decit engsel (tell). Lari lurus terus = kena;
-## berhenti, berbalik, atau Terkam ke samping setelah mendengar decit = koran lewat di depan hidung.
+## berhenti, berbalik, atau belok tajam setelah mendengar decit = koran lewat di depan hidung.
 @export var lead_factor: float = 1.0
 ## Tembakan susulan; tell susulan (bendera tersentak + decit) 0,7 dtk sebelumnya (= wind-up minimum)
 @export var followup_delay: float = 0.85

@@ -2,9 +2,9 @@ extends TrapRhythm
 ## Anjing Rantai "Si Manis" (Zone 1, jalur kanan menuju ikan risiko). Kebohongan: "Si Manis lagi tidur pulas."
 ## Umpan: halaman rumput lembut di depan ikan; anjing tidur di depan kandang, rantai tergeletak di rumput.
 ## Jangkauan terbaca jujur: rumput botak melingkar (cincin aus paling gelap = ujung rantai) + rantai.
-## Tell (≥ 0,45 dtk, khas): kuping naik dari terkulai ke tegak, mata terbuka, geram kecil, badan bangkit.
-## Commit: mengejar HANYA di dalam lingkaran. Akselerasi awal cepat, puncak 4,9 m/s (< kucing 5,4),
-## belok terbatas (kucing menang belokan dan Terkam). Hitbox = moncong + tengkorak, ≤ visual.
+## Tell (wind-up ≥ 0,7 dtk, khas): kuping naik dari terkulai ke tegak, mata terbuka, geram kecil, badan bangkit.
+## Commit: mengejar HANYA di dalam lingkaran. Akselerasi awal cepat, puncak 4,9 m/s (< sprint kucing 5,2),
+## belok terbatas (kucing menang belokan sambil sprint). Hitbox = moncong + tengkorak, ≤ visual.
 ## Recovery: di ujung rantai anjing tersentak, rantai berdenting, terjungkal telentang → jendela lewat.
 ## Meong (ATTACK): anjing lari ke arah suara di dalam lingkaran; suara di luar = tersentak di sisi itu.
 ## Pola tetap (lolos 2× → berikutnya): 0 tidur pulas (bangun saat kucing masuk lingkaran);
@@ -606,7 +606,7 @@ func _step(delta: float, target: Vector3, max_speed: float, can_jerk: bool, turn
 
 
 ## Anjing membidik ke depan lari kucing (lead ≤ 0,55 dtk). Lari lurus = tertangkap;
-## kucing yang berbelok tajam atau Terkam ke samping membuat bidikan meleset (kucing menang belokan).
+## kucing yang berbelok tajam membuat bidikan meleset (kucing menang belokan).
 func _intercept() -> Vector3:
 	var p := get_player()
 	var lp := _flat(_player_local())
@@ -769,7 +769,7 @@ func _commit_process(delta: float, t: float) -> bool:
 	var target := _target
 	var turn_cap := 99.0
 	if _mode == Mode.CHASE:
-		# Lompatan awal terkunci ke titik cegat saat commit (kucing yang belok/Terkam saat itu lolos),
+		# Lompatan awal terkunci ke titik cegat saat commit (kucing yang belok tajam saat itu lolos),
 		# sesudahnya mengejar biasa dengan bidikan ke depan
 		if t < lunge_time and not lured:
 			target = _lunge_target

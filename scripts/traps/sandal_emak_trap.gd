@@ -59,6 +59,13 @@ func _build() -> void:
 	TrapMesh.box(self, Vector3(0, WIN_Y, wz + 0.004), Vector3(WIN_SIZE.x, WIN_SIZE.y, 0.01), dark)
 	_curtain = TrapMesh.pivot(self, Vector3(-WIN_SIZE.x * 0.25, WIN_Y + WIN_SIZE.y * 0.5, wz + 0.01))
 	TrapMesh.box(_curtain, Vector3(0, -WIN_SIZE.y * 0.45, 0), Vector3(WIN_SIZE.x * 0.42, WIN_SIZE.y * 0.9, 0.012), curtain)
+	# Siluet Emak (kepala bersanggul + bahu) di balik tirai: terlihat saat daun jendela mengintip terbuka
+	var sil := TrapMesh.mat("emak_sil", Color(0.09, 0.06, 0.05), 0.9)
+	var warm := LevelPropKit.get_fabric_material(Color(0.92, 0.64, 0.34))
+	TrapMesh.box(self, Vector3(0, WIN_Y, wz + 0.006), Vector3(WIN_SIZE.x * 0.96, WIN_SIZE.y * 0.96, 0.004), warm)
+	TrapMesh.sphere(self, Vector3(0.1, WIN_Y + 0.08, wz + 0.009), 0.13, sil, Vector3(1.0, 1.15, 0.1))
+	TrapMesh.sphere(self, Vector3(0.03, WIN_Y + 0.17, wz + 0.009), 0.09, sil, Vector3(1.2, 1.0, 0.1))
+	TrapMesh.box(self, Vector3(0.08, WIN_Y - 0.27, wz + 0.009), Vector3(0.46, 0.3, 0.004), sil)
 	for f in [[Vector3(0, WIN_Y + WIN_SIZE.y * 0.5 + 0.04, wz + 0.03), Vector3(WIN_SIZE.x + 0.16, 0.08, 0.07)],
 			[Vector3(0, WIN_Y - WIN_SIZE.y * 0.5 - 0.05, wz + 0.06), Vector3(WIN_SIZE.x + 0.22, 0.06, 0.16)],
 			[Vector3(-WIN_SIZE.x * 0.5 - 0.04, WIN_Y, wz + 0.03), Vector3(0.08, WIN_SIZE.y + 0.1, 0.07)],
@@ -137,6 +144,14 @@ func _set_shutters(k: float) -> void:
 		_shutters[i].rotation.y = deg_to_rad(105.0) * k * (-1.0 if i == 0 else 1.0)
 
 
+## Tengah cerita Emak: saat kucing di sekitar, daun jendela terbuka sedikit dan siluetnya mengintip (bukan tell
+## serangan: serangan selalu didahului daun jendela terbanting penuh + "HUS!" + tangan memegang sandal).
+var _peek: float = 0.0
+func _idle_process(delta: float, near: bool) -> void:
+	_peek = move_toward(_peek, 0.3 if near else 0.0, delta * 1.2)
+	_set_shutters(_peek)
+
+
 func _on_windup_start() -> void:
 	AudioManager.play("creak", -8.0, 1.15)
 	AudioManager.play("hus", -3.0)
@@ -144,7 +159,7 @@ func _on_windup_start() -> void:
 	_hand_sandal.visible = not is_fake_run
 	if not is_followup:
 		var tw := create_tween()
-		tw.tween_method(_set_shutters, 0.0, 1.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_method(_set_shutters, _peek, 1.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _windup_process(_delta: float, progress: float) -> void:
@@ -225,6 +240,7 @@ func _on_fake_rest() -> void:
 
 
 func _on_reset() -> void:
+	_peek = 0.0
 	for i in 2:
 		set_hazard(_proj_hz[i], false)
 	_hand_sandal.visible = true

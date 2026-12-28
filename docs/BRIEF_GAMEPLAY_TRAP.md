@@ -58,6 +58,8 @@ Kematian: siluet kapur + cap kaki menetap, polaroid ≤ 1,2 dtk (lewati dengan S
 
 ## 5. Zone 1 — blockout Tahap 1 (jalur utama tunggal)
 
+> **Pembaruan "lima babak + batas jujur" (menggantikan tabel ruas di bawah bila bertentangan).** Batas tak terlihat 3 m dihapus: semua batas kini tembok/fasad yang tampak (≥ 3 m, collider = visual). Pagar rendah 0,9 m (bisa dilompati/E) hanya di depan tiga halaman saku buntu (babak 1 kursi+ikan, babak 2 sudut intip lampu, babak 4 jemuran+ikan). Trap aktif 11: Anjing Pagar + Mobil Alarm (babak 1, gang rumah); Kotak Surat warung + Lampu (tipuan lalu recovery palsu) + Kardus Kabur (babak 2, warung & kardus); Kotak Surat Si Manis (LATE) + Si Manis tanpa celah selinap (babak 3); Tong roll-back + Got + Sandal Emak dengan siluet (babak 4, atap mobil vs jalur bawah); Hujan Sandal (`sandal_rain_trap.gd`, final). Sebab-akibat: alarm mobil → Emak melempar sandal nyasar ke mobil → mobil diam 3 dtk; Meong → Si Manis tersentak ke arah tong → tong menutup Kotak Surat 2,8 dtk. Final: paruh A 13 m, pos ronda 2,6 m, paruh B 13,8 m; pola tetap 7 dtk, tiap paruh kering 3,2 dtk (sprint cukup, jalan tidak, sprint nonstop habis di B). CP5 di garis start final.
+
 Jalur berkelok sempit (3–5,2 m) dari kotak abu-abu berkisi 1 m, dinding 3 m otomatis dari daftar lantai `FLOORS` di `scripts/zone_1_street.gd`. Cabang tipuan lama dihapus; trapnya dipindah ke jalur utama/kantong samping. **Objek fungsional maksimal lima jenis:** mobil loncat, kardus panjat, pagar tembok panjat (1,6 m, lis gelap di puncak), celah gerobak (0,6 m), trap. Sisanya dekor pasif (kembar trap tanpa hitbox).
 
 | Ruas | Isi (urut) |

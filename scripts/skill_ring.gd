@@ -58,7 +58,7 @@ func _draw() -> void:
 	draw_circle(c, r, FACE if ready else FACE_DIM)
 	var ink := INK if ready else INK_DIM
 	if kind == Kind.SPRINT:
-		_draw_dash(c, r, ink)
+		_draw_sprint(c, r, ink)
 	else:
 		_draw_wave(c, r, ink)
 	if not full:
@@ -86,7 +86,7 @@ func _draw() -> void:
 
 
 ## Sprint: tiga garis laju + chevron ganda ">>" (beda bentuk dari gelombang Meong)
-func _draw_dash(c: Vector2, r: float, ink: Color) -> void:
+func _draw_sprint(c: Vector2, r: float, ink: Color) -> void:
 	for i in range(3):
 		var y := (float(i) - 1.0) * r * 0.3
 		var x0 := c.x - r * (0.62 - 0.1 * absf(float(i) - 1.0))
