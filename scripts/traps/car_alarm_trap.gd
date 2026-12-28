@@ -44,6 +44,8 @@ func _build() -> void:
 
 	var body := AnimatableBody3D.new()
 	body.name = "CarBody"
+	# Yang digerakkan node induk (Carrier): dengan sync_to_physics bawaan (true) collider tertinggal di posisi awal
+	body.sync_to_physics = false
 	_carrier.add_child(body)
 	LevelPropKit.add_car_colliders(body)
 	LevelPropKit.add_car_visual(_carrier, body_color)
@@ -70,6 +72,7 @@ func _build() -> void:
 	_box(_door_pivot, Vector3(0.0, 1.13, 0.55), Vector3(0.08, 0.4, 1.0), LevelPropKit.get_mat(Color(0.22, 0.32, 0.42), 0.1, 0.4))
 	_box(_door_pivot, Vector3(0.07, 0.78, 0.92), Vector3(0.04, 0.05, 0.18), LevelPropKit.get_mat(Color(0.82, 0.84, 0.87), 0.2, 0.78))
 	var door_body := AnimatableBody3D.new()
+	door_body.sync_to_physics = false
 	_door_pivot.add_child(door_body)
 	var dcs := CollisionShape3D.new()
 	_door_shape = dcs
@@ -120,7 +123,7 @@ func _idle_process(_delta: float, near: bool) -> void:
 	# Mengedip sekali (lampu depan) saat kucing pertama kali mendekat: "aku tidur kok"
 	if near and not _winked:
 		_winked = true
-		var tw := create_tween()
+		var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		tw.tween_property(_head_mat, "emission_energy_multiplier", 2.6, 0.08)
 		tw.tween_property(_head_mat, "emission_energy_multiplier", 0.25, 0.25)
 	elif not near:
@@ -158,7 +161,7 @@ func _commit_process(delta: float, t: float) -> bool:
 		set_hazard(_rear_hazard, false)
 		# Tell susulan khas mobil: "klik" gagang pintu + kaca sopir bergetar
 		AudioManager.play("pop", -3.0, 1.8)
-		var jig := create_tween()
+		var jig := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		for i in int(ceil(door_delay / 0.1)) - 1:
 			jig.tween_property(_door_pivot, "rotation:y", 0.05, 0.05)
 			jig.tween_property(_door_pivot, "rotation:y", 0.0, 0.05)
@@ -168,7 +171,7 @@ func _commit_process(delta: float, t: float) -> bool:
 		set_hazard(_door_hazard, true)
 		# Collider pintu dimatikan selama ayunan agar hitbox (bukan dorongan fisika) yang mengenai kucing
 		_door_shape.set_deferred("disabled", true)
-		var tw := create_tween()
+		var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		tw.tween_property(_door_pivot, "rotation:y", deg_to_rad(78.0), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		AudioManager.play("slam", -4.0, 1.2)
 	return td >= 0.16
@@ -190,16 +193,54 @@ func _recovery_process(delta: float, _t: float) -> void:
 func _on_reset() -> void:
 	_hazard_mat.emission_energy_multiplier = 0.0
 	_reverse_mat.emission_energy_multiplier = 0.0
-	var tw := create_tween()
+	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tw.set_parallel(true)
 	tw.tween_property(_door_pivot, "rotation:y", 0.0, 0.25)
-	tw.tween_property(_carrier, "position:z", 0.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(_carrier, "rotation:x", 0.0, 0.2)
+	# Maju kembali tanpa hitbox, pelan, dan berhenti bila kucing di depan bemper (tidak menjepit/melempar)
+	_returning = _carrier.position.z > 0.001
+	_wait_honked = false
+
+
+## Maju kembali ke posisi parkir: 6,5 m/s, tanpa hitbox. Kucing di jalur depan → mobil menunggu + "tin" pelan.
+const RETURN_SPEED: float = 6.5
+var _returning: bool = false
+var _wait_honked: bool = false
+## true bila mobil sedang menunggu kucing minggir (dibaca uji headless)
+var waiting_for_cat: bool = false
+
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if not _returning:
+		waiting_for_cat = false
+		return
+	_respawn_block = maxf(_respawn_block, 0.05)
+	var step := RETURN_SPEED * delta
+	waiting_for_cat = _cat_in_return_path(step + 0.25)
+	if waiting_for_cat:
+		if not _wait_honked:
+			_wait_honked = true
+			AudioManager.play_at(global_position, "honk", -12.0, 1.3, 16.0)
+		return
+	_carrier.position.z = maxf(_carrier.position.z - step, 0.0)
+	if _carrier.position.z <= 0.0:
+		_returning = false
+
+
+## Kucing berada di depan bemper depan (jalur maju) dalam `ahead` m, di lebar bodi, setinggi bodi
+func _cat_in_return_path(ahead: float) -> bool:
+	var p := get_player()
+	if p == null or p.get("is_dead") == true:
+		return false
+	var lp := _carrier.to_local(p.global_position)
+	var front := -2.2
+	return absf(lp.x) < 1.06 + 0.22 and lp.y < 1.6 and lp.z < front + 0.25 and lp.z > front - ahead - 0.22
 
 
 func _on_kill_gag() -> void:
 	AudioManager.play("honk", -4.0)
-	var tw := create_tween()
+	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	for i in 2:
 		tw.tween_property(_head_mat, "emission_energy_multiplier", 3.0, 0.06)
 		tw.tween_property(_head_mat, "emission_energy_multiplier", 0.25, 0.12)
@@ -207,6 +248,6 @@ func _on_kill_gag() -> void:
 
 ## Pura-pura tuli (bila lure_mode IGNORE): lampu depan mengedip malas sekali
 func _on_ignore_meow() -> void:
-	var tw := create_tween()
+	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tw.tween_property(_head_mat, "emission_energy_multiplier", 1.2, 0.2)
 	tw.tween_property(_head_mat, "emission_energy_multiplier", 0.25, 0.4)

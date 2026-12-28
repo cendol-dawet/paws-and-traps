@@ -13,6 +13,8 @@ var _bgm_stream: AudioStreamWAV
 var _bgm_player: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _sfx_index: int = 0
+var _sfx3d_players: Array[AudioStreamPlayer3D] = []
+var _sfx3d_index: int = 0
 
 
 func _ready() -> void:
@@ -24,6 +26,17 @@ func _ready() -> void:
 		p.bus = "Master"
 		add_child(p)
 		_sfx_players.append(p)
+
+	# Pool SFX posisional: suara trap/dunia datang dari arahnya dan meredam dengan jarak
+	for i in range(12):
+		var p3 := AudioStreamPlayer3D.new()
+		p3.bus = "Master"
+		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		p3.unit_size = 4.0
+		p3.max_distance = 22.0
+		p3.panning_strength = 0.8
+		add_child(p3)
+		_sfx3d_players.append(p3)
 
 	_bgm_player = AudioStreamPlayer.new()
 	_bgm_player.bus = "Master"
@@ -69,6 +82,22 @@ func play(sfx_name: String, volume_db: float = -5.0, pitch: float = 1.0) -> void
 		p.pitch_scale = pitch
 
 
+## SFX posisional di titik dunia `pos`; senyap di luar `max_dist` m dari pendengar (kamera)
+func play_at(pos: Vector3, sfx_name: String, volume_db: float = -5.0, pitch: float = 1.0, max_dist: float = 22.0) -> void:
+	var s: AudioStreamWAV = _named.get(sfx_name)
+	if s == null or _sfx3d_players.is_empty():
+		return
+	var p := _sfx3d_players[_sfx3d_index]
+	_sfx3d_index = (_sfx3d_index + 1) % _sfx3d_players.size()
+	p.stream = s
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	p.max_distance = max_dist
+	p.unit_size = clampf(max_dist * 0.2, 2.0, 6.0)
+	p.global_position = pos
+	p.play()
+
+
 func _play_sfx(stream: AudioStreamWAV, volume_db: float = -5.0) -> AudioStreamPlayer:
 	if stream == null or _sfx_players.is_empty():
 		return null
@@ -106,6 +135,8 @@ func _generate_all_streams() -> void:
 		"clang": _synth_clang(0.6),
 		"smug": _synth_boing(0.26),
 		"honk": _synth_beeps(415.0, 2, 0.16, 0.08, 0.55),
+		# Sein mobil "tik" (relay lampu sein)
+		"tick": _synth_beeps(1900.0, 1, 0.022, 0.0, 0.32),
 		"fizzle": _synth_noise_sweep(0.45, 0.6, 0.05, 0.4),
 		# Tahap A+
 		"jingle": _synth_jingle(),

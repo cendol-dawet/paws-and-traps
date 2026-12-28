@@ -23,6 +23,14 @@ var _light: OmniLight3D
 var _trigger: Area3D
 var _aim_target: float = 0.0
 var _base_energy: float = 1.6
+## Lingkaran cahaya di aspal (umpan + tell): bulat mengikuti kucing; ancaman nyata = memanjang jadi lajur bantingan
+var _pool: MeshInstance3D
+var _pool_mat: StandardMaterial3D
+var _was_near: bool = false
+var _notice_t: float = 0.0
+## Detik sejak kucing masuk radius sampai reaksi pertama terlihat (dibaca uji headless)
+var first_reaction_delay: float = -1.0
+var _near_t: float = 0.0
 
 
 func _build() -> void:
@@ -72,6 +80,7 @@ func _build() -> void:
 
 	# Collider tiang ikut membungkuk (bisa dipijak saat rebah)
 	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false  # yang berputar node induk (Bend/Aim): collider harus ikut rebah
 	_bend.add_child(body)
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
@@ -84,6 +93,36 @@ func _build() -> void:
 	make_hazard(Vector3(0.28, POLE_H - 0.6, 0.28), Vector3(0, 0.6 + (POLE_H - 0.6) * 0.5, 0), _bend)
 	make_hazard(Vector3(0.66, 0.4, 0.9), Vector3(0, POLE_H - 0.05, 0.35), _bend)
 	_trigger = make_trigger(trigger_size, Vector3(0.0, 1.0, -trigger_size.z * 0.5 - 0.3))
+	if fake_text == "Bercanda~":
+		fake_text = "Cuma nunduk hormat~"
+	_pool_mat = StandardMaterial3D.new()
+	_pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_pool_mat.albedo_color = Color(1.0, 0.72, 0.36, 0.32)
+	_pool_mat.disable_receive_shadows = true
+	# tepi lembut: gradasi radial (pusat terang → tepi pudar), bukan cakram datar
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 128
+	gt.height = 128
+	_pool_mat.albedo_texture = gt
+	_pool = MeshInstance3D.new()
+	_pool.name = "LightPool"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2.0, 2.0)
+	_pool.mesh = pm
+	_pool.material_override = _pool_mat
+	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pool.position = Vector3(0, 0.03, 0.55)
+	_pool.scale = Vector3(0.8, 1.0, 0.8)
+	_aim.add_child(_pool)
 
 
 func _cyl(parent: Node3D, pos: Vector3, top_r: float, bot_r: float, h: float, col: Color) -> MeshInstance3D:
@@ -122,21 +161,52 @@ func _yaw_to_player() -> float:
 
 
 func _idle_process(delta: float, near: bool) -> void:
-	# Tell: lampu diam-diam menoleh mengikuti kucing
+	# Tell: lampu menoleh cepat mengikuti kucing (tidak tertahan kombo: menoleh bukan serangan).
+	# Reaksi pertama (≤ 0,2 dtk): kedip "melirik" + lingkaran cahaya meluncur ke depan kaki kucing.
+	if near and not _was_near:
+		_notice_t = 0.18
+		_near_t = 0.0
+		first_reaction_delay = -1.0
+		AudioManager.play_at(global_position + Vector3(0, POLE_H, 0), "tick", -10.0, 0.7, 16.0)
+	_was_near = near
+	if near:
+		_near_t += delta
 	var target := _yaw_to_player() if near else 0.0
-	_aim.rotation.y = lerp_angle(_aim.rotation.y, target, clampf(2.2 * delta, 0.0, 1.0))
-	_light.light_energy = _base_energy + (0.25 * sin(phase_time * 7.0) if near else 0.0)
+	_aim.rotation.y = lerp_angle(_aim.rotation.y, target, clampf(9.0 * delta, 0.0, 1.0))
+	_notice_t = maxf(_notice_t - delta, 0.0)
+	_light.light_energy = _base_energy + (1.4 if _notice_t > 0.0 else (0.25 * sin(phase_time * 7.0) if near else 0.0))
+	if near and first_reaction_delay < 0.0 and (_notice_t > 0.0 or absf(_aim.rotation.y) > 0.05):
+		first_reaction_delay = _near_t
+	# Lingkaran cahaya: di bawah kepala lampu saat sepi, meluncur ke kucing (≤ 3,6 m di lajur banting) saat dekat
+	var pz := 0.55
+	if near:
+		var p := get_player()
+		if p != null:
+			var lp := to_local(p.global_position)
+			pz = -clampf(Vector2(lp.x, lp.z).length(), 0.6, 3.6)
+	_pool.position.z = lerpf(_pool.position.z, pz, clampf(10.0 * delta, 0.0, 1.0))
+	_pool.scale = _pool.scale.lerp(Vector3(0.8, 1.0, 0.8), clampf(10.0 * delta, 0.0, 1.0))
+	_pool_mat.albedo_color.a = 0.32 if near else 0.22
 
 
 func _on_windup_start() -> void:
 	_aim_target = _yaw_to_player()
 	# Tanda khas ancaman nyata: derit logam. Tipuan melengkung diam-diam tanpa derit.
 	if not is_fake_run:
-		AudioManager.play("creak", -4.0)
+		AudioManager.play_at(global_position + Vector3(0, 2.0, 0), "creak", -2.0, 1.0, 20.0)
 
 
 func _windup_process(delta: float, progress: float) -> void:
 	_aim.rotation.y = lerp_angle(_aim.rotation.y, _aim_target, clampf(12.0 * delta, 0.0, 1.0))
+	if not is_fake_run:
+		# Ancaman nyata: lingkaran memanjang jadi lajur bantingan (pangkal tiang → jatuhnya kepala lampu), berkedip
+		var k := clampf(progress * 2.0, 0.0, 1.0)
+		_pool.position.z = lerpf(_pool.position.z, -(POLE_H + 0.3) * 0.5, k)
+		_pool.scale = Vector3(lerpf(0.8, 0.45, k), 1.0, lerpf(0.8, (POLE_H + 0.5) * 0.5, k))
+		_pool_mat.albedo_color.a = 0.42 if fmod(phase_time, 0.12) < 0.06 else 0.16
+	else:
+		# Tipuan: lingkaran tetap bulat, cuma bergoyang malu-malu
+		_pool.scale = Vector3(0.8, 1.0, 0.8) * (1.0 + 0.08 * sin(phase_time * 14.0))
 	# Melengkung ke belakang (menjauh dari arah banting) sambil bergetar
 	_bend.rotation.x = deg_to_rad(22.0) * sin(progress * PI * 0.5) + sin(phase_time * 40.0) * 0.015
 	if not is_fake_run:
@@ -144,9 +214,14 @@ func _windup_process(delta: float, progress: float) -> void:
 
 
 func _on_fake() -> void:
+	# Punchline tipuan: lampu membungkuk hormat ke kucing (bukan membanting), lalu mengedip dua kali
 	var tw := create_tween()
+	tw.tween_property(_bend, "rotation:x", deg_to_rad(-18.0), 0.22).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(_bend, "rotation:x", 0.0, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	_light.light_energy = _base_energy
+	for i in 2:
+		tw.parallel().tween_property(_light, "light_energy", 0.2, 0.06)
+		tw.tween_property(_light, "light_energy", _base_energy * 1.6, 0.08)
+	tw.tween_property(_light, "light_energy", _base_energy, 0.1)
 
 
 func _on_commit_start() -> void:
@@ -163,8 +238,8 @@ func _commit_process(_delta: float, t: float) -> bool:
 		if a.monitoring != on:
 			set_hazard(a, on)
 	if k >= 1.0 and t - slam_time < 0.02:
-		AudioManager.play("slam", -2.0)
-		AudioManager.play("clang", -9.0, 1.3)
+		AudioManager.play_at(get_kill_focus(), "slam", 0.0, 1.0, 22.0)
+		AudioManager.play_at(get_kill_focus(), "clang", -7.0, 1.3, 22.0)
 		var p := get_player()
 		# Shake commit (0,04 m / 0,1 dtk) tepat saat lampu menghantam, bukan saat mulai melengkung
 		if p != null and p.has_method("shake_commit"):
@@ -179,6 +254,7 @@ func _recovery_process(_delta: float, t: float) -> void:
 
 func _on_reset() -> void:
 	_light.light_energy = _base_energy
+	_pool_mat.albedo_color.a = 0.22
 	var tw := create_tween()
 	tw.tween_property(_bend, "rotation:x", 0.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(_aim, "rotation:y", 0.0, 0.4)

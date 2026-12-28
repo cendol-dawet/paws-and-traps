@@ -10,6 +10,8 @@ const LAMP_SCENE := preload("res://scenes/traps/street_lamp_trap.tscn")
 const MAILBOX_SCENE := preload("res://scenes/traps/mailbox_trap.tscn")
 const HYDRANT_SCENE := preload("res://scenes/traps/hydrant_trap.tscn")
 const LEAF_GOT_SCENE := preload("res://scenes/traps/leaf_manhole_trap.tscn")
+const TURN_SIGNAL_CAR := preload("res://scripts/traps/turn_signal_car_trap.gd")
+const DecorTree = preload("res://scripts/visual/decor_tree.gd")
 ## Ikan berdecit (tell ikan risiko): umpan di belakang Mobil Alarm Seg1 dan umpan troll karpet merah
 const SQUEAKY_FISH: Array[int] = [1, 5]
 
@@ -72,6 +74,7 @@ func _ready() -> void:
 	# Pencahayaan & atmosfer sore terpadu (visual saja)
 	WorldLook.apply_outdoor($WorldEnvironment, directional_light)
 	_apply_zone_1_look()
+	_add_turn_signal_car()
 	grass_mesh.material_override = LevelPropKit.get_grass_material()
 	_build_zone_1_environment()
 	_build_zone_1_nature()
@@ -395,6 +398,26 @@ func _back_streets() -> void:
 		_back_rects.append(Rect2(Vector2(r[0], r[2]), Vector2(w, d)))
 
 
+## Babak 1: Mobil Sein parkir di depan mobil tutorial, berhadapan dengan halaman saku (tempat aman).
+## Tidak menyerang bersamaan dengan Mobil Alarm (saling rival).
+func _add_turn_signal_car() -> void:
+	var sein := Node3D.new()
+	sein.set_script(TURN_SIGNAL_CAR)
+	sein.name = "Seg1_TurnSignalCar"
+	# Diukur: z −3,4 (bukan −2,2) agar sapuan moncong jatuh tepat di lajur sesudah jeda kombo Anjing Pagar;
+	# bemper belakang 1,6 m dari mobil tutorial (panjat E kap tutorial tetap), moncong 2,8 m dari bagasi Mobil Alarm.
+	sein.position = Vector3(1.5, 0.0, -3.4)
+	$Traps.add_child(sein)
+	var alarm := $Traps.get_node_or_null("Seg1_CarAlarm") as Node3D
+	if alarm != null:
+		(sein.get("rivals") as Array).append(alarm)
+		(alarm.get("rivals") as Array).append(sein)
+	sein.connect("parked_again", func(n: int) -> void:
+		if n % 2 == 1:
+			AudioManager.play_at(EMAK_WIN_1, "hus", -8.0, 1.05, 18.0)
+			TrapRhythm.float_text(level_props, EMAK_WIN_1 + Vector3(-0.3, 0.7, 0), "Pak RT! Parkir yang bener!", Color(1.0, 0.85, 0.6), 1.8))
+
+
 func _build_zone_1_environment() -> void:
 	# Dinding: pita setebal WALL_T di keempat sisi tiap lantai, dikurangi semua lantai (tanpa celah).
 	# Collider 3 m identik dengan blockout; visual = pagar semak hijau + tembok plester di belakangnya.
@@ -462,6 +485,8 @@ func _build_zone_1_environment() -> void:
 	_cart(Vector3(1.4, 0.0, -63.9))
 	_build_decor()
 	_build_story()
+	_garden_dress()
+	_act_boards()
 
 
 ## Marka jalan: garis putus tengah + zebra cross; dilewati di sekitar trap & checkpoint (tell tetap bersih)
@@ -589,8 +614,18 @@ func _build_decor() -> void:
 	# (Tahap batas jujur: pot/cone/bangku pasif tanpa collider di lantai dihapus. Benda di lantai kini ber-collider.)
 
 
-## Pohon KayKit lama (model sama dengan add_tree) tanpa collider
+## Pohon dekor prosedural (batang meruncing, akar, cabang, gugus daun bercelah) tanpa collider.
+## Posisi & tinggi sama dengan pohon lama; USE_KAYKIT_TREES = true mengembalikan model KayKit (fallback).
+const USE_KAYKIT_TREES: bool = false
 func _tree(pos: Vector3, height: float) -> void:
+	if not USE_KAYKIT_TREES:
+		var sd := absi(int(pos.x * 7.0) * 31 + int(pos.z * 5.0) * 17)
+		DecorTree.build(level_props, pos, height * 1.12, sd, QualityPreset.detect() != QualityPreset.Preset.HIGH)
+		return
+	_tree_kaykit(pos, height)
+
+
+func _tree_kaykit(pos: Vector3, height: float) -> void:
 	var models := ["kay_Tree_1_A", "kay_Tree_4_B", "kay_Tree_1_B", "kay_Tree_1_C", "kay_Tree_4_A"]
 	var h := absi(int(pos.x * 7.0) * 31 + int(pos.z * 5.0) * 17)
 	var mi := NatureKit.make_model(models[h % models.size()], 1.0, float(h % 360) * 0.0174533, true)
@@ -598,6 +633,136 @@ func _tree(pos: Vector3, height: float) -> void:
 	mi.scale = Vector3.ONE * height / mh
 	mi.position = pos
 	level_props.add_child(mi)
+
+
+# ---------------------------------------------------------------- gang bertaman & papan babak
+## Gang plester bertaman: rumput lama hanya di kaki tembok/tepi trotoar & halaman saku, pot kecil bersemak
+## berbunga (ber-collider, menempel tembok), tanaman rambat (gugus daun bercelah) di plester. Dijauhkan ≥ 2,6 m
+## dari trap, checkpoint, ikan, dan objek panjat agar tidak menutupi tell; tidak pernah di tengah aspal.
+func _garden_dress() -> void:
+	var avoid: Array[Vector3] = []
+	for n in $Traps.get_children() + $Checkpoints.get_children():
+		avoid.append((n as Node3D).global_position)
+	for f in FISH_SPOTS:
+		avoid.append(f)
+	for c in [Vector3(1.5, 0, 2.6), Vector3(7.3, 0, -48.6), Vector3(7.3, 0, -53.4), Vector3(7.3, 0, -58.2),
+			Vector3(14.1, 0, -18.4), Vector3(19.8, 0, -33.0), Vector3(1.4, 0, -63.9), Vector3(-1.0, 0, -82.7), Vector3(-1.0, 0, -104.0)]:
+		avoid.append(c)
+	var tufts: Array = []
+	var ivy_mat: Material = DecorTree._leaf_mat(0)
+	var flower_mat: Material = DecorTree._leaf_mat(1)
+	var k := 0
+	for f in FLOORS:
+		var x0: float = f[0]
+		var x1: float = f[1]
+		var z0: float = f[2]
+		var z1: float = f[3]
+		if minf(x1 - x0, z1 - z0) < 2.9:
+			continue
+		# empat tepi: [titik awal, arah sepanjang tepi, normal ke dalam lajur, panjang]
+		for e in [[Vector3(x0, 0, z0), Vector3(0, 0, 1), Vector3(1, 0, 0), z1 - z0], [Vector3(x1, 0, z0), Vector3(0, 0, 1), Vector3(-1, 0, 0), z1 - z0],
+				[Vector3(x0, 0, z0), Vector3(1, 0, 0), Vector3(0, 0, 1), x1 - x0], [Vector3(x0, 0, z1), Vector3(1, 0, 0), Vector3(0, 0, -1), x1 - x0]]:
+			var a0: Vector3 = e[0]
+			var ax: Vector3 = e[1]
+			var nr: Vector3 = e[2]
+			var L: float = e[3]
+			var n := int(L / 3.4)
+			for i in range(n):
+				var wall_pt := a0 + ax * (1.7 + 3.4 * float(i))
+				var outside := wall_pt - nr * 0.4
+				if _rect_hits_floor([outside.x - 0.05, outside.x + 0.05, outside.z - 0.05, outside.z + 0.05]):
+					continue   # bukaan ke ruas lain, bukan tembok
+				var foot := wall_pt + nr * 0.22
+				var near := false
+				for q in avoid:
+					if Vector2(foot.x - q.x, foot.z - q.z).length() < 2.6:
+						near = true
+						break
+				if near:
+					continue
+				k += 1
+				for j in 3:
+					tufts.append(foot + ax * (0.35 * float(j - 1)) + nr * (0.05 * float(j % 2)) + Vector3(0, 0.02, 0))
+				if k % 3 == 0:
+					_small_pot(wall_pt + nr * 0.3 + ax * 0.6, flower_mat, k)
+				if k % 2 == 0:
+					var ivy := MeshInstance3D.new()
+					var sm := SphereMesh.new()
+					sm.radial_segments = 10
+					sm.rings = 6
+					ivy.mesh = sm
+					ivy.material_override = ivy_mat
+					# merambat dari kaki tembok, di bawah ambang jendela (≤ 1,3 m)
+					var h := 0.62 + 0.08 * float(k % 3)
+					ivy.position = wall_pt + nr * 0.03 + Vector3(0, h, 0) - ax * 0.5
+					ivy.scale = (ax.abs() * (0.55 + 0.1 * float(k % 2)) + Vector3(0, 0.62, 0) + nr.abs() * 0.07)
+					ivy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					level_props.add_child(ivy)
+	# halaman saku: rumput di sela pagar & sudut
+	for pk in POCKETS:
+		for c in [Vector3(pk[0] + 0.3, 0.02, pk[2] + 0.3), Vector3(pk[1] - 0.3, 0.02, pk[3] - 0.3), Vector3(pk[0] + 0.3, 0.02, pk[3] - 0.3)]:
+			tufts.append(c)
+	LevelPropKit.add_grass_tufts_batch(level_props, tufts, 0.75)
+
+
+## Pot terakota kecil (Ø 0,44 m, 0,36 m, ber-collider) bersemak berbunga
+func _small_pot(pos: Vector3, leaf: Material, seed: int) -> void:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 0.22
+	sh.height = 0.36
+	cs.shape = sh
+	cs.position = Vector3(0, 0.18, 0)
+	b.add_child(cs)
+	level_props.add_child(b)
+	b.position = pos
+	var clay := LevelPropKit.get_terracotta_material()
+	LevelPropKit.add_cylinder_mat(b, Vector3(0, 0.17, 0), 0.22, 0.16, 0.34, clay, false)
+	LevelPropKit.add_cylinder_mat(b, Vector3(0, 0.35, 0), 0.24, 0.23, 0.05, clay, false)
+	var bush := TrapMesh.sphere(b, Vector3(0, 0.55, 0), 0.3, leaf, Vector3(1.0, 0.8, 1.0), 12)
+	bush.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cols := [Color(0.95, 0.35, 0.45), Color(0.98, 0.85, 0.3), Color(0.95, 0.95, 0.9), Color(0.85, 0.4, 0.75)]
+	var fm := TrapMesh.mat("pot_flower_%d" % (seed % 4), cols[seed % 4], 0.6)
+	for i in 5:
+		var a := TAU * float(i) / 5.0 + float(seed)
+		TrapMesh.sphere(b, Vector3(cos(a) * 0.2, 0.62 + 0.06 * float(i % 2), sin(a) * 0.2), 0.045, fm, Vector3.ONE, 6)
+
+
+## Papan kayu bergaya menu di awal tiap babak (menempel tembok, tanpa collider di lantai):
+## lelucon yang diam-diam memberi petunjuk trap babak itu.
+const ACT_BOARDS: Array = [
+	[Vector3(-2.57, 1.35, 1.0), 90.0, "GANG MAWAR\nMobil di sini CUMA PARKIR.\nPercayalah pada lampu sein."],
+	[Vector3(3.7, 1.35, -20.77), 0.0, "WARUNG BU EMAK\nLampu kami ramah, suka menunduk.\nKalau berderit, itu bukan salam."],
+	[Vector3(21.97, 1.35, -23.6), -90.0, "SI MANIS SEDANG TIDUR\nDilarang mengeong dekat tong.\n(nanti tongnya jatuh, lho)"],
+	[Vector3(8.37, 1.35, -43.2), -90.0, "JEMURAN EMAK\nGot licin, atap mobil kering.\nYang pintar lewat atas."],
+	[Vector3(2.07, 1.35, -67.9), -90.0, "PERANG SANDAL RT 05\nEmak bidik depanmu, Pak bidik kakimu.\nPos ronda = zona damai."],
+]
+
+
+func _act_boards() -> void:
+	var wood := LevelPropKit.get_wood_plank_material(Color(0.62, 0.42, 0.24))
+	var frame := LevelPropKit.get_wood_plank_material(Color(0.36, 0.22, 0.12))
+	for b in ACT_BOARDS:
+		var root := Node3D.new()
+		level_props.add_child(root)
+		root.position = b[0]
+		root.rotation_degrees.y = b[1]
+		TrapMesh.box(root, Vector3(0, 0, 0.0), Vector3(1.32, 0.62, 0.04), frame)
+		TrapMesh.box(root, Vector3(0, 0, 0.02), Vector3(1.2, 0.5, 0.03), wood)
+		for sx in [-0.5, 0.5]:
+			TrapMesh.sphere(root, Vector3(sx, 0.2, 0.04), 0.018, LevelPropKit.get_mat(Color(0.7, 0.68, 0.62), 0.3, 0.8), Vector3.ONE, 6)
+		var l := Label3D.new()
+		l.text = b[2]
+		l.font_size = 30
+		l.pixel_size = 0.0034
+		l.modulate = Color(0.98, 0.93, 0.8)
+		l.outline_modulate = Color(0.3, 0.16, 0.06)
+		l.outline_size = 8
+		l.width = 340.0
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.position = Vector3(0, 0, 0.04)
+		root.add_child(l)
 
 
 # ---------------------------------------------------------------- halaman saku, cerita, sebab-akibat
@@ -700,7 +865,7 @@ func _sandal_node(parent: Node3D, scale_k: float = 1.0) -> Node3D:
 
 
 ## Jendela dengan siluet Emak (tirai hangat + bayangan kepala & bahu), dekor di fasad
-func _emak_window(face: Vector3, nrm: Vector3, with_silhouette: bool = true) -> Node3D:
+func _emak_window(face: Vector3, nrm: Vector3, with_silhouette: bool = true, pak: bool = false) -> Node3D:
 	var root := Node3D.new()
 	level_props.add_child(root)
 	root.position = face
@@ -713,7 +878,12 @@ func _emak_window(face: Vector3, nrm: Vector3, with_silhouette: bool = true) -> 
 	if with_silhouette:
 		var sil := TrapMesh.mat("emak_sil", Color(0.09, 0.06, 0.05), 0.9)
 		TrapMesh.sphere(root, Vector3(0.08, 0.12, 0.035), 0.14, sil, Vector3(1.0, 1.15, 0.12))
-		TrapMesh.sphere(root, Vector3(0.0, 0.18, 0.034), 0.1, sil, Vector3(1.2, 1.0, 0.1))   # sanggul
+		if pak:
+			# Pak Tetangga: peci hitam (kotak rendah di atas kepala), bahu lebih lebar
+			TrapMesh.box(root, Vector3(0.08, 0.27, 0.034), Vector3(0.24, 0.1, 0.006), sil)
+			TrapMesh.box(root, Vector3(0.06, -0.27, 0.035), Vector3(0.62, 0.34, 0.006), sil)
+		else:
+			TrapMesh.sphere(root, Vector3(0.0, 0.18, 0.034), 0.1, sil, Vector3(1.2, 1.0, 0.1))   # sanggul
 		TrapMesh.box(root, Vector3(0.06, -0.26, 0.035), Vector3(0.5, 0.36, 0.006), sil)
 	return root
 
@@ -787,7 +957,8 @@ func _build_story() -> void:
 	_pos_ronda(Vector3(-1.0, 0.0, -82.7))
 	for wpos in [[Vector3(-4.08, 1.9, -73.0), Vector3(1, 0, 0)], [Vector3(2.08, 2.0, -77.5), Vector3(-1, 0, 0)],
 			[Vector3(-4.08, 2.1, -88.0), Vector3(1, 0, 0)], [Vector3(2.08, 1.9, -92.5), Vector3(-1, 0, 0)]]:
-		_emak_window(wpos[0], wpos[1])
+		# kiri (x −4) = Emak, kanan (x +2) = Pak Tetangga: Perang Sandal
+		_emak_window(wpos[0], wpos[1], true, (wpos[1] as Vector3).x < 0.0)
 	# Landmark: rumah mansion + menara bersungkup emas di balik gerbang (terlihat dari gang awal)
 	LevelPropKit.add_mansion(level_props, Vector3(-1.0, 0, -121.0), Color(0.9, 0.85, 0.76), Color(0.32, 0.36, 0.42), Vector3(22.0, 11.0, 12.0))
 	var plaster := LevelPropKit.get_wall_plaster_material(Color(0.92, 0.88, 0.8))
@@ -795,7 +966,50 @@ func _build_story() -> void:
 	_vis(Vector3(-1.0, 34.3, -118.0), Vector3(6.0, 0.7, 6.0), LevelPropKit.get_stone_material(false))
 	var dome := LevelPropKit.add_sphere(level_props, Vector3(-1.0, 36.2, -118.0), 2.6, 4.4, Color(0.95, 0.75, 0.25), 0.3, 0.15)
 	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gate_destination()
 	GameManager.player_respawned.connect(_on_story_respawn)
+
+
+## Tujuan akhir terbaca dari lintasan final: fasad mansion berjendela hangat menjulang di balik tembok ujung,
+## lentera di pilar gerbang, papan kayu bergaya menu. Visual saja, di luar jangkauan kucing (tembok 3 m tetap batas).
+func _gate_destination() -> void:
+	var plaster := LevelPropKit.get_wall_plaster_material(Color(0.93, 0.87, 0.76))
+	var wood := LevelPropKit.get_wood_plank_material(Color(0.45, 0.29, 0.17))
+	var warm := TrapMesh.emissive(Color(1.0, 0.8, 0.46), 1.6)
+	var c := Vector3(-1.0, 0.0, -110.5)
+	_vis(c + Vector3(0, 4.6, 0), Vector3(13.0, 9.2, 1.2), plaster)
+	var roof := _vis(c + Vector3(0, 9.6, 0.4), Vector3(14.0, 0.3, 3.2), LevelPropKit.get_roof_tile_material(Color(0.32, 0.36, 0.42)))
+	roof.rotation_degrees.x = -14.0
+	for row in [[4.2, [-4.6, -1.6, 1.6, 4.6]], [7.0, [-4.6, -1.6, 1.6, 4.6]]]:
+		for wx in row[1]:
+			var wp := c + Vector3(float(wx), float(row[0]), 0.62)
+			_vis(wp, Vector3(1.3, 1.5, 0.06), wood)
+			var g := _vis(wp + Vector3(0, 0, 0.04), Vector3(1.05, 1.25, 0.03), warm, null, false)
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_vis(wp + Vector3(0, 0, 0.06), Vector3(0.06, 1.25, 0.03), wood)
+	# lentera hangat di puncak kedua pilar gerbang
+	for px in [-4.9, 2.9]:
+		var lp := Vector3(px, 5.95, -104.0)
+		_vis(lp, Vector3(0.34, 0.42, 0.34), LevelPropKit.get_mat(Color(0.14, 0.14, 0.16), 0.4, 0.5))
+		var lg := _vis(lp, Vector3(0.26, 0.32, 0.36), warm, null, false)
+		lg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sign_root := Node3D.new()
+	level_props.add_child(sign_root)
+	sign_root.position = Vector3(-3.97, 1.35, -100.2)
+	sign_root.rotation_degrees.y = 90.0
+	TrapMesh.box(sign_root, Vector3.ZERO, Vector3(1.32, 0.62, 0.04), LevelPropKit.get_wood_plank_material(Color(0.36, 0.22, 0.12)))
+	TrapMesh.box(sign_root, Vector3(0, 0, 0.02), Vector3(1.2, 0.5, 0.03), LevelPropKit.get_wood_plank_material(Color(0.62, 0.42, 0.24)))
+	var l := Label3D.new()
+	l.text = "TAMAN MANSION →\nTamu agung lewat karpet.\nKucing kecil lewat sela jeruji."
+	l.font_size = 30
+	l.pixel_size = 0.0034
+	l.modulate = Color(0.98, 0.93, 0.8)
+	l.outline_modulate = Color(0.3, 0.16, 0.06)
+	l.outline_size = 8
+	l.width = 340.0
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.position = Vector3(0, 0, 0.04)
+	sign_root.add_child(l)
 
 
 ## Pos ronda: tiang menempel tembok (ber-collider), atap kayu + genteng 2,4 m menaungi lintasan selebar jalan
@@ -951,6 +1165,8 @@ func _build_zone_1_nature() -> void:
 		"verge_weights": [3, 3, 2, 2, 3, 2],
 		"rock_density": 0.002,
 		"far_tree_count": 30,
+		"far_tree_builder": func(p: Vector3, _yaw: float, sc: float) -> void:
+			DecorTree.build(level_props, p, 5.6 * sc, absi(int(p.x * 13.0) + int(p.z * 7.0) * 3), true),
 		"far_tree_min_band": 14,
 		"far_tree_max_band": 60,
 		"falling_leaf_emitters": 8,

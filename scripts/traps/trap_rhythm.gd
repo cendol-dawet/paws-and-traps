@@ -69,6 +69,8 @@ const TELL_RADIUS: float = 8.0
 
 var phase: Phase = Phase.IDLE
 var phase_time: float = 0.0
+## Lama wind-up (tell) terakhir sebelum commit nyata, dtk (dibaca uji: harus ≥ MIN_WINDUP)
+var last_tell_time: float = -1.0
 var is_fake_run: bool = false
 ## true bila serangan ini dipicu meong (subclass boleh membidik sumber suara)
 var lured: bool = false
@@ -94,6 +96,49 @@ var _cycle_faked: bool = false
 var _base_fake_recovery: bool = false
 var _base_windup: float = 0.5
 var _base_fake_rest: float = 0.45
+## Trap tetangga yang tidak boleh menyerang bersamaan (mis. Mobil Sein ↔ Mobil Alarm): trap ini menunggu
+## selama rival wind-up/commit/recovery/recovery palsu atau sedang kembali ke posisi.
+var rivals: Array[Node3D] = []
+
+
+## Cahaya tell khas benda (mata di celah kotak surat, mata anjing, lampu kamar Emak...): menyala berkedip hanya
+## selama wind-up ancaman NYATA (tipuan tetap gelap = bisa dipelajari). Bukan ikon: menempel di bagian benda.
+var _tell_glows: Array[StandardMaterial3D] = []
+
+
+func add_tell_glow(parent: Node3D, pos: Vector3, radius: float, col: Color, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col.darkened(0.6)
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = 0.0
+	m.roughness = 0.3
+	var mi := TrapMesh.sphere(parent, pos, radius, m, scl, 10)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_tell_glows.append(m)
+	return mi
+
+
+func _update_tell_glow() -> void:
+	if _tell_glows.is_empty():
+		return
+	var e := 0.0
+	if phase == Phase.WINDUP and not is_fake_run:
+		e = 5.0 if fmod(phase_time, 0.16) < 0.1 else 1.6
+	for m in _tell_glows:
+		m.emission_energy_multiplier = e
+
+
+func rival_busy() -> bool:
+	for r in rivals:
+		if not is_instance_valid(r):
+			continue
+		var ph := int(r.get("phase"))
+		if ph == Phase.WINDUP or ph == Phase.COMMIT or ph == Phase.RECOVERY or ph == Phase.FAKE_REST:
+			return true
+		if r.get("returning") == true or r.get("_returning") == true:
+			return true
+	return false
 
 
 func _ready() -> void:
@@ -221,6 +266,7 @@ func _make_box_area(size: Vector3, offset: Vector3, parent: Node3D) -> Area3D:
 # ---------------------------------------------------------------- siklus
 func _physics_process(delta: float) -> void:
 	phase_time += delta
+	_update_tell_glow()
 	_respawn_block = maxf(_respawn_block - delta, 0.0)
 	match phase:
 		Phase.IDLE, Phase.TELL:
@@ -235,12 +281,12 @@ func _physics_process(delta: float) -> void:
 			if _late_t >= 0.0:
 				_late_t -= delta
 				if _late_t < 0.0 and _respawn_block <= 0.0:
-					if combo_blocked(self):
+					if combo_blocked(self) or rival_busy():
 						_late_t = 0.05
 					else:
 						_start_windup()
 			elif _respawn_block <= 0.0 and p != null and p.get("is_dead") != true and _should_trigger() \
-					and not combo_blocked(self):
+					and not combo_blocked(self) and not rival_busy():
 				lured = false
 				_start_windup()
 		Phase.WINDUP:
@@ -253,6 +299,7 @@ func _physics_process(delta: float) -> void:
 					AudioManager.play("fake", -6.0)
 					_enter(Phase.COOLDOWN)
 				else:
+					last_tell_time = phase_time
 					_enter(Phase.COMMIT)
 					_commit_feedback()
 					_on_commit_start()
@@ -348,8 +395,9 @@ func _commit_feedback() -> void:
 
 
 # ---------------------------------------------------------------- kombo (bersama semua trap)
+## Jam kombo = waktu fisika game (bukan jam dinding): jeda kombo tetap benar saat frame tersendat / dijeda
 static func _now() -> float:
-	return float(Time.get_ticks_msec()) / 1000.0
+	return float(Engine.get_physics_frames()) / float(Engine.physics_ticks_per_second)
 
 
 static func register_commit(n: Node3D) -> void:
@@ -418,7 +466,10 @@ func hear_meow(from: Vector3) -> bool:
 		_:
 			lured = true
 			lure_pos = from
-			_start_windup()
+			if rival_busy() or combo_blocked(self):
+				_late_t = 0.05
+			else:
+				_start_windup()
 			return true
 
 

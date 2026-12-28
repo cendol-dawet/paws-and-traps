@@ -202,6 +202,10 @@ func _sample_prediction() -> void:
 
 
 func _on_windup_start() -> void:
+	if _tell_glows.is_empty():
+		# Dua mata kuning menyala di dalam celah surat (hanya ancaman nyata)
+		for sx in [-1.0, 1.0]:
+			add_tell_glow(_aim, MOUTH + Vector3(0.07 * sx, 0.0, 0.03), 0.028, Color(1.0, 0.85, 0.2))
 	_shots_fired = 0
 	_sample_prediction()
 	if not is_fake_run:

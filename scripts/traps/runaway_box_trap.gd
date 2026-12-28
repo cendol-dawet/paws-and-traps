@@ -33,6 +33,9 @@ func _build() -> void:
 	cooldown_time = maxf(cooldown_time, 1.3)
 	_carrier = TrapMesh.pivot(self, Vector3.ZERO, "Carrier")
 	_shell = TrapMesh.pivot(_carrier, Vector3.ZERO, "Shell")
+	# Mata putih mengintip dari celah bawah kardus saat kaki keluar (hanya ancaman nyata)
+	for sx in [-1.0, 1.0]:
+		add_tell_glow(_shell, Vector3(0.09 * sx, 0.1, -SIZE.z * 0.5 - 0.005), 0.024, Color(1.0, 0.97, 0.85), Vector3(1.0, 0.7, 0.4))
 	var card := TrapMesh.noise_mat("cardboard", Color(0.47, 0.32, 0.17), Color(0.63, 0.46, 0.27),
 		Color(0.74, 0.57, 0.36), 0.09, 2.2, 0.93, 2.5, 0.45)
 	var card_in := TrapMesh.mat("cardboard_in", Color(0.36, 0.24, 0.12), 0.95)

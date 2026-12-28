@@ -4,6 +4,7 @@ const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
 const WorldLook = preload("res://scripts/visual/world_look.gd")
 const NatureKit = preload("res://scripts/visual/nature_kit.gd")
 const NatureScatter = preload("res://scripts/visual/nature_scatter.gd")
+const DecorTree = preload("res://scripts/visual/decor_tree.gd")
 const PlayerCatScene = preload("res://scenes/player_cat.tscn")
 
 @onready var btn_new_game: Button = $UILayer/LeftMenuColumn/SignButtons/Slot1/BtnNewGame
@@ -315,8 +316,10 @@ func _upgrade_menu_visuals() -> void:
 	]
 	for old_t in trees_root.get_children():
 		old_t.queue_free()
-	for td in tree_transforms:
-		LevelPropKit.add_tree(trees_root, td[0], td[1])
+	# Pohon dekor prosedural (sama dengan Zone 1: batang, cabang, gugus daun bercelah), posisi tetap
+	for i in range(tree_transforms.size()):
+		var td: Array = tree_transforms[i]
+		DecorTree.build(trees_root, td[0], 5.6 * float(td[1]), i * 5 + 3)
 
 	# Helai rumput 3D bergoyang angin & bunga di sekitar jalan batu & sudut bawah
 	LevelPropKit.add_grass_tufts_batch(env_root, [
@@ -342,6 +345,8 @@ func _upgrade_menu_visuals() -> void:
 		"verge_density": 0.09,
 		"rock_density": 0.006,
 		"far_tree_count": 10,
+		"far_tree_builder": func(p: Vector3, _yaw: float, sc: float) -> void:
+			DecorTree.build(env_root, p, 5.8 * sc, absi(int(p.x * 13.0) + int(p.z * 7.0) * 3), true),
 		"far_tree_min_band": 6,
 		"falling_leaf_emitters": 6,
 		"extra_clear_circles": [Vector3(1.42, 0.7, 1.75), Vector3(0.15, 1.6, 5.0)],

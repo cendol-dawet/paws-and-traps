@@ -45,6 +45,7 @@ func _ready() -> void:
 
 	_build_zone_2_environment()
 	_build_zone_2_nature()
+	_build_menu_language()
 
 	if GameManager.has_checkpoint:
 		var cp := GameManager.current_checkpoint_pos
@@ -292,3 +293,46 @@ func _on_zone_exit_entered(body: Node3D) -> void:
 func _return_to_main_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
+
+
+## Bahasa visual menu (visual saja, tanpa collider; gameplay Zone 2 tidak berubah): papan kayu sambutan di awal,
+## papan + keset + kotak bunga di teras sebagai tujuan akhir yang terbaca menuju Zone 3.
+func _build_menu_language() -> void:
+	_menu_board(self, Vector3(-3.0, 1.45, 3.2), 25.0, "TAMAN MANSION\nRumput dipangkas, tanaman pendendam.\nJalan di batu, jangan di air.", true)
+	var facade: Node3D = $GiantMansionFacade
+	_menu_board(facade, Vector3(3.05, 1.7, -2.18), 0.0, "RUMAH RAKSASA\nPerabot di dalam sedang iri.\nLap kaki dulu, Pus.", false)
+	# keset kayu di depan pintu + kotak bunga di kiri-kanan tangga teras
+	LevelPropKit.add_box_mat(facade, Vector3(0, 0.435, 0.6), Vector3(2.0, 0.03, 0.9), LevelPropKit.get_fabric_material(Color(0.55, 0.36, 0.2)), false, 0.0, false)
+	var wood := LevelPropKit.get_wood_plank_material(Color(0.58, 0.38, 0.22))
+	var cols := [Color(0.95, 0.35, 0.45), Color(0.98, 0.85, 0.3), Color(0.95, 0.95, 0.9)]
+	for sx in [-1.0, 1.0]:
+		var c := Vector3(5.75 * sx, 0.0, 6.3)
+		LevelPropKit.add_box_mat(facade, c + Vector3(0, 0.22, 0), Vector3(0.7, 0.44, 1.6), wood, false)
+		for i in 6:
+			var fp := c + Vector3(-0.15 + 0.3 * float(i % 2), 0.52, -0.6 + 0.24 * float(i))
+			LevelPropKit.add_sphere(facade, fp, 0.11, 0.18, cols[i % 3], 0.7, 0.0, false)
+			LevelPropKit.add_sphere(facade, fp + Vector3(0, -0.06, 0.08), 0.13, 0.16, Color(0.24, 0.42, 0.16), 0.85, 0.0, false)
+
+
+func _menu_board(parent: Node3D, pos: Vector3, yaw: float, text: String, post: bool) -> void:
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.position = pos
+	root.rotation_degrees.y = yaw
+	var wood := LevelPropKit.get_wood_plank_material(Color(0.62, 0.42, 0.24))
+	var frame := LevelPropKit.get_wood_plank_material(Color(0.36, 0.22, 0.12))
+	LevelPropKit.add_box_mat(root, Vector3.ZERO, Vector3(1.32, 0.62, 0.04), frame, false)
+	LevelPropKit.add_box_mat(root, Vector3(0, 0, 0.02), Vector3(1.2, 0.5, 0.03), wood, false)
+	if post:
+		LevelPropKit.add_box_mat(root, Vector3(0, -0.85, -0.03), Vector3(0.09, 1.2, 0.09), frame, false)
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = 30
+	l.pixel_size = 0.0034
+	l.modulate = Color(0.98, 0.93, 0.8)
+	l.outline_modulate = Color(0.3, 0.16, 0.06)
+	l.outline_size = 8
+	l.width = 340.0
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.position = Vector3(0, 0, 0.04)
+	root.add_child(l)

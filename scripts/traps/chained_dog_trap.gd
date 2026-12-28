@@ -428,6 +428,7 @@ func _build_dog() -> void:
 	for sx in [1.0, -1.0]:
 		var ep: Vector3 = Vector3(0.05 * sx, 0.722, -0.522) - (origin["Head"] as Vector3)
 		TrapMesh.sphere(_head, ep, 0.019, eye, Vector3.ONE, 12)
+		add_tell_glow(_head, ep + Vector3(0, 0, -0.012), 0.012, Color(1.0, 0.62, 0.2))
 		var lp := TrapMesh.pivot(_head, ep + Vector3(0, 0.004, 0.0))
 		TrapMesh.sphere(lp, Vector3.ZERO, 0.0235, lid, Vector3(1.05, 1.0, 1.08), 12)
 		# garis kelopak gelap: mata terpejam terbaca dari jauh
@@ -688,7 +689,7 @@ func _idle_process(delta: float, near: bool) -> void:
 		_sniff_t -= delta
 		if _sniff_t <= 0.0:
 			_sniff_t = 1.7
-			AudioManager.play("sniff", -12.0, 0.9)
+			AudioManager.play_at(global_transform * _pos, "sniff", -10.0, 0.9, 10.0)
 		_p_wag = 0.25
 	else:
 		var home := _pos.distance_to(home_pos) < 0.12
@@ -707,7 +708,7 @@ func _idle_process(delta: float, near: bool) -> void:
 			_snore_t -= delta
 			if _snore_t <= 0.0:
 				_snore_t = 2.6
-				AudioManager.play("snore", -13.0)
+				AudioManager.play_at(global_transform * _pos, "snore", -11.0, 1.0, 9.0)
 	_apply_pose(delta)
 	_rope_step(delta)
 

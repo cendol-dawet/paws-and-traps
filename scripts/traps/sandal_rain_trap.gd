@@ -1,174 +1,333 @@
 extends Node3D
-## Hujan Sandal Emak (final Zone 1). Kebohongan: "karpet merah sudah kelihatan, tinggal lari".
-## Lintasan dibagi dua paruh (A dekat, B jauh) dengan pos ronda beratap di tengah. Pola tetap (tanpa acak):
-## siklus CYCLE dtk; A kering [0, DRY), B kering [DRY, 2*DRY), lalu keduanya basah sebentar.
-## Paruh basah dihujani rentetan (volley) sandal tiap VOLLEY_GAP dtk dari ketinggian DROP_H.
-## Tell: sandal terlihat jatuh ≥ 1 dtk sebelum menyentuh tinggi kucing + teriakan Emak saat paruh mulai basah.
-## Hitbox = badan sandal (0,17 × 0,40 m) pada posisi jatuhnya saat itu; tidak ada area mematikan lain.
-## Kering DRY dtk cukup untuk menyeberangi satu paruh dengan sprint (A 13 m ≈ 2,6 dtk, B 13,8 m ≈ 2,7 dtk),
-## tidak cukup dengan jalan (3,8 m/s × 3,2 dtk = 12,2 m). B sengaja lebih panjang: sisa stamina sprint nonstop
-## (±0,9 dtk) + jalan hanya menempuh ±13,5 m dalam jendela B. Sprint nonstop A→B kehabisan stamina (3,5 dtk) di tengah B; yang istirahat
-## satu siklus di pos ronda lolos. Trap tidak bisa dikalahkan: pola berjalan terus, respawn mengulang pola.
+## Perang Sandal (final Zone 1, dulu "Hujan Sandal"). Kebohongan: "karpet merah sudah kelihatan, tinggal lari".
+## Emak (jendela kiri, bersanggul) dan Pak Tetangga (jendela kanan, berpeci) saling melempar sandal jepit dari
+## jendela siluet yang sudah ada; kucing terjebak di tengah. Tidak ada sandal dari langit: tiap sandal keluar dari
+## tangan di jendela, ancang-ancang, lalu melengkung.
+## Lintasan tetap dua paruh (A dekat, B jauh) dengan pos ronda beratap di tengah (zona netral, tidak dilempari).
+## Pola tetap (tanpa acak), siklus CYCLE dtk: A damai [0, DRY), B damai [DRY, 2*DRY), lalu keduanya perang sebentar.
+## Saat paruh perang, lemparan bergantian kiri-kanan tiap THROW_GAP dtk (bisa dihafal: Emak, Pak, Emak, Pak...).
+## Watak tetap: Emak membidik ke DEPAN kucing (lari lurus = kena), Pak Tetangga membidik titik kucing SEKARANG
+## (diam = kena). Kucing di luar paruh → mereka saling bidik kaki tembok seberang.
+## Tell tiap lemparan ≥ 0,7 dtk: tangan keluar memegang sandal + ancang-ancang (WINDUP) lalu bayangan di aspal
+## menandai titik jatuh selama FLIGHT dtk. Hitbox = badan sandal, hanya pada akhir jatuh (setinggi kucing).
+## Peran stamina tetap: paruh damai DRY dtk cukup untuk sprint (A 13 m ≈ 2,6 dtk), tidak untuk jalan (12,2 m);
+## sprint nonstop A→B habis di tengah B. Yang istirahat satu siklus di pos ronda lolos.
+## Audio posisional dan hanya saat kucing di area final; sebelum itu jendela tenang (tidak ada ketukan dari start).
 
 const DRY: float = 3.2
 const BOTH_WET: float = 0.4
 const CYCLE: float = DRY * 2.0 + BOTH_WET
-const VOLLEY_GAP: float = 0.6
-const DROP_H: float = 5.2
-const FALL_G: float = 7.0
-const LIE_TIME: float = 0.45
-const COL_GAP: float = 0.5
-const ROW_GAP: float = 0.62
+const THROW_GAP: float = 0.3
+const WINDUP: float = 0.45
+const FLIGHT: float = 0.8
+const LIE_TIME: float = 1.1
+## Ukuran sandal 1,5× sandal jendela Emak (sol 0,165 × 0,40 m)
+const SANDAL_K: float = 1.5
 const HALF := Vector3(0.083, 0.03, 0.2)
 const CAT_R: float = 0.18
 const CAT_H: float = 0.58
-## Fase awal (respawn/scene): A baru mulai basah, B kering = pemain melihat satu putaran dulu
+const PAIR_GAP: float = 0.5
 const START_T: float = DRY
+## Area aktif: mulai selangkah lewat garis start final (CP5 −67,1 tetap tenang). Masuk → tangan keluar dulu ≥ 1,25 dtk sebelum sandal pertama jatuh
+const ACTIVE_Z_NEAR: float = -67.6
 
 @export var x_min: float = -4.0
 @export var x_max: float = 2.0
-## Paruh A dan B: [z_dekat, z_jauh] (z_jauh < z_dekat, kucing berjalan ke -Z)
 @export var a_z: Vector2 = Vector2(-69.0, -81.5)
 @export var b_z: Vector2 = Vector2(-84.1, -96.6)
-@export var death_caption: String = "Hujan sandal reda 3,2 detik. Staminamu 3,5 detik. Pos ronda gratis, lho."
+## Jendela [posisi muka jendela, sisi (-1 kiri/Emak, +1 kanan/Pak Tetangga), paruh]
+@export var windows: Array = [
+	[Vector3(-4.08, 1.9, -73.0), -1, 0], [Vector3(2.08, 2.0, -77.5), 1, 0],
+	[Vector3(-4.08, 2.1, -88.0), -1, 1], [Vector3(2.08, 1.9, -92.5), 1, 1],
+]
+@export var death_caption: String = "Perang Sandal: Emak 1, Pak Tetangga 1, Kucing 0. Pos ronda itu zona netral, lho."
 
 var t: float = START_T
 var phase: int = 0  # dibaca test/HUD; 7 = beku (selaras TrapRhythm.Phase.FROZEN)
+var active: bool = false
+## Hitungan lemparan & bunyi (dibaca uji headless)
+var throw_count: int = 0
+var sound_count: int = 0
 var _frozen: bool = false
-var _mm: Array[MultiMesh] = []
 var _halves: Array = []
-var _volleys: Array = []   # per paruh: Array[float] waktu mendarat dalam siklus
-var _shout_done: Array = [false, false]
+var _arms: Array = []        # per jendela: {pivot, hand_sandal, face, nrm}
+var _throws: Array = []      # per paruh: Array[{t_land, win}] dalam siklus
+var _flying: Array = []      # sandal aktif: {node, shadow, from, to, t0, yaw, win}
+var _pool: Array = []
+var _shadow_pool: Array = []
+var _war_announced: Array = [false, false]
+var _passed: bool = false
 var _player: Node3D
+var _shadow_mat: StandardMaterial3D
 
 
 func _ready() -> void:
 	add_to_group("traps")
 	_halves = [a_z, b_z]
+	_shadow_mat = StandardMaterial3D.new()
+	_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shadow_mat.albedo_color = Color(0.05, 0.03, 0.02, 0.5)
+	_shadow_mat.vertex_color_use_as_albedo = false
 	for h in 2:
-		_volleys.append(_volley_times(h))
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = _sandal_mesh()
-		var n := _cols() * _rows(h) * 3
-		mm.instance_count = n
-		mm.visible_instance_count = 0
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		mmi.extra_cull_margin = 8.0
-		add_child(mmi)
-		_mm.append(mm)
+		_throws.append(_throw_times(h))
+	for w in windows:
+		_arms.append(_build_arm(w[0], int(w[1])))
+	for i in 32:
+		var s := _make_sandal(self)
+		s.top_level = true
+		s.visible = false
+		_pool.append(s)
+		var sh := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.5
+		cm.bottom_radius = 0.5
+		cm.height = 0.004
+		cm.radial_segments = 16
+		cm.rings = 1
+		sh.mesh = cm
+		sh.material_override = _shadow_mat.duplicate()
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sh.top_level = true
+		sh.visible = false
+		add_child(sh)
+		_shadow_pool.append(sh)
 	GameManager.player_respawned.connect(_on_player_respawned)
 
 
-## Waktu mendarat rentetan untuk paruh h (dalam siklus). Paruh basah = kebalikan jendela keringnya.
-func _volley_times(h: int) -> Array:
+## Waktu mendarat lemparan paruh h (dalam siklus), bergantian kiri (genap) & kanan (ganjil).
+## Mendarat hanya di jendela perang paruh itu: [akhir damai + 0,1, awal damai berikut − 0,05].
+func _throw_times(h: int) -> Array:
 	var dry_start := 0.0 if h == 0 else DRY
-	var dry_end := dry_start + DRY
+	var wet0 := dry_start + DRY + 0.1
+	var wet1 := dry_start + CYCLE - 0.05
 	var out: Array = []
-	# basah dari dry_end sampai dry_start + CYCLE; rentetan terakhir tepat sebelum kering dimulai
-	var tl := dry_start + CYCLE - 0.05
-	while tl >= dry_end - VOLLEY_GAP * 0.5:
-		out.append(fposmod(tl, CYCLE))
-		tl -= VOLLEY_GAP
+	var n := 0
+	var tl := wet0
+	while tl <= wet1:
+		out.append({"t": fposmod(tl, CYCLE), "side": -1 if n % 2 == 0 else 1})
+		n += 1
+		tl += THROW_GAP
 	return out
 
 
-func _cols() -> int:
-	return int(floor((x_max - x_min) / COL_GAP)) + 1
+## Lengan dari jendela: lengan baju (daster batik / kemeja kotak), tangan, sandal di genggaman
+func _build_arm(face: Vector3, side: int) -> Dictionary:
+	var nrm := Vector3(-side, 0, 0)  # menghadap jalan
+	var pivot := Node3D.new()
+	add_child(pivot)
+	pivot.top_level = true
+	pivot.global_position = face + Vector3(0, -0.12, 0) + nrm * 0.02
+	pivot.basis = Basis(Vector3.UP, atan2(nrm.x, nrm.z))
+	var sleeve: Material
+	if side < 0:
+		sleeve = TrapMesh.noise_mat("emak_batik", Color(0.36, 0.12, 0.1), Color(0.62, 0.26, 0.14),
+			Color(0.82, 0.6, 0.3), 2.2, 6.0, 0.85, 1.5, 0.3, true)
+	else:
+		sleeve = TrapMesh.mat("pak_shirt", Color(0.3, 0.42, 0.56), 0.8)
+	var skin := TrapMesh.mat("emak_skin", Color(0.72, 0.5, 0.36), 0.6)
+	var arm := TrapMesh.pivot(pivot, Vector3(0, 0, -0.3))
+	TrapMesh.capsule(arm, Vector3(0, 0, 0.22), 0.065, 0.46, sleeve, Vector3(PI * 0.5, 0, 0))
+	TrapMesh.capsule(arm, Vector3(0, 0, 0.5), 0.045, 0.2, skin, Vector3(PI * 0.5, 0, 0))
+	var hand := TrapMesh.pivot(arm, Vector3(0, 0.02, 0.62))
+	TrapMesh.sphere(hand, Vector3.ZERO, 0.05, skin, Vector3(1.0, 0.8, 1.2))
+	var held := _make_sandal(hand)
+	held.position = Vector3(0, 0.1, 0.02)
+	held.rotation = Vector3(-1.2, 0, 0)
+	held.scale = Vector3.ONE
+	arm.visible = false
+	# Lampu kamar menyala di balik siluet saat giliran jendela ini melempar (tell cahaya)
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(0.5, 0.35, 0.2)
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.8, 0.45)
+	glow.emission_energy_multiplier = 0.0
+	var gm := TrapMesh.box(pivot, Vector3(0.0, 0.52, 0.04), Vector3(0.9, 0.1, 0.004), glow)
+	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return {"root": pivot, "arm": arm, "held": held, "face": face, "nrm": nrm, "side": side, "glow": glow}
 
 
-func _rows(h: int) -> int:
-	var z: Vector2 = _halves[h]
-	return int(floor(absf(z.x - z.y) / ROW_GAP)) + 1
-
-
-## Sandal jepit 1,5× sandal jendela Emak: sol putih + lapis biru (satu mesh gabungan untuk MultiMesh)
-func _sandal_mesh() -> Mesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sole := BoxMesh.new()
-	sole.size = Vector3(HALF.x * 2.0, 0.035, HALF.z * 2.0)
-	st.set_color(Color(0.93, 0.93, 0.9))
-	st.append_from(sole, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.0, 0)))
-	var top := BoxMesh.new()
-	top.size = Vector3(HALF.x * 1.8, 0.02, HALF.z * 1.9)
-	st.append_from(top, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.027, 0)))
-	var strap := BoxMesh.new()
-	strap.size = Vector3(HALF.x * 1.6, 0.02, 0.025)
-	st.append_from(strap, 0, Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.05, -0.05)))
-	var m := st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.36, 0.78)
-	mat.roughness = 0.7
-	m.surface_set_material(0, mat)
-	return m
-
-
-func _cell(h: int, i: int, j: int, k: int) -> Vector3:
-	var z: Vector2 = _halves[h]
-	var ox := COL_GAP * 0.5 * float(k % 2)
-	var oz := ROW_GAP * 0.5 * float((k / 2) % 2)
-	var x := x_min + 0.1 + float(i) * COL_GAP + ox
-	var zz := z.x - 0.2 - float(j) * ROW_GAP - oz
-	return Vector3(minf(x, x_max - 0.1), 0.0, maxf(zz, z.y + 0.2))
-
-
-## Tinggi sandal rentetan yang mendarat di tl pada waktu siklus `now` (−1 = tidak terlihat)
-func _height(now: float, tl: float) -> float:
-	var dt := fposmod(tl - now + CYCLE * 0.5, CYCLE) - CYCLE * 0.5   # waktu sampai mendarat
-	var fall := sqrt(2.0 * DROP_H / FALL_G)
-	if dt > fall or dt < -LIE_TIME:
-		return -1.0
-	if dt <= 0.0:
-		return 0.0
-	var s := fall - dt
-	return maxf(DROP_H - 0.5 * FALL_G * s * s, 0.0)
+## Sandal jepit asli: sol membulat dua lapis (putih bawah, biru atas) + tali Y biru (sama dengan Sandal Emak)
+func _make_sandal(parent: Node3D) -> Node3D:
+	var n := Node3D.new()
+	parent.add_child(n)
+	var white := TrapMesh.mat("sandal_white", Color(0.93, 0.93, 0.9), 0.82)
+	var blue := TrapMesh.mat("sandal_blue", Color(0.12, 0.32, 0.72), 0.7)
+	TrapMesh.capsule(n, Vector3(0, 0, 0), 0.055, 0.27, white, Vector3(PI * 0.5, 0, 0), Vector3(1.0, 1.0, 0.22))
+	TrapMesh.capsule(n, Vector3(0, 0.011, 0), 0.052, 0.265, blue, Vector3(PI * 0.5, 0, 0), Vector3(1.0, 1.0, 0.08))
+	TrapMesh.cyl(n, Vector3(0, 0.03, -0.075), 0.006, 0.006, 0.04, blue, Vector3.ZERO, 6)
+	for sx in [-1.0, 1.0]:
+		TrapMesh.cyl(n, Vector3(0.025 * sx, 0.035, -0.035), 0.007, 0.007, 0.1, blue, Vector3(1.1, 0, -0.9 * sx), 6)
+	n.scale = Vector3.ONE * SANDAL_K
+	return n
 
 
 func _physics_process(delta: float) -> void:
 	if _frozen:
 		return
+	var p := _get_player()
+	active = p != null and p.global_position.z < ACTIVE_Z_NEAR and p.global_position.z > b_z.y - 6.0
+	if not _passed and p != null and p.global_position.z < b_z.y - 0.6 and p.get("is_dead") != true:
+		_on_passed()
+	if not active:
+		_hide_arms()
+		return
 	var prev := t
 	t = fposmod(t + delta, CYCLE)
 	for h in 2:
-		_update_half(h, prev)
+		_schedule_half(h, prev)
+	_update_flying()
 	_check_hit()
 
 
-func _update_half(h: int, prev: float) -> void:
-	var mm := _mm[h]
-	var idx := 0
-	var vol: Array = _volleys[h]
-	var cols := _cols()
-	var rows := _rows(h)
-	for k in range(vol.size()):
-		var tl: float = vol[k]
-		var y := _height(t, tl)
-		if y < 0.0:
-			continue
-		# teriakan Emak saat rentetan pertama paruh ini mulai terlihat jatuh (tell paruh basah)
-		if k == vol.size() - 1 and not _shout_done[h]:
-			_shout_done[h] = true
-			AudioManager.play("hus", -7.0, 0.9 + 0.15 * float(h))
-		for j in rows:
-			for i in cols:
-				if idx >= mm.instance_count:
-					break
-				var p := _cell(h, i, j, k) + Vector3(0, y + 0.02, 0)
-				var spin := 0.0 if y < 1.4 else (y * 2.3 + float(i + j))
-				var b := Basis(Vector3.UP, 0.35 * float((i * 7 + j * 3 + k) % 5 - 2)) * Basis(Vector3.RIGHT, spin)
-				mm.set_instance_transform(idx, Transform3D(b, to_local(p) if is_inside_tree() else p))
-				mm.set_instance_color(idx, Color(1, 1, 1))
-				idx += 1
-		if y == 0.0 and _height(prev, tl) > 0.0:
-			AudioManager.play("slap", -9.0, 0.8 + 0.1 * float(k % 3))
-	mm.visible_instance_count = idx
-	# reset teriakan saat paruh kering
-	if idx == 0:
-		_shout_done[h] = false
+## Mulai ancang-ancang lemparan yang mendarat FLIGHT + WINDUP dtk lagi; lepas sandal tepat FLIGHT sebelum mendarat
+func _schedule_half(h: int, prev: float) -> void:
+	for th in _throws[h]:
+		var tl: float = th["t"]
+		var w := _win_index(h, int(th["side"]))
+		if _crossed(prev, t, fposmod(tl - FLIGHT - WINDUP, CYCLE)):
+			_begin_windup(w, h)
+		if _crossed(prev, t, fposmod(tl - FLIGHT, CYCLE)):
+			_release(w, h, tl)
+	# Animasi ancang-ancang lengan (tangan keluar, terangkat ke belakang)
+	for w in range(_arms.size()):
+		var a: Dictionary = _arms[w]
+		if a.has("wind_t"):
+			var k := clampf((_cyc_since(float(a["wind_t"]))) / WINDUP, 0.0, 1.0)
+			var arm: Node3D = a["arm"]
+			arm.position.z = lerpf(-0.3, 0.05, clampf(k * 2.5, 0.0, 1.0))
+			arm.rotation.x = lerpf(0.0, -1.25, clampf((k - 0.3) / 0.7, 0.0, 1.0))
+
+
+func _win_index(h: int, side: int) -> int:
+	for i in range(windows.size()):
+		if int(windows[i][2]) == h and int(windows[i][1]) == side:
+			return i
+	return 0
+
+
+static func _crossed(a: float, b: float, x: float) -> bool:
+	if b >= a:
+		return x > a and x <= b
+	return x > a or x <= b
+
+
+func _cyc_since(t0: float) -> float:
+	return fposmod(t - t0, CYCLE)
+
+
+func _begin_windup(w: int, h: int) -> void:
+	var a: Dictionary = _arms[w]
+	a["wind_t"] = t
+	(a["arm"] as Node3D).visible = true
+	(a["held"] as Node3D).visible = true
+	(a["glow"] as StandardMaterial3D).emission_energy_multiplier = 2.2
+	if not _war_announced[h]:
+		_war_announced[h] = true
+		_play(a["face"], "creak", -10.0, 1.4 if int(a["side"]) < 0 else 1.0)
+		_play(a["face"], "hus", -6.0, 0.9 if int(a["side"]) < 0 else 0.7)
+		var lines := ["Ini sandal siapa, Pak?!", "Punya Emak, nih!"]
+		var root: Node3D = a["root"]
+		TrapRhythm.float_text(self, to_local(root.global_position) + Vector3(0, 0.75, 0),
+			lines[0 if int(a["side"]) < 0 else 1], Color(1.0, 0.85, 0.6), 1.4)
+
+
+## Lepas sandal: dua sandal (sepasang) melengkung ke titik bidik; bayangan muncul di titik jatuh
+func _release(w: int, h: int, t_land: float) -> void:
+	var a: Dictionary = _arms[w]
+	var side := int(a["side"])
+	var hand: Node3D = a["held"]
+	var from := hand.global_position
+	var arm: Node3D = a["arm"]
+	arm.rotation.x = 0.4
+	(a["held"] as Node3D).visible = false
+	(a["glow"] as StandardMaterial3D).emission_energy_multiplier = 0.4
+	a.erase("wind_t")
+	var tw := arm.create_tween()
+	tw.tween_interval(0.12)
+	tw.tween_property(arm, "position:z", -0.3, 0.12)
+	tw.tween_callback(func() -> void: arm.visible = false)
+	var targets := _aim(h, side)
+	for k in range(targets.size()):
+		if _pool.is_empty():
+			break
+		var s: Node3D = _pool.pop_back()
+		var sh: MeshInstance3D = _shadow_pool.pop_back()
+		var to: Vector3 = targets[k]
+		s.visible = true
+		s.global_position = from
+		sh.visible = true
+		sh.global_position = Vector3(to.x, global_position.y + 0.014, to.z)
+		_flying.append({"quiet": true} if k > 0 else {})
+		_flying[-1].merge({"node": s, "shadow": sh, "from": from + Vector3(0, 0, 0.12 * float(k)), "to": to,
+			"t0": t, "yaw": atan2(to.x - from.x, to.z - from.z) + 0.6 * float(k), "landed": false, "spin": 15.0 + 4.0 * float(k)})
+	throw_count += 1
+	_play(from, "pounce", -14.0, 0.85 if side < 0 else 0.7, 12.0)
+
+
+## Titik bidik sepasang sandal. Kucing di paruh ini: Emak = posisi depan kucing (kecepatan × FLIGHT),
+## Pak Tetangga = posisi kucing sekarang. Selain itu: kaki tembok seberang (saling serang).
+func _aim(h: int, side: int) -> Array:
+	var z: Vector2 = _halves[h]
+	var p := _get_player()
+	var w: Array = windows[_win_index(h, side)]
+	var face: Vector3 = w[0]
+	var tgt := Vector3(x_max - 0.45 if side < 0 else x_min + 0.45, 0.0, face.z + (0.8 if side < 0 else -0.8))
+	var dir := Vector3(0, 0, -1)
+	if p != null and p.get("is_dead") != true and p.global_position.z < z.x + 0.3 and p.global_position.z > z.y - 0.3:
+		var v: Vector3 = p.get("velocity") if p.get("velocity") != null else Vector3.ZERO
+		v.y = 0.0
+		if v.length() > 0.5:
+			dir = v.normalized()
+		tgt = p.global_position + (v * FLIGHT if side < 0 else Vector3.ZERO)
+	tgt.x = clampf(tgt.x, x_min + 0.2, x_max - 0.2)
+	tgt.z = clampf(tgt.z, z.y + 0.2, z.x - 0.2)
+	var second := tgt + dir * PAIR_GAP * (1.0 if side < 0 else -1.0)
+	second.x = clampf(second.x, x_min + 0.2, x_max - 0.2)
+	second.z = clampf(second.z, z.y + 0.2, z.x - 0.2)
+	var gy := global_position.y + 0.02
+	return [Vector3(tgt.x, gy, tgt.z), Vector3(second.x, gy, second.z)]
+
+
+func _update_flying() -> void:
+	for i in range(_flying.size() - 1, -1, -1):
+		var f: Dictionary = _flying[i]
+		var el := _cyc_since(float(f["t0"]))
+		var s: Node3D = f["node"]
+		var sh: MeshInstance3D = f["shadow"]
+		var from: Vector3 = f["from"]
+		var to: Vector3 = f["to"]
+		if el < FLIGHT:
+			var k := el / FLIGHT
+			var pos := from.lerp(to, k)
+			pos.y += sin(k * PI) * 1.3
+			s.global_position = pos
+			s.rotation = Vector3(el * float(f["spin"]), float(f["yaw"]), 0.0)
+			# Bayangan titik jatuh menebal & membesar menjelang sandal tiba
+			var r := lerpf(0.14, 0.3, k)
+			sh.scale = Vector3(r * 1.0, 1.0, r * 1.6)
+			sh.rotation.y = float(f["yaw"])
+			(sh.material_override as StandardMaterial3D).albedo_color.a = lerpf(0.18, 0.62, k)
+		elif el < FLIGHT + LIE_TIME:
+			if not bool(f["landed"]):
+				f["landed"] = true
+				s.global_position = to
+				s.rotation = Vector3(0.0, float(f["yaw"]) + 0.7, 0.0)
+				sh.visible = false
+				# satu "plak" per pasang (sandal kedua senyap), redam cepat dengan jarak
+				if not f.has("quiet"):
+					_play(to, "slap", -10.0, 0.85 + 0.1 * float(i % 3), 13.0)
+		else:
+			_free_sandal(i)
+
+
+func _free_sandal(i: int) -> void:
+	var f: Dictionary = _flying[i]
+	(f["node"] as Node3D).visible = false
+	(f["shadow"] as Node3D).visible = false
+	_pool.append(f["node"])
+	_shadow_pool.append(f["shadow"])
+	_flying.remove_at(i)
 
 
 func _check_hit() -> void:
@@ -178,39 +337,52 @@ func _check_hit() -> void:
 	if float(p.get("_respawn_grace")) > 0.0:
 		return
 	var cp := p.global_position
-	var ground := global_position.y
-	for h in 2:
-		var z: Vector2 = _halves[h]
-		if cp.z > z.x + 0.4 or cp.z < z.y - 0.4:
+	for f in _flying:
+		if bool(f["landed"]):
 			continue
-		var vol: Array = _volleys[h]
-		for k in range(vol.size()):
-			var y := _height(t, vol[k])
-			if y <= 0.0:
-				continue
-			var sy := ground + y + 0.02
-			if sy - HALF.y > cp.y + CAT_H + 0.05 or sy + HALF.y < cp.y - 0.05:
-				continue
-			# sandal terdekat di grid rentetan ini
-			var c0 := _cell(h, 0, 0, k)
-			var i := clampi(int(round((cp.x - c0.x) / COL_GAP)), 0, _cols() - 1)
-			var j := clampi(int(round((c0.z - cp.z) / ROW_GAP)), 0, _rows(h) - 1)
-			for di in [-1, 0, 1]:
-				for dj in [-1, 0, 1]:
-					var ii: int = clampi(i + di, 0, _cols() - 1)
-					var jj: int = clampi(j + dj, 0, _rows(h) - 1)
-					var c := _cell(h, ii, jj, k)
-					var dx := maxf(absf(cp.x - c.x) - HALF.x, 0.0)
-					var dz := maxf(absf(cp.z - c.z) - HALF.z, 0.0)
-					if dx * dx + dz * dz < CAT_R * CAT_R:
-						_kill(p)
-						return
+		var s: Node3D = f["node"]
+		var sp := s.global_position
+		# hanya akhir jatuh (sandal setinggi badan kucing) yang mematikan
+		if sp.y - 0.05 > cp.y + CAT_H or sp.y + 0.05 < cp.y - 0.05:
+			continue
+		var d := cp - sp
+		d.y = 0.0
+		var local := d.rotated(Vector3.UP, -float(f["yaw"]))
+		var dx := maxf(absf(local.x) - HALF.x * SANDAL_K * 0.8, 0.0)
+		var dz := maxf(absf(local.z) - HALF.z, 0.0)
+		if dx * dx + dz * dz < CAT_R * CAT_R:
+			if p.has_method("set_killer"):
+				p.call("set_killer", self)
+			var kd := (f["to"] as Vector3) - (f["from"] as Vector3)
+			kd.y = 0.0
+			p.call("hit_by_trap", kd.normalized() if kd.length() > 0.1 else Vector3(0, 0, 1))
+			return
 
 
-func _kill(p: Node3D) -> void:
-	if p.has_method("set_killer"):
-		p.call("set_killer", self)
-	p.call("hit_by_trap", Vector3(0, 0, 1))
+func _hide_arms() -> void:
+	for a in _arms:
+		(a["arm"] as Node3D).visible = false
+		(a["glow"] as StandardMaterial3D).emission_energy_multiplier = 0.0
+		a.erase("wind_t")
+	for i in range(_flying.size() - 1, -1, -1):
+		_free_sandal(i)
+
+
+## Setelah lolos: Emak & Pak Tetangga kompak menengok ke jalan
+func _on_passed() -> void:
+	_passed = true
+	for w in [2, 3]:
+		var a: Dictionary = _arms[w]
+		TrapRhythm.float_text(self, to_local((a["root"] as Node3D).global_position) + Vector3(0, 0.8, 0),
+			"Lho, kucingnya mana?", Color(1.0, 0.92, 0.7), 2.4)
+	_play(windows[3][0], "hus", -8.0, 1.1)
+
+
+func _play(pos: Vector3, sfx: String, db: float, pitch: float, max_d: float = 18.0) -> void:
+	if not active and sfx != "hus":
+		return
+	sound_count += 1
+	AudioManager.play_at(pos, sfx, db, pitch, max_d)
 
 
 func get_death_caption() -> String:
@@ -222,7 +394,7 @@ func get_kill_focus() -> Vector3:
 	return (p.global_position if p != null else global_position) + Vector3(0, 0.6, 0)
 
 
-## Paruh kering saat ini (0 = A, 1 = B, -1 = keduanya basah) — untuk uji & dekor
+## Paruh damai saat ini (0 = A, 1 = B, -1 = keduanya perang) — untuk uji & dekor
 func dry_half() -> int:
 	if t < DRY - 0.05:
 		return 0
@@ -234,13 +406,13 @@ func dry_half() -> int:
 func freeze_trap() -> void:
 	_frozen = true
 	phase = 7
-	for mm in _mm:
-		mm.visible_instance_count = 0
+	_hide_arms()
 
 
 func reset_pattern() -> void:
 	t = START_T
-	_shout_done = [false, false]
+	_war_announced = [false, false]
+	_hide_arms()
 
 
 func _on_player_respawned(p: Node3D) -> void:

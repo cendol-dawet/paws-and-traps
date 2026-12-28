@@ -63,6 +63,9 @@ func _build() -> void:
 	_dog = TrapMesh.pivot(self, Vector3(GAP_X, 0.42, -0.42), "Dog")
 	TrapMesh.sphere(_dog, Vector3.ZERO, 0.17, fur, Vector3(1.0, 0.95, 1.1), 20)
 	_snout = TrapMesh.pivot(_dog, Vector3(0, -0.04, 0.14))
+	# Mata anjing berkilat di celah papan (hanya ancaman nyata)
+	for sx in [-1.0, 1.0]:
+		add_tell_glow(_dog, Vector3(0.045 * sx, 0.08, 0.1), 0.016, Color(1.0, 0.7, 0.25))
 	TrapMesh.capsule(_snout, Vector3(0, 0, 0.08), 0.065, 0.2, fur, Vector3(PI * 0.5, 0, 0), Vector3(1.0, 1.0, 0.85))
 	TrapMesh.sphere(_snout, Vector3(0, 0.03, 0.18), 0.035, nose, Vector3(1.2, 0.9, 1.0))
 	_jaw = TrapMesh.pivot(_snout, Vector3(0, -0.035, 0.02))

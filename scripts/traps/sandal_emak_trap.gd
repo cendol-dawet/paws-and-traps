@@ -63,6 +63,8 @@ func _build() -> void:
 	var sil := TrapMesh.mat("emak_sil", Color(0.09, 0.06, 0.05), 0.9)
 	var warm := LevelPropKit.get_fabric_material(Color(0.92, 0.64, 0.34))
 	TrapMesh.box(self, Vector3(0, WIN_Y, wz + 0.006), Vector3(WIN_SIZE.x * 0.96, WIN_SIZE.y * 0.96, 0.004), warm)
+	# Lampu kamar Emak menyala terang di balik siluet saat tangan bersandal keluar (hanya ancaman nyata)
+	add_tell_glow(self, Vector3(-0.22, WIN_Y + 0.22, wz + 0.007), 0.12, Color(1.0, 0.82, 0.5), Vector3(1.0, 1.0, 0.05))
 	TrapMesh.sphere(self, Vector3(0.1, WIN_Y + 0.08, wz + 0.009), 0.13, sil, Vector3(1.0, 1.15, 0.1))
 	TrapMesh.sphere(self, Vector3(0.03, WIN_Y + 0.17, wz + 0.009), 0.09, sil, Vector3(1.2, 1.0, 0.1))
 	TrapMesh.box(self, Vector3(0.08, WIN_Y - 0.27, wz + 0.009), Vector3(0.46, 0.3, 0.004), sil)

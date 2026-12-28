@@ -87,6 +87,7 @@ func _build_leaf(hinge_x: float, dir: float, iron: Material, gold: Material) -> 
 	pivot.position = Vector3(hinge_x, 0.0, 0.0)
 	add_child(pivot)
 	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false  # daun diputar lewat pivot induk: jeruji ber-collider ikut menutup
 	pivot.add_child(body)
 	var x := 0.05
 	while x <= LEAF_W + 0.001:
