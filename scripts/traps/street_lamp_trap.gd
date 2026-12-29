@@ -12,6 +12,12 @@ extends TrapRhythm
 @export var slam_time: float = 0.18
 @export var impact_hold: float = 0.12
 @export var trigger_size: Vector3 = Vector3(3.2, 2.2, 4.4)
+## Pola pertemuan tetap (bukan acak, bukan "lolos 2×"): pertemuan ke-1 nyata, ke-2 tipuan→nyata, ke-3 nyata, ulang.
+## Hitungan bertahan melewati respawn. Tipuan tanpa derit & tanpa lajur cahaya berkedip.
+@export var fake_pattern: bool = true
+## Pertemuan nyata yang sudah terjadi (dibaca uji)
+var encounter: int = 0
+var _enc_faked: bool = false
 
 const POLE_H: float = 3.9
 const IRON := Color(0.15, 0.17, 0.2)
@@ -35,8 +41,14 @@ var _near_t: float = 0.0
 
 func _build() -> void:
 	commit_shake = false
+	# pola lolos-2× diganti pola pertemuan tetap (jalur sekali lewat jarang memicu varian)
+	pattern_variants = 1
+	fake_windups = 0
+	_fakes_left = 0
 	if punchline == "":
 		punchline = "Silau, ya? Hehe."
+	if death_caption == "":
+		death_caption = "Derit + lajur cahaya berkedip = tiang membanting ke tempat yang kamu tuju. Berhenti atau belok."
 	say_height = 4.6
 	cooldown_time = maxf(cooldown_time, 0.42)  # = lama berdiri lagi di _on_reset
 	_aim = Node3D.new()
@@ -160,6 +172,37 @@ func _yaw_to_player() -> float:
 	return clampf(yaw, -lim, lim)
 
 
+## Waktu dari derit (mulai wind-up) sampai tiang benar-benar menghantam lajur (hitbox aktif)
+func hit_time() -> float:
+	return windup_time + slam_time * 0.9
+
+
+## Yaw lokal ke titik dunia, dibatasi aim_limit; NAN bila di luar kerucut/jangkauan banting
+func _lane_yaw(q: Vector3, strict: bool) -> float:
+	var lp := to_local(q)
+	var d := Vector2(lp.x, lp.z).length()
+	var yaw := atan2(-lp.x, -lp.z)
+	var lim := deg_to_rad(aim_limit_deg)
+	if strict and (d < 0.7 or d > POLE_H + 0.35 or absf(yaw) > lim + deg_to_rad(4.0)):
+		return NAN
+	return clampf(yaw, -lim, lim)
+
+
+## Tell dimulai saat kucing (sekarang atau perkiraan saat hantam) berada di lajur banting
+func _should_trigger() -> bool:
+	var p := get_player()
+	if p == null or p.global_position.distance_to(global_position) > tell_radius:
+		return false
+	return not is_nan(_lane_yaw(predict_player_pos(hit_time()), true)) or not is_nan(_lane_yaw(p.global_position, true))
+
+
+func _start_windup() -> void:
+	if fake_pattern and not lured and encounter % 3 == 1 and not _enc_faked:
+		_enc_faked = true
+		_fakes_left = maxi(_fakes_left, 1)
+	super._start_windup()
+
+
 func _idle_process(delta: float, near: bool) -> void:
 	# Tell: lampu menoleh cepat mengikuti kucing (tidak tertahan kombo: menoleh bukan serangan).
 	# Reaksi pertama (≤ 0,2 dtk): kedip "melirik" + lingkaran cahaya meluncur ke depan kaki kucing.
@@ -190,7 +233,12 @@ func _idle_process(delta: float, near: bool) -> void:
 
 
 func _on_windup_start() -> void:
-	_aim_target = _yaw_to_player()
+	# Arah terkunci sejak derit: ke posisi kucing yang diperkirakan saat tiang menghantam
+	if lured or get_player() == null:
+		_aim_target = _yaw_to_player()
+	else:
+		var y := _lane_yaw(predict_player_pos(hit_time()), true)
+		_aim_target = y if not is_nan(y) else _yaw_to_player()
 	# Tanda khas ancaman nyata: derit logam. Tipuan melengkung diam-diam tanpa derit.
 	if not is_fake_run:
 		AudioManager.play_at(global_position + Vector3(0, 2.0, 0), "creak", -2.0, 1.0, 20.0)
@@ -226,6 +274,9 @@ func _on_fake() -> void:
 
 func _on_commit_start() -> void:
 	_light.light_energy = _base_energy * 1.6
+	if not is_followup:
+		encounter += 1
+		_enc_faked = false
 
 
 func _commit_process(_delta: float, t: float) -> bool:

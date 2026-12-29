@@ -197,45 +197,105 @@ func _on_reset() -> void:
 	tw.set_parallel(true)
 	tw.tween_property(_door_pivot, "rotation:y", 0.0, 0.25)
 	tw.tween_property(_carrier, "rotation:x", 0.0, 0.2)
-	# Maju kembali tanpa hitbox, pelan, dan berhenti bila kucing di depan bemper (tidak menjepit/melempar)
+	# Kembali parkir: tell 0,7 dtk (lampu depan berkedip + "TUT-TUT" kunci remote), lalu maju sampai selesai
 	_returning = _carrier.position.z > 0.001
-	_wait_honked = false
+	if _returning:
+		_ret_tell = 0.0
+		AudioManager.play_at(global_position, "beep", -3.0, 0.62, 18.0)
+		TrapRhythm.notify_tell(self, to_global(Vector3(0, 0, -2.2)))
 
 
-## Maju kembali ke posisi parkir: 6,5 m/s, tanpa hitbox. Kucing di jalur depan → mobil menunggu + "tin" pelan.
-const RETURN_SPEED: float = 6.5
+## Maju kembali ke posisi parkir ±4,5 m/s (< sprint), tanpa berhenti. Didahului tell RETURN_TELL dtk:
+## lampu depan berkedip ganda + "TUT-TUT" kunci remote nada rendah (beda dari BIP mundur).
+## Hitbox kembali hanya bemper depan (sisi yang bergerak), setinggi bemper: kucing di atap aman.
+const RETURN_SPEED: float = 4.5
+const RETURN_TELL: float = 0.7
 var _returning: bool = false
-var _wait_honked: bool = false
-## true bila mobil sedang menunggu kucing minggir (dibaca uji headless)
+var _ret_tell: float = -1.0
+var _front_hz: Area3D
+var _ret_kill: bool = false
+## Tidak pernah menunggu lagi (dibiarkan false; dibaca uji lama)
 var waiting_for_cat: bool = false
+var last_return_tell: float = -1.0
+
+
+func _ensure_front_hz() -> void:
+	if _front_hz != null:
+		return
+	_front_hz = Area3D.new()
+	_front_hz.name = "ReturnHazard"
+	_front_hz.monitorable = false
+	_front_hz.monitoring = false
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(2.0, 0.75, 0.45)
+	cs.shape = sh
+	_front_hz.add_child(cs)
+	_front_hz.position = Vector3(0.0, 0.45, -2.08)
+	_carrier.add_child(_front_hz)
+
+
+func get_death_caption() -> String:
+	if _ret_kill:
+		_ret_kill = false
+		return "Lampu kedip dua kali = mobil balik parkir. Minggir dari bemper depan."
+	if death_caption == "":
+		return "BIP BIP = mundur, \"klik\" gagang = pintu kanan terbanting. Jauhi bagasi dan pintu sopir."
+	return super.get_death_caption()
 
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if not _returning:
-		waiting_for_cat = false
 		return
+	_ensure_front_hz()
 	_respawn_block = maxf(_respawn_block, 0.05)
-	var step := RETURN_SPEED * delta
-	waiting_for_cat = _cat_in_return_path(step + 0.25)
-	if waiting_for_cat:
-		if not _wait_honked:
-			_wait_honked = true
-			AudioManager.play_at(global_position, "honk", -12.0, 1.3, 16.0)
+	if _ret_tell >= 0.0:
+		_ret_tell += delta
+		_head_mat.emission_energy_multiplier = 4.0 if fmod(_ret_tell, 0.35) < 0.12 else 0.25
+		if _ret_tell >= 0.35 and _ret_tell - delta < 0.35:
+			AudioManager.play_at(global_position, "beep", -3.0, 0.62, 18.0)
+		if _ret_tell >= RETURN_TELL:
+			last_return_tell = _ret_tell
+			_ret_tell = -1.0
+			_front_hz.monitoring = true
 		return
-	_carrier.position.z = maxf(_carrier.position.z - step, 0.0)
+	_head_mat.emission_energy_multiplier = 1.2
+	_carrier.position.z = maxf(_carrier.position.z - RETURN_SPEED * delta, 0.0)
+	if _front_hz.monitoring:
+		for b in _front_hz.get_overlapping_bodies():
+			if _is_player(b):
+				_ret_kill = true
+				kill_player(b, -global_transform.basis.z)
+				break
 	if _carrier.position.z <= 0.0:
-		_returning = false
+		_park()
 
 
-## Kucing berada di depan bemper depan (jalur maju) dalam `ahead` m, di lebar bodi, setinggi bodi
-func _cat_in_return_path(ahead: float) -> bool:
-	var p := get_player()
-	if p == null or p.get("is_dead") == true:
-		return false
-	var lp := _carrier.to_local(p.global_position)
-	var front := -2.2
-	return absf(lp.x) < 1.06 + 0.22 and lp.y < 1.6 and lp.z < front + 0.25 and lp.z > front - ahead - 0.22
+## Langsung parkir tanpa hitbox (selesai kembali, respawn, atau beku)
+func _park() -> void:
+	_ensure_front_hz()
+	_returning = false
+	_ret_tell = -1.0
+	_carrier.position = Vector3.ZERO
+	_carrier.rotation = Vector3.ZERO
+	_front_hz.monitoring = false
+	_head_mat.emission_energy_multiplier = 0.25
+	_door_pivot.rotation.y = 0.0
+	_door_shape.set_deferred("disabled", false)
+
+
+func _on_player_respawned(p: Node3D) -> void:
+	# Mobil selalu langsung ke posisi parkir tanpa hitbox saat kucing respawn (dekat: fase ikut di-reset)
+	if phase != Phase.FROZEN and (p.global_position.distance_to(global_position) <= RESPAWN_RESET_RADIUS \
+			or phase == Phase.IDLE or phase == Phase.TELL or phase == Phase.COOLDOWN):
+		_park()
+	super._on_player_respawned(p)
+
+
+func freeze_trap() -> void:
+	super.freeze_trap()
+	_park()
 
 
 func _on_kill_gag() -> void:

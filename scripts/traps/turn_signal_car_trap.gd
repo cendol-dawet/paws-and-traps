@@ -37,7 +37,26 @@ var _ret_from: float = 0.0
 var _returns: int = 0
 ## true bila sedang kembali parkir (dibaca uji & trap tetangga)
 var returning: bool = false
+## Tidak pernah menunggu lagi (dibiarkan false; dibaca uji lama)
 var waiting_for_cat: bool = false
+## Kembali parkir: tell jujur RETURN_TELL dtk (sein KANAN + tik relay lebih tinggi + roda depan membelok kanan),
+## lalu menyapu balik sampai selesai tanpa berhenti. Hitbox kembali hanya sisi kanan moncong setinggi bemper.
+const RETURN_TELL: float = 0.7
+var _ret_tell: float = -1.0
+var _sein_r_mat: StandardMaterial3D
+var _ret_hz: Area3D
+## Lama tell kembali terakhir (dibaca uji)
+var last_return_tell: float = -1.0
+## true sekali bila mobil pernah berhenti di tengah jalan kembali (harus selalu false)
+var stalled: bool = false
+var _ret_kill: bool = false
+
+
+func get_death_caption() -> String:
+	if _ret_kill:
+		_ret_kill = false
+		return "Sein kanan = balik parkir. Jangan nongkrong di sisi kanan moncong."
+	return super.get_death_caption()
 signal parked_again(count: int)
 
 
@@ -97,6 +116,26 @@ func _build() -> void:
 	TrapMesh.box(car, Vector3(-1.17, 0.98, -0.78), Vector3(0.05, 0.06, 0.12), _sein_mat)
 	for lx in [-0.5, 0.5]:
 		TrapMesh.box(car, Vector3(lx, 0.62, 2.155), Vector3(0.22, 0.12, 0.04), _brake_mat)
+	# Sein KANAN (tell kembali parkir): depan, belakang, samping, spion kanan
+	_sein_r_mat = TrapMesh.emissive(Color(1.0, 0.55, 0.08), 0.0)
+	_sein_r_mat.albedo_color = Color(0.55, 0.32, 0.1)
+	TrapMesh.box(car, Vector3(0.98, 0.62, -2.1), Vector3(0.14, 0.14, 0.06), _sein_r_mat)
+	TrapMesh.box(car, Vector3(1.06, 0.66, -1.6), Vector3(0.04, 0.08, 0.2), _sein_r_mat)
+	TrapMesh.box(car, Vector3(0.86, 0.66, 2.16), Vector3(0.3, 0.18, 0.05), _sein_r_mat)
+	TrapMesh.box(car, Vector3(1.06, 0.66, 1.75), Vector3(0.04, 0.12, 0.3), _sein_r_mat)
+	TrapMesh.box(car, Vector3(1.17, 0.98, -0.78), Vector3(0.05, 0.06, 0.12), _sein_r_mat)
+	# Hitbox kembali: sisi kanan moncong (yang bergerak ke tembok), setinggi bemper; atap aman. Dicek sendiri.
+	_ret_hz = Area3D.new()
+	_ret_hz.name = "ReturnHazard"
+	_ret_hz.monitorable = false
+	_ret_hz.monitoring = false
+	var rcs := CollisionShape3D.new()
+	var rsh := BoxShape3D.new()
+	rsh.size = Vector3(0.4, 0.75, 2.1)
+	rcs.shape = rsh
+	_ret_hz.add_child(rcs)
+	_ret_hz.position = Vector3(0.95, 0.45, -1.15)
+	car.add_child(_ret_hz)
 	# Hitbox ≤ visual: sisi kiri moncong (yang menghantam saat menyapu) + sudut bemper depan kiri
 	# (sedikit di luar collider bodi agar tersentuh sebelum dorongan fisika; tetap di dalam visual spion/roda/bemper)
 	_hz = make_hazard(Vector3(0.46, 0.8, 2.0), Vector3(-0.93, 0.5, -1.15), car)
@@ -201,38 +240,77 @@ func _on_reset() -> void:
 		returning = true
 		_ret_from = _yaw.rotation.y
 		_ret_t = 0.0
+		_ret_tell = 0.0
+		_blink_t = 0.0
+		TrapRhythm.notify_tell(self, get_meow_point())
 
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if not returning:
-		waiting_for_cat = false
 		return
 	_respawn_block = maxf(_respawn_block, 0.05)
-	waiting_for_cat = _cat_in_return_path()
-	if waiting_for_cat:
-		_brake_mat.emission_energy_multiplier = 2.5 if fmod(phase_time, 0.4) < 0.2 else 0.0
+	if _ret_tell >= 0.0:
+		# Tell kembali: sein kanan berkedip + tik relay lebih tinggi + roda depan membelok kanan
+		_ret_tell += delta
+		_blink_t += delta
+		var on := fmod(_blink_t, BLINK * 2.0) < BLINK
+		if on != _blink_on:
+			_blink_on = on
+			AudioManager.play_at(global_position, "tick", -5.0, 1.35 if on else 1.1, 18.0)
+		_sein_r_mat.emission_energy_multiplier = 7.0 if on else 0.0
+		_brake_mat.emission_energy_multiplier = 2.5
+		for sp in _steer:
+			sp.rotation.y = -deg_to_rad(24.0) * clampf(_ret_tell * 3.0, 0.0, 1.0)
+		if _ret_tell >= RETURN_TELL:
+			last_return_tell = _ret_tell
+			_ret_tell = -1.0
+			_ret_hz.monitoring = true
 		return
 	_ret_t += delta
+	_sein_r_mat.emission_energy_multiplier = 7.0 if fmod(_ret_t, BLINK * 2.0) < BLINK else 0.0
 	var k := clampf(_ret_t / return_time, 0.0, 1.0)
 	_yaw.rotation.y = lerpf(_ret_from, 0.0, k * k * (3.0 - 2.0 * k))
+	# Kucing yang tetap menghalangi sisi kanan moncong (setinggi bemper) terjepit; mobil tidak berhenti
+	if _ret_hz.monitoring:
+		for b in _ret_hz.get_overlapping_bodies():
+			if _is_player(b):
+				_ret_kill = true
+				kill_player(b, global_transform.basis.x)
+				break
 	if k >= 1.0:
-		returning = false
-		_brake_mat.emission_energy_multiplier = 0.0
+		_park()
 		_returns += 1
 		parked_again.emit(_returns)
 		# jeda aman dihitung dari mobil benar-benar parkir
 		_respawn_block = maxf(_respawn_block, cooldown_time)
 
 
-## Kucing di sisi kanan moncong (jalur balik ke tembok) → mobil menunggu
-func _cat_in_return_path() -> bool:
-	var p := get_player()
-	if p == null or p.get("is_dead") == true:
-		return false
-	var car := _yaw.get_node("Car") as Node3D
-	var lp := car.to_local(p.global_position)
-	return lp.x > 0.9 and lp.x < 1.06 + 1.2 and lp.z < -0.2 and lp.z > -2.5 and lp.y < 1.6
+## Langsung parkir tanpa hitbox (selesai kembali, respawn, atau beku)
+func _park() -> void:
+	returning = false
+	_ret_tell = -1.0
+	_yaw.rotation.y = 0.0
+	_yaw.position.y = 0.0
+	_ret_hz.monitoring = false
+	_brake_mat.emission_energy_multiplier = 0.0
+	_sein_r_mat.emission_energy_multiplier = 0.0
+	_sein_mat.emission_energy_multiplier = 0.0
+	for sp in _steer:
+		sp.rotation.y = 0.0
+
+
+func _on_player_respawned(p: Node3D) -> void:
+	# Mobil selalu langsung ke posisi parkir tanpa hitbox saat kucing respawn (dekat: fase ikut di-reset)
+	if phase != Phase.FROZEN and (p.global_position.distance_to(global_position) <= RESPAWN_RESET_RADIUS \
+			or phase == Phase.IDLE or phase == Phase.TELL or phase == Phase.COOLDOWN):
+		_park()
+	super._on_player_respawned(p)
+
+
+func freeze_trap() -> void:
+	super.freeze_trap()
+	_park()
 
 
 func _on_kill_gag() -> void:

@@ -1,26 +1,26 @@
-extends Node3D
+extends TrapRhythm
+## Tong Gelinding (Zone 1). Kebohongan: "aku cuma tong sampah, diam di ceruk".
+## Tell (≥ 0,7 dtk): tutup terangkat mengintip + tong bergoyang + decit. Commit: rebah lalu menggelinding ±8,5 m/s
+## melintang lajur; hitbox = penampang tong rebah (r 0,45). Pemicu = INTERSEP: tell dimulai saat kucing diperkirakan
+## tiba di lajur tong tepat ketika tong sampai di titik itu (laju kucing dihaluskan, TrapRhythm.predict_player_pos).
+## Lari lurus = kena; berhenti atau berbalik setelah decit = tong lewat di depan hidung.
+## Recovery palsu (roll_back): tong rebah diam seolah selesai, lalu tell yang sama dan menggelinding balik.
+## Selesai: tong berdiri di tempat lalu meluncur pulang ke ceruk tanpa hitbox (selalu terlihat, tidak menghilang).
+## Meong: terpancing langsung (menggelinding dari jauh) → lewat saat tong pulang.
+## Lokal: menggelinding ke +X dari origin. Path scene & nama node lama dipertahankan.
 
-enum State { IDLE, WINDUP, ROLLING, REST, COOLDOWN }
-
-@export var roll_speed: float = 15.4
+@export var roll_speed: float = 8.5
 @export var roll_distance: float = 11.6
-## Tahap A: 2.0 → 1.2 dtk tong menghilang sebelum muncul & siap lagi
+## Lama berdiri + meluncur pulang (dulu: lama tong menghilang sebelum muncul)
 @export var reset_delay: float = 1.2
-## Recovery palsu: setelah menggelinding, tong berhenti rebah seolah selesai, lalu mengintip-goyang
-## (tell khas yang sama, ≥ 0,7 dtk) dan menggelinding balik ke posisi awal
 @export var roll_back: bool = false
-@export var fake_rest_time: float = 0.5
 @export var roll_back_radius: float = 7.0
 
-var _state: State = State.IDLE
-## Tahap A+: 2 varian tetap (0 = sesuai konfigurasi, 1 = roll_back dibalik), maju setelah lolos 2×
-var variant: int = 0
-var _base_roll_back: bool = false
-var _pass_streak: int = 0
-var _engaged: bool = false
-var _killed: bool = false
 var _traveled: float = 0.0
 var _dir: float = 1.0
+var _home_t: float = -1.0
+var _home_from: float = 0.0
+var _rest_x: float = 0.0
 
 @onready var trigger_zone: Area3D = $TriggerZone
 @onready var can_carrier: Node3D = $CanCarrier
@@ -31,225 +31,178 @@ var _dir: float = 1.0
 @onready var roll_dust: CPUParticles3D = $CanCarrier/RollDust
 
 
-func _ready() -> void:
-	add_to_group("traps")
-	_base_roll_back = roll_back
-	trigger_zone.body_entered.connect(_on_trigger_zone_entered)
-	hitbox.body_entered.connect(_on_hitbox_entered)
+func _build() -> void:
+	if death_caption == "":
+		death_caption = "Tutup mengintip + decit = tong menggelinding ke depanmu. Berhenti, biar lewat."
+	if punchline == "":
+		punchline = "STRIKE!"
+	say_height = 1.6
+	windup_time = maxf(windup_time, 0.75)
+	recovery_time = maxf(fake_rest_time, MIN_RECOVERY)
+	fake_rest_time = 0.05
+	fake_recovery = roll_back
+	followup_radius = roll_back_radius
+	pattern_variants = 2
+	cooldown_time = maxf(cooldown_time, reset_delay)
 	# Hitbox disamakan dengan penampang tong rebah (r 0.43-0.46), bukan 0.58 yang lebih besar dari visual
 	var hcs := hitbox.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if hcs != null and hcs.shape is SphereShape3D:
 		var s := (hcs.shape as SphereShape3D).duplicate() as SphereShape3D
 		s.radius = 0.45
 		hcs.shape = s
-	_set_upright_pose()
-	set_physics_process(false)
-
-
-func _physics_process(delta: float) -> void:
-	if _state != State.ROLLING:
-		return
-
-	var step := roll_speed * delta
-	can_carrier.position.x += step * _dir
-	_traveled += step
-
-	# Putar silinder saat menggelinding sepanjang ±X lokal
-	spin_pivot.rotation.y -= (roll_speed / 0.42) * delta * _dir
-
-	# Cek tabrakan aktif setiap physics frame agar tidak luput pada kecepatan tinggi
-	for body in hitbox.get_overlapping_bodies():
-		if _is_player(body):
-			_hit_player(body)
-			break
-
-	if _traveled >= roll_distance:
-		can_carrier.position.x = roll_distance if _dir > 0.0 else 0.0
-		if roll_back and _dir > 0.0 and _player_near():
-			_fake_rest()
-		else:
-			_enter_cooldown()
-
-
-func _player_near() -> bool:
-	var p := get_tree().get_first_node_in_group("player") as Node3D
-	return p != null and p.get("is_dead") != true \
-		and p.global_position.distance_to(can_carrier.global_position) < roll_back_radius
-
-
-## Recovery palsu: tong rebah diam (debu reda) seolah sudah selesai, lalu tell susulan & balik
-func _fake_rest() -> void:
-	_state = State.REST
-	set_physics_process(false)
-	roll_dust.emitting = false
-	await get_tree().create_timer(fake_rest_time).timeout
-	if not is_inside_tree() or _state != State.REST:
-		return
-	if not _player_near():
-		_enter_cooldown()
-		return
-	# Tell susulan khas tong: tutup mengintip + bergoyang + decit (≥ 0,7 dtk)
-	TrapRhythm.notify_tell(self, can_carrier.global_position)
-	AudioManager.play("creak", -10.0, 1.4)
-	var lid0 := lid_mesh.position
-	var tw := create_tween()
-	tw.tween_property(lid_mesh, "position:y", lid0.y + 0.12, 0.1)
-	for i in 5:
-		tw.tween_property(spin_pivot, "rotation:y", spin_pivot.rotation.y + 0.25, 0.06)
-		tw.tween_property(spin_pivot, "rotation:y", spin_pivot.rotation.y - 0.25, 0.06)
-	tw.tween_property(lid_mesh, "position:y", lid0.y, 0.05)
-	await tw.finished
-	if not is_inside_tree() or _state != State.REST:
-		return
-	_dir = -1.0
-	_traveled = 0.0
-	_state = State.ROLLING
-	roll_dust.emitting = true
-	set_physics_process(true)
-
-
-func _on_trigger_zone_entered(body: Node3D) -> void:
-	if _state == State.IDLE and _is_player(body):
-		_windup_then_roll(body)
-
-
-func _on_hitbox_entered(body: Node3D) -> void:
-	if _state == State.ROLLING and _is_player(body):
-		_hit_player(body)
-
-
-func _player_alive() -> bool:
-	var p := get_tree().get_first_node_in_group("player") as Node3D
-	return p != null and p.get("is_dead") != true
-
-
-func _start_rolling() -> void:
-	_state = State.ROLLING
-	TrapRhythm.end_tell(self)
-	TrapRhythm.register_commit(self)
-	var pl := get_tree().get_first_node_in_group("player") as Node3D
-	_engaged = pl != null and pl.global_position.distance_to(global_position) < 7.0
-	if pl != null and pl.has_method("shake_commit"):
-		pl.call("shake_commit", can_carrier.global_position)
-	_traveled = 0.0
-	_dir = 1.0
-	set_physics_process(true)
-
-	# Rebahkan tong sampah 90 derajat & miringkan tutup sedikit
-	tip_pivot.position = Vector3(0.0, 0.42, -0.52)
-	tip_pivot.rotation = Vector3(PI * 0.5, 0.0, 0.0)
-	lid_mesh.position = Vector3(0.06, 0.58, 0.04)
-	lid_mesh.rotation = Vector3(0.18, 0.0, -0.22)
-	roll_dust.emitting = true
-
-
-func _hit_player(player: Node3D) -> void:
-	if player.get("is_dead") == true or player.get("controls_locked") == true:
-		return
-	_killed = true
-	_pass_streak = 0
-	if player.has_method("set_killer"):
-		player.call("set_killer", self)
-	if player.has_method("hit_by_trap"):
-		var roll_world_dir := global_transform.basis.x.normalized() * _dir
-		var away := (player.global_position - can_carrier.global_position)
-		away.y = 0.0
-		var knock_dir := (roll_world_dir * 1.2 + away).normalized()
-		player.call("hit_by_trap", knock_dir)
-
-
-func _enter_cooldown() -> void:
-	_state = State.COOLDOWN
-	if _engaged and not _killed and _player_alive():
-		_pass_streak += 1
-		if _pass_streak >= 2:
-			_pass_streak = 0
-			variant = (variant + 1) % 2
-			roll_back = _base_roll_back if variant == 0 else not _base_roll_back
-	_engaged = false
-	_killed = false
-	set_physics_process(false)
-	roll_dust.emitting = false
-	can_carrier.visible = false
+	hitbox.monitorable = false
 	hitbox.monitoring = false
-
-	await get_tree().create_timer(reset_delay).timeout
-	if not is_inside_tree():
-		return
-
-	can_carrier.position = Vector3.ZERO
-	_dir = 1.0
+	_hazards.append(hitbox)
+	trigger_zone.monitoring = false
 	_set_upright_pose()
-	can_carrier.visible = true
-	hitbox.monitoring = true
-
-	# Efek muncul memantul kecil saat reset ke posisi awal
-	# Pantulan di TipPivot (visual saja): skala non-uniform pada CanCarrier ikut ke Hitbox → error Jolt
-	tip_pivot.scale = Vector3(0.7, 1.2, 0.7)
-	var tw := create_tween()
-	tw.tween_property(tip_pivot, "scale", Vector3.ONE, 0.22)\
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-	_state = State.IDLE
-
-	# Jika pemain kebetulan masih berada di TriggerZone setelah reset
-	for body in trigger_zone.get_overlapping_bodies():
-		if _is_player(body):
-			_windup_then_roll(body)
-			break
 
 
-func _set_upright_pose() -> void:
-	tip_pivot.position = Vector3.ZERO
-	tip_pivot.rotation = Vector3.ZERO
-	spin_pivot.rotation = Vector3.ZERO
-	lid_mesh.position = Vector3(0.0, 1.07, 0.0)
-	lid_mesh.rotation = Vector3.ZERO
-	roll_dust.emitting = false
+## Variasi: 1 = recovery palsu dibalik (ada/tidak gelinding balik). Tanpa tipuan.
+func _variant_setup(v: int) -> void:
+	super._variant_setup(v)
+	_cycle_fake = false
 
 
-func _is_player(body: Node3D) -> bool:
-	return body != null and (body.is_in_group("player") or body.name == "PlayerCat")
-
-
-## Wind-up ≥ 0,7 dtk: tutup terangkat mengintip, tong bergoyang (tell khas benda), lalu menggelinding
-func _windup_then_roll(body: Node3D) -> void:
-	_state = State.WINDUP
-	# Kombo (kecuali dipancing meong = pilihan pemain): tunggu jeda setelah commit trap lain
-	while body != self and TrapRhythm.combo_blocked(self):
-		await get_tree().physics_frame
-		if not is_inside_tree():
-			return
-	TrapRhythm.begin_tell(self)
-	TrapRhythm.notify_tell(self, global_position)
-	AudioManager.play("creak", -10.0, 1.4)
-	var tw := create_tween()
-	tw.tween_property(lid_mesh, "position:y", 1.2, 0.1)
-	for i in 5:
-		tw.tween_property(tip_pivot, "rotation:z", 0.12, 0.06)
-		tw.tween_property(tip_pivot, "rotation:z", -0.12, 0.06)
-	tw.tween_property(tip_pivot, "rotation:z", 0.0, 0.05)
-	await tw.finished
-	if not is_inside_tree():
-		return
-	_start_rolling()
+func get_meow_point() -> Vector3:
+	return can_carrier.global_position
 
 
 func get_kill_focus() -> Vector3:
 	return can_carrier.global_position + Vector3(0.0, 0.5, 0.0)
 
 
-func kill_gag() -> void:
-	AudioManager.play("smug", -6.0)
+func _knock_dir(p: Node3D) -> Vector3:
+	var away := p.global_position - can_carrier.global_position
+	away.y = 0.0
+	return (global_transform.basis.x.normalized() * _dir * 1.2 + away).normalized()
 
 
-func get_death_caption() -> String:
-	return "STRIKE! Sepuluh pin, satu kucing."
-
-
-## Meong Pancingan: tong ikut terpancing & menggelinding dari jauh (lalu kucing lewat saat cooldown)
-func hear_meow(_from: Vector3) -> bool:
-	if _state != State.IDLE:
+## Intersep: kapan kucing tiba di garis tong (lokal z = 0) dibanding kapan tong tiba di x kucing
+func _should_trigger() -> bool:
+	var p := get_player()
+	if p == null:
 		return false
-	_windup_then_roll(self)
-	return true
+	var lp := to_local(p.global_position)
+	if lp.x < -0.5 or lp.x > roll_distance + 0.5 or absf(lp.z) > 7.0:
+		return false
+	var lv := global_transform.basis.inverse() * smooth_vel
+	if absf(lp.z) < 0.6:
+		# sudah di lajur: picu bila tong bisa tiba selagi kucing masih di sana
+		return absf(lv.z) < 1.0 and lp.x > 0.6
+	if lp.z * lv.z >= -0.05:
+		return false
+	var t_cat := -lp.z / lv.z
+	var x_at := lp.x + lv.x * t_cat
+	if x_at < 0.5 or x_at > roll_distance:
+		return false
+	var t_can := windup_time + 0.08 + x_at / roll_speed
+	return t_cat <= t_can + 0.02
+
+
+func _on_windup_start() -> void:
+	_home_t = -1.0
+	if is_followup:
+		AudioManager.play_at(can_carrier.global_position, "creak", -8.0, 1.4, 16.0)
+		lid_mesh.position = Vector3(0.06, 0.7, 0.04)
+		return
+	AudioManager.play_at(can_carrier.global_position, "creak", -6.0, 1.4, 16.0)
+
+
+func _windup_process(_delta: float, progress: float) -> void:
+	if is_followup:
+		spin_pivot.rotation.x = sin(phase_time * 52.0) * 0.12
+		return
+	lid_mesh.position.y = 1.07 + 0.13 * clampf(progress * 4.0, 0.0, 1.0)
+	tip_pivot.rotation.z = sin(phase_time * 52.0) * 0.12 * clampf(progress * 3.0, 0.0, 1.0)
+
+
+func _on_commit_start() -> void:
+	_traveled = 0.0
+	if is_followup:
+		_dir = -1.0
+		spin_pivot.rotation.x = 0.0
+	else:
+		_dir = 1.0
+		can_carrier.position.x = 0.0
+		# Rebahkan tong 90° & miringkan tutup sedikit
+		tip_pivot.position = Vector3(0.0, 0.42, -0.52)
+		tip_pivot.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+		lid_mesh.position = Vector3(0.06, 0.58, 0.04)
+		lid_mesh.rotation = Vector3(0.18, 0.0, -0.22)
+	set_hazard(hitbox, true)
+	roll_dust.emitting = true
+
+
+func _commit_process(delta: float, _t: float) -> bool:
+	var step := roll_speed * delta
+	can_carrier.position.x += step * _dir
+	_traveled += step
+	spin_pivot.rotation.y -= (roll_speed / 0.42) * delta * _dir
+	var limit := roll_distance if _dir > 0.0 else _rest_x
+	if _traveled >= limit:
+		can_carrier.position.x = roll_distance if _dir > 0.0 else 0.0
+		set_hazard(hitbox, false)
+		roll_dust.emitting = false
+		_rest_x = can_carrier.position.x
+		return true
+	return false
+
+
+func _on_fake_rest() -> void:
+	roll_dust.emitting = false
+
+
+## Selesai: berdiri di tempat (pantul kecil), lalu meluncur pulang tanpa hitbox
+func _on_reset() -> void:
+	set_hazard(hitbox, false)
+	roll_dust.emitting = false
+	if not is_inside_tree():
+		return
+	_home_from = can_carrier.position.x
+	_set_upright_pose()
+	can_carrier.position.x = _home_from
+	tip_pivot.scale = Vector3(0.8, 1.15, 0.8)
+	create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(tip_pivot, "scale", Vector3.ONE, 0.22)\
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_home_t = 0.0 if _home_from > 0.01 else -1.0
+
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if _home_t < 0.0:
+		return
+	_home_t += delta
+	var dur := maxf(reset_delay - 0.25, 0.4)
+	var k := clampf((_home_t - 0.25) / dur, 0.0, 1.0)
+	can_carrier.position.x = lerpf(_home_from, 0.0, k * k * (3.0 - 2.0 * k))
+	tip_pivot.rotation.z = sin(_home_t * 18.0) * 0.06 * (1.0 - k)
+	if k >= 1.0:
+		_home_t = -1.0
+		tip_pivot.rotation.z = 0.0
+
+
+func _on_player_respawned(p: Node3D) -> void:
+	super._on_player_respawned(p)
+	if phase == Phase.IDLE:
+		_home_t = -1.0
+		_set_upright_pose()
+		can_carrier.position = Vector3.ZERO
+
+
+func freeze_trap() -> void:
+	super.freeze_trap()
+	roll_dust.emitting = false
+
+
+func _set_upright_pose() -> void:
+	tip_pivot.position = Vector3.ZERO
+	tip_pivot.rotation = Vector3.ZERO
+	tip_pivot.scale = Vector3.ONE
+	spin_pivot.rotation = Vector3.ZERO
+	lid_mesh.position = Vector3(0.0, 1.07, 0.0)
+	lid_mesh.rotation = Vector3.ZERO
+	roll_dust.emitting = false
+
+
+func _on_kill_gag() -> void:
+	AudioManager.play("smug", -6.0)

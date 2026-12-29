@@ -74,11 +74,11 @@ emission = Color(0.25, 0.9, 0.38, 1)
 emission_energy_multiplier = 0.45
 
 [sub_resource type="BoxShape3D" id="Shape_ground"]
-size = Vector3(150, 1, 150)
+size = Vector3(150, 1, 176)
 
 [sub_resource type="BoxMesh" id="Mesh_grass_all"]
 material = SubResource("Mat_grass_fresh")
-size = Vector3(150, 1, 150)
+size = Vector3(150, 1, 176)
 
 [sub_resource type="BoxShape3D" id="Shape_grand_pillar"]
 size = Vector3(1.6, 5.6, 1.6)
@@ -177,7 +177,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 6.2)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 6.2)
 
 [node name="GroundBody" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, -0.5, -32)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, -0.5, -45)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="GroundBody"]
 shape = SubResource("Shape_ground")
@@ -223,10 +223,10 @@ body_color = Color(0.16, 0.3, 0.56, 1)
 
 [node name="Seg2_Mailbox" parent="Traps" instance=ExtResource("15_trap_mailbox")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.05, -16.3)
+trigger_size = Vector3(6, 2.4, 5.8)
 
 [node name="Seg2_StreetLamp" parent="Traps" instance=ExtResource("14_trap_lamp")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.4, 0.05, -16.3)
-fake_windups = 1
 fake_recovery = true
 aim_limit_deg = 25.0
 
@@ -242,7 +242,7 @@ trigger_size = Vector3(4, 2.4, 4)
 punchline = "Surat buat Si Manis. Kamu cuma bonus."
 
 [node name="Seg3_ManholeLeftCombo" parent="Traps" instance=ExtResource("7_trap_manhole")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 0.02, -52.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.02, -52.6)
 slide_direction = Vector3(0, 0, 1)
 
 [node name="Seg1_DogFence" parent="Traps" instance=ExtResource("18_trap_dog")]

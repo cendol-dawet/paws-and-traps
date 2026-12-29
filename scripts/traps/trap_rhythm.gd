@@ -209,6 +209,49 @@ func get_kill_focus() -> Vector3:
 	return global_position + Vector3(0.0, 1.0, 0.0)
 
 
+
+# ---------------------------------------------------------------- prediksi (fondasi waktu, bersama)
+## Serangan tiba 0,75–0,9 dtk sesudah tell dimulai: trap memicu dari posisi kucing yang DIPERKIRAKAN saat hitbox
+## aktif, bukan posisi sekarang. Laju dihaluskan ±0,1 dtk (eksponensial) agar satu frame belok/berhenti tidak
+## membuat tebakan melompat. Lurus terus = kena; berhenti, berbalik, atau belok setelah tell = lolos.
+const PREDICT_SMOOTH: float = 0.1
+var smooth_vel: Vector3 = Vector3.ZERO
+
+
+func _track_player(delta: float) -> void:
+	var p := get_player()
+	if p == null:
+		return
+	var v: Variant = p.get("velocity")
+	var vel: Vector3 = v if v is Vector3 else Vector3.ZERO
+	vel.y = 0.0
+	if p.get("is_dead") == true:
+		vel = Vector3.ZERO
+	smooth_vel = smooth_vel.lerp(vel, clampf(delta / PREDICT_SMOOTH, 0.0, 1.0))
+
+
+## Posisi kucing (dunia) yang diperkirakan `t` dtk lagi, dari laju yang dihaluskan
+func predict_player_pos(t: float) -> Vector3:
+	var p := get_player()
+	if p == null:
+		return global_position
+	return p.global_position + smooth_vel * maxf(t, 0.0)
+
+
+## true bila kucing (sekarang atau perkiraan `t` dtk lagi) berada di kotak lokal `center` ± `half`.
+## Dipakai trap yang hitbox-nya aktif `t` dtk setelah tell: tell dimulai saat kucing diperkirakan masuk area hantam.
+func predicted_in_box(t: float, center: Vector3, half: Vector3, max_dist: float = 9.0) -> bool:
+	var p := get_player()
+	if p == null or p.get("is_dead") == true:
+		return false
+	if p.global_position.distance_to(global_position) > max_dist:
+		return false
+	for q in [p.global_position, predict_player_pos(t)]:
+		var lp := to_local(q) - center
+		if absf(lp.x) <= half.x and absf(lp.y) <= half.y + 1.0 and absf(lp.z) <= half.z:
+			return true
+	return false
+
 # ---------------------------------------------------------------- pembangun area
 ## Area pemicu (monitorable=false). Kembalikan area agar subclass bisa menaruhnya.
 func make_trigger(size: Vector3, offset: Vector3, parent: Node3D = null) -> Area3D:
@@ -266,6 +309,7 @@ func _make_box_area(size: Vector3, offset: Vector3, parent: Node3D) -> Area3D:
 # ---------------------------------------------------------------- siklus
 func _physics_process(delta: float) -> void:
 	phase_time += delta
+	_track_player(delta)
 	_update_tell_glow()
 	_respawn_block = maxf(_respawn_block - delta, 0.0)
 	match phase:

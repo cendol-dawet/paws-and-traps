@@ -15,6 +15,12 @@ extends TrapRhythm
 ## Tembakan susulan; tell susulan (bendera tersentak + decit) 0,7 dtk sebelumnya (= wind-up minimum)
 @export var followup_delay: float = 0.85
 const FOLLOWUP_TELL: float = TrapRhythm.MIN_WINDUP
+## Moncong mengikuti kucing selama wind-up, lalu BERHENTI + "klik" LOCK_BEFORE dtk sebelum tembak.
+## Bidikan dihitung saat klik dari posisi + laju (dihaluskan) kucing: lurus terus = kena, berhenti/berbalik sesudah klik = lolos.
+const LOCK_BEFORE: float = 0.22
+var _locked: bool = false
+var _lock_target: Vector3 = Vector3.ZERO
+var _lock_yaw: float = 0.0
 @export var trigger_size: Vector3 = Vector3(8.0, 2.4, 5.8)
 
 const RED := Color(0.84, 0.24, 0.22)
@@ -65,6 +71,8 @@ func _build() -> void:
 	if punchline == "":
 		punchline = "Ada kiriman buat Pus! PLAK!"
 	fake_text = "Cuma brosur~"
+	if death_caption == "":
+		death_caption = "Klik = bidikan terkunci ke arah larimu. Berhenti atau berbalik sesudah klik."
 	say_height = 2.1
 	# Tiang kayu tetap; kotak di atasnya menoleh
 	var post_mat := StandardMaterial3D.new()
@@ -169,6 +177,33 @@ func get_kill_focus() -> Vector3:
 	return _aim.to_global(Vector3(0, 1.2, 0))
 
 
+func _should_trigger() -> bool:
+	if player_in_trigger():
+		return true
+	return predicted_in_box(windup_time, Vector3(0, 1.0, -trigger_size.z * 0.5 - 0.4), trigger_size * 0.5, 10.0)
+
+
+## Kunci bidikan: titik temu = posisi saat klik + laju × (LOCK_BEFORE + waktu terbang koran)
+func _lock_aim() -> void:
+	_locked = true
+	var p := get_player()
+	if p == null:
+		_lock_yaw = _aim.rotation.y
+		return
+	var muzzle := _aim.to_global(MOUTH + Vector3(0, 0, -0.3))
+	var base := p.global_position + Vector3(0, 0.3, 0)
+	var target := base
+	for i in 3:
+		var travel := Vector2(target.x - muzzle.x, target.z - muzzle.z).length() / shot_speed
+		target = base + smooth_vel * (LOCK_BEFORE + travel) * lead_factor
+	_lock_target = target
+	var lt := to_local(target)
+	var lim := deg_to_rad(aim_limit_deg)
+	_lock_yaw = clampf(atan2(-lt.x, -lt.z), -lim, lim)
+	_aim.rotation.y = _lock_yaw
+	AudioManager.play_at(get_kill_focus(), "tick", -2.0, 1.6, 16.0)
+
+
 func _yaw_to_player() -> float:
 	var p := get_player()
 	if p == null:
@@ -207,6 +242,7 @@ func _on_windup_start() -> void:
 		for sx in [-1.0, 1.0]:
 			add_tell_glow(_aim, MOUTH + Vector3(0.07 * sx, 0.0, 0.03), 0.028, Color(1.0, 0.85, 0.2))
 	_shots_fired = 0
+	_locked = false
 	_sample_prediction()
 	if not is_fake_run:
 		AudioManager.play("creak", -9.0, 1.8)  # decit engsel = tanda tembakan sungguhan
@@ -214,7 +250,10 @@ func _on_windup_start() -> void:
 
 func _windup_process(delta: float, progress: float) -> void:
 	_pred_t += delta
-	_aim.rotation.y = lerp_angle(_aim.rotation.y, _yaw_to_player(), clampf(6.0 * delta, 0.0, 1.0))
+	if not _locked and not is_fake_run and phase_time >= windup_time - LOCK_BEFORE:
+		_lock_aim()
+	if not _locked:
+		_aim.rotation.y = lerp_angle(_aim.rotation.y, _yaw_to_player(), clampf(9.0 * delta, 0.0, 1.0))
 	_door.rotation.x = -progress * 1.5 + sin(phase_time * 45.0) * 0.06
 	_peek.position.z = MOUTH.z + 0.18 - progress * 0.2
 	_aim.position.z = 0.04 * progress  # condong ke belakang, ambil napas
@@ -236,11 +275,15 @@ func _commit_process(delta: float, t: float) -> bool:
 	_aim.position.z = lerpf(_aim.position.z, 0.0, clampf(10.0 * delta, 0.0, 1.0))
 	if _shots_fired == 1:
 		# Serangan susulan: bidik ulang; tell khas = bendera tersentak naik + decit engsel pintu
-		_aim.rotation.y = lerp_angle(_aim.rotation.y, _yaw_to_player(), clampf(5.0 * delta, 0.0, 1.0))
 		if t >= followup_delay - FOLLOWUP_TELL and _flag.rotation.x > -1.3:
 			_flag.rotation.x = -1.4
 			AudioManager.play("creak", -8.0, 2.2)
 			_sample_prediction()
+			_locked = false
+		if not _locked and t >= followup_delay - LOCK_BEFORE:
+			_lock_aim()
+		if not _locked:
+			_aim.rotation.y = lerp_angle(_aim.rotation.y, _yaw_to_player(), clampf(9.0 * delta, 0.0, 1.0))
 		if t >= followup_delay:
 			_fire()
 	return t >= followup_delay + 0.25
@@ -252,7 +295,15 @@ func _fire() -> void:
 	var muzzle := _aim.to_global(MOUTH + Vector3(0, 0, -0.3))
 	var p := get_player()
 	var dir := -_aim.global_transform.basis.z
-	if p != null:
+	if p != null and _locked:
+		_aim.rotation.y = _lock_yaw
+		muzzle = _aim.to_global(MOUTH + Vector3(0, 0, -0.3))
+		var flat0 := -_aim.global_transform.basis.z
+		flat0 = Vector3(flat0.x, 0.0, flat0.z).normalized()
+		var dist0 := Vector2(_lock_target.x - muzzle.x, _lock_target.z - muzzle.z).length()
+		dir = (flat0 * maxf(dist0, 1.0) + Vector3(0, _lock_target.y - muzzle.y, 0)).normalized()
+		_locked = false
+	elif p != null:
 		# Titik temu: posisi saat tell + laju × (waktu sejak tell + waktu terbang), diulang 2× agar konvergen
 		var base := _pred_pos + Vector3(0, 0.3, 0)
 		var target := base
