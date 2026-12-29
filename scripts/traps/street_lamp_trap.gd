@@ -48,7 +48,7 @@ func _build() -> void:
 	if punchline == "":
 		punchline = "Silau, ya? Hehe."
 	if death_caption == "":
-		death_caption = "Derit + lajur cahaya berkedip = tiang membanting ke tempat yang kamu tuju. Berhenti atau belok."
+		death_caption = "Lampunya nunduk ke tempat tujuanmu."
 	say_height = 4.6
 	cooldown_time = maxf(cooldown_time, 0.42)  # = lama berdiri lagi di _on_reset
 	_aim = Node3D.new()
@@ -210,7 +210,7 @@ func _idle_process(delta: float, near: bool) -> void:
 		_notice_t = 0.18
 		_near_t = 0.0
 		first_reaction_delay = -1.0
-		AudioManager.play_at(global_position + Vector3(0, POLE_H, 0), "tick", -10.0, 0.7, 16.0)
+		AudioManager.play_at(global_position + Vector3(0, POLE_H, 0), "lamp_buzz", -10.0, 0.7, 16.0)
 	_was_near = near
 	if near:
 		_near_t += delta
@@ -241,7 +241,7 @@ func _on_windup_start() -> void:
 		_aim_target = y if not is_nan(y) else _yaw_to_player()
 	# Tanda khas ancaman nyata: derit logam. Tipuan melengkung diam-diam tanpa derit.
 	if not is_fake_run:
-		AudioManager.play_at(global_position + Vector3(0, 2.0, 0), "creak", -2.0, 1.0, 20.0)
+		AudioManager.play_at(global_position + Vector3(0, 2.0, 0), "pole_creak", -2.0, 1.0, 20.0)
 
 
 func _windup_process(delta: float, progress: float) -> void:
@@ -289,8 +289,8 @@ func _commit_process(_delta: float, t: float) -> bool:
 		if a.monitoring != on:
 			set_hazard(a, on)
 	if k >= 1.0 and t - slam_time < 0.02:
-		AudioManager.play_at(get_kill_focus(), "slam", 0.0, 1.0, 22.0)
-		AudioManager.play_at(get_kill_focus(), "clang", -7.0, 1.3, 22.0)
+		AudioManager.play_at(get_kill_focus(), "pole_slam", 0.0, 1.0, 22.0)
+		AudioManager.play_at(get_kill_focus(), "pole_ring", -7.0, 1.3, 22.0)
 		var p := get_player()
 		# Shake commit (0,04 m / 0,1 dtk) tepat saat lampu menghantam, bukan saat mulai melengkung
 		if p != null and p.has_method("shake_commit"):

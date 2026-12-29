@@ -340,7 +340,7 @@ func _physics_process(delta: float) -> void:
 					end_tell(self)
 					_on_fake()
 					say(fake_text, Color(0.75, 0.95, 1.0))
-					AudioManager.play("fake", -6.0)
+					AudioManager.play_at(global_position + Vector3(0, 1.0, 0), "fake", -8.0, 1.0, 14.0)
 					_enter(Phase.COOLDOWN)
 				else:
 					last_tell_time = phase_time
@@ -476,6 +476,10 @@ static func combo_blocked(n: Node3D) -> bool:
 
 static func begin_tell(n: Node3D) -> void:
 	_telling[n.get_instance_id()] = {"t": _now(), "pos": n.global_position}
+	# Tell di dekat kucing: BGM merunduk agar decit/klik/geram terdengar jelas
+	var p := n.get_tree().get_first_node_in_group("player") as Node3D if n.is_inside_tree() else null
+	if p != null and p.global_position.distance_to(n.global_position) < 14.0:
+		AudioManager.duck_bgm(1.4)
 
 
 static func end_tell(n: Node3D) -> void:

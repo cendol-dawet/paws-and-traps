@@ -101,9 +101,9 @@ func _set_lift(k: float) -> void:
 func _on_windup_start() -> void:
 	_col.set_deferred("disabled", true)
 	if is_fake_run:
-		AudioManager.play("rustle", -14.0, 1.3)
+		AudioManager.play_at(get_kill_focus(), "rustle", -14.0, 1.3, 14.0)
 	else:
-		AudioManager.play("patter", -5.0)
+		AudioManager.play_at(get_kill_focus(), "patter", -5.0, 1.0, 14.0)
 
 
 func _windup_process(_delta: float, progress: float) -> void:
@@ -130,7 +130,7 @@ func _on_commit_start() -> void:
 	_set_lift(1.0)
 	_shell.rotation.z = 0.0
 	set_hazard(_hazard, true)
-	AudioManager.play("patter", -3.0, 1.35)
+	AudioManager.play_at(get_kill_focus(), "patter", -3.0, 1.35, 14.0)
 
 
 func _commit_process(delta: float, _t: float) -> bool:
@@ -185,4 +185,4 @@ func _on_ignore_meow() -> void:
 
 
 func _on_kill_gag() -> void:
-	AudioManager.play("patter", -6.0, 1.6)
+	AudioManager.play_at(get_kill_focus(), "patter", -6.0, 1.6, 14.0)

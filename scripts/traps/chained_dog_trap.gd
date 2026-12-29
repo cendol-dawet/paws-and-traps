@@ -95,10 +95,11 @@ func _build() -> void:
 	if punchline == "":
 		punchline = "Guk. (Puas.)"
 	if death_caption == "":
-		death_caption = "Rantainya 4,6 m. Kamu berdiri di 4,5 m."
+		death_caption = "Rantai 4,6 m, kamu di 4,5 m."
 	say_height = 1.3
 	lure_mode = Lure.ATTACK
-	windup_time = maxf(windup_time, 0.5)
+	# Tell bangun 0,8 dtk (mata, kuping, geram, bangkit): di atas batas 0,7 walau dipicu Meong di tengah frame
+	windup_time = maxf(windup_time, 0.8)
 	recovery_time = 1.05
 	cooldown_time = 0.3
 	tell_radius = reach + 4.5
@@ -226,7 +227,8 @@ func _build_subtle_territory() -> void:
 	dec.name = "TerritoryDecal"
 	dec.size = Vector3(half * 2.0, 0.6, half * 2.0)
 	dec.texture_albedo = ImageTexture.create_from_image(img)
-	dec.modulate = Color(1, 1, 1, 0.42)
+	# batas rantai terbaca dari kamera main (cincin aus jelas, gores tetap pudar)
+	dec.modulate = Color(1, 1, 1, 0.78)
 	dec.albedo_mix = 1.0
 	dec.normal_fade = 0.4
 	dec.cull_mask = 1
@@ -724,7 +726,7 @@ func _reset_pose_vars() -> void:
 
 
 func _on_windup_start() -> void:
-	AudioManager.play("growl", -5.0, 0.92)
+	AudioManager.play_at(to_global(_pos), "growl", -5.0, 0.92, 16.0)
 
 
 func _windup_process(delta: float, progress: float) -> void:
@@ -746,8 +748,8 @@ func _windup_process(delta: float, progress: float) -> void:
 
 
 func _on_commit_start() -> void:
-	AudioManager.play("bark", -2.0, 0.85)
-	AudioManager.play("chain", -9.0, 1.1)
+	AudioManager.play_at(to_global(_pos), "bark", -2.0, 0.85, 16.0)
+	AudioManager.play_at(to_global(_pos), "chain", -9.0, 1.1, 16.0)
 	set_hazard(_hazard, true)
 	_awake = 1.0
 	_lie = 0.0
@@ -809,8 +811,8 @@ func _on_recovery_start() -> void:
 	match _rec:
 		Rec.TUMBLE:
 			recovery_time = 1.05
-			AudioManager.play("chain", -1.0)
-			AudioManager.play("yelp", -5.0)
+			AudioManager.play_at(to_global(_pos), "chain", -1.0, 1.0, 16.0)
+			AudioManager.play_at(to_global(_pos), "yelp", -5.0, 1.0, 16.0)
 			var p := get_player()
 			if p != null and p.has_method("shake_commit"):
 				p.call("shake_commit", to_global(_pos))
@@ -819,10 +821,10 @@ func _on_recovery_start() -> void:
 				_rope_prev[i] = _rope[i] - Vector3(0, 0.05, 0)
 		Rec.KILL:
 			recovery_time = 1.2
-			AudioManager.play("smug", -6.0, 0.8)
+			AudioManager.play_at(to_global(_pos), "smug", -6.0, 0.8, 16.0)
 		Rec.SNIFF:
 			recovery_time = 0.75
-			AudioManager.play("sniff", -6.0)
+			AudioManager.play_at(to_global(_pos), "sniff", -6.0, 1.0, 16.0)
 		_:
 			recovery_time = 0.7
 	_speed = 0.0
@@ -882,7 +884,7 @@ func _on_reset() -> void:
 
 
 func _on_kill_gag() -> void:
-	AudioManager.play("bark", -6.0, 1.15)
+	AudioManager.play_at(to_global(_pos), "bark", -6.0, 1.15, 16.0)
 
 
 ## Respawn: anjing selalu kembali tidur di depan kandang (juga bila kucing respawn > 14 m)

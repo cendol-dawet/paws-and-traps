@@ -134,7 +134,7 @@ func _on_windup_start() -> void:
 	_blink_t = 0.0
 	_reverse_mat.emission_energy_multiplier = 3.0
 	if not is_fake_run:
-		AudioManager.play("beep", -4.0)
+		AudioManager.play_at(to_global(Vector3(0, 0.6, 2.2)), "beep", -4.0, 1.0, 18.0)
 
 
 func _windup_process(delta: float, progress: float) -> void:
@@ -148,7 +148,7 @@ func _windup_process(delta: float, progress: float) -> void:
 func _on_commit_start() -> void:
 	_door_opened = false
 	set_hazard(_rear_hazard, true)
-	AudioManager.play("slam", -8.0, 1.4)
+	AudioManager.play_at(to_global(Vector3(0, 0.6, 2.2)), "car_rev", -4.0, 1.0, 18.0)
 
 
 func _commit_process(delta: float, t: float) -> bool:
@@ -160,7 +160,7 @@ func _commit_process(delta: float, t: float) -> bool:
 	if k >= 1.0 and _rear_hazard.monitoring:
 		set_hazard(_rear_hazard, false)
 		# Tell susulan khas mobil: "klik" gagang pintu + kaca sopir bergetar
-		AudioManager.play("pop", -3.0, 1.8)
+		AudioManager.play_at(to_global(Vector3(0, 0.6, 2.2)), "door_click", -2.0, 1.0, 14.0)
 		var jig := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		for i in int(ceil(door_delay / 0.1)) - 1:
 			jig.tween_property(_door_pivot, "rotation:y", 0.05, 0.05)
@@ -173,7 +173,7 @@ func _commit_process(delta: float, t: float) -> bool:
 		_door_shape.set_deferred("disabled", true)
 		var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		tw.tween_property(_door_pivot, "rotation:y", deg_to_rad(78.0), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		AudioManager.play("slam", -4.0, 1.2)
+		AudioManager.play_at(to_global(Vector3(0, 0.6, 2.2)), "door_slam", -4.0, 1.2, 18.0)
 	return td >= 0.16
 
 
@@ -181,7 +181,7 @@ func _on_recovery_start() -> void:
 	set_hazard(_door_hazard, false)
 	_door_shape.set_deferred("disabled", false)
 	_reverse_mat.emission_energy_multiplier = 0.0
-	AudioManager.play("alarm", -10.0)
+	AudioManager.loop_start(_carrier, "siren", -9.0, 1.0, 22.0)
 
 
 func _recovery_process(delta: float, _t: float) -> void:
@@ -191,6 +191,7 @@ func _recovery_process(delta: float, _t: float) -> void:
 
 
 func _on_reset() -> void:
+	AudioManager.loop_stop(_carrier, "siren")
 	_hazard_mat.emission_energy_multiplier = 0.0
 	_reverse_mat.emission_energy_multiplier = 0.0
 	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
@@ -201,7 +202,7 @@ func _on_reset() -> void:
 	_returning = _carrier.position.z > 0.001
 	if _returning:
 		_ret_tell = 0.0
-		AudioManager.play_at(global_position, "beep", -3.0, 0.62, 18.0)
+		AudioManager.play_at(to_global(Vector3(0, 0.6, -2.2)), "remote_chirp", -3.0, 1.0, 18.0)
 		TrapRhythm.notify_tell(self, to_global(Vector3(0, 0, -2.2)))
 
 
@@ -238,9 +239,9 @@ func _ensure_front_hz() -> void:
 func get_death_caption() -> String:
 	if _ret_kill:
 		_ret_kill = false
-		return "Lampu kedip dua kali = mobil balik parkir. Minggir dari bemper depan."
+		return "Kedip dua kali = mobil balik parkir."
 	if death_caption == "":
-		return "BIP BIP = mundur, \"klik\" gagang = pintu kanan terbanting. Jauhi bagasi dan pintu sopir."
+		return "Bip-bip mundur, klik pintu terbanting."
 	return super.get_death_caption()
 
 
@@ -254,7 +255,7 @@ func _physics_process(delta: float) -> void:
 		_ret_tell += delta
 		_head_mat.emission_energy_multiplier = 4.0 if fmod(_ret_tell, 0.35) < 0.12 else 0.25
 		if _ret_tell >= 0.35 and _ret_tell - delta < 0.35:
-			AudioManager.play_at(global_position, "beep", -3.0, 0.62, 18.0)
+			AudioManager.play_at(to_global(Vector3(0, 0.6, -2.2)), "remote_chirp", -3.0, 1.0, 18.0)
 		if _ret_tell >= RETURN_TELL:
 			last_return_tell = _ret_tell
 			_ret_tell = -1.0
@@ -275,6 +276,7 @@ func _physics_process(delta: float) -> void:
 ## Langsung parkir tanpa hitbox (selesai kembali, respawn, atau beku)
 func _park() -> void:
 	_ensure_front_hz()
+	AudioManager.loop_stop(_carrier, "siren")
 	_returning = false
 	_ret_tell = -1.0
 	_carrier.position = Vector3.ZERO
@@ -299,7 +301,7 @@ func freeze_trap() -> void:
 
 
 func _on_kill_gag() -> void:
-	AudioManager.play("honk", -4.0)
+	AudioManager.play_at(to_global(Vector3(0, 0.6, 2.2)), "honk", -4.0, 1.0, 18.0)
 	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	for i in 2:
 		tw.tween_property(_head_mat, "emission_energy_multiplier", 3.0, 0.06)

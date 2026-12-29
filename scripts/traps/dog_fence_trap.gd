@@ -95,9 +95,9 @@ func _set_peek(k: float) -> void:
 
 func _on_windup_start() -> void:
 	_barked = false
-	AudioManager.play("sniff", -4.0)
+	AudioManager.play_at(get_kill_focus(), "sniff", -4.0, 1.0, 14.0)
 	if not is_fake_run:
-		AudioManager.play("growl", -9.0)
+		AudioManager.play_at(get_kill_focus(), "growl", -9.0, 1.0, 14.0)
 
 
 func _windup_process(_delta: float, progress: float) -> void:
@@ -121,7 +121,7 @@ func _on_commit_start() -> void:
 
 
 func _bark() -> void:
-	AudioManager.play("bark", -1.0)
+	AudioManager.play_at(get_kill_focus(), "bark", -1.0, 1.0, 14.0)
 	_jaw.rotation.x = 0.55
 	_set_peek(1.25)
 	var p := get_player()
@@ -162,4 +162,4 @@ func _on_reset() -> void:
 
 
 func _on_ignore_meow() -> void:
-	AudioManager.play("sniff", -12.0, 0.8)
+	AudioManager.play_at(get_kill_focus(), "sniff", -12.0, 0.8, 14.0)

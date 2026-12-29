@@ -33,7 +33,7 @@ var _rest_x: float = 0.0
 
 func _build() -> void:
 	if death_caption == "":
-		death_caption = "Tutup mengintip + decit = tong menggelinding ke depanmu. Berhenti, biar lewat."
+		death_caption = "Tutup ngintip, tong menggelinding."
 	if punchline == "":
 		punchline = "STRIKE!"
 	say_height = 1.6
@@ -102,10 +102,10 @@ func _should_trigger() -> bool:
 func _on_windup_start() -> void:
 	_home_t = -1.0
 	if is_followup:
-		AudioManager.play_at(can_carrier.global_position, "creak", -8.0, 1.4, 16.0)
+		AudioManager.play_at(can_carrier.global_position, "bin_creak", -8.0, 1.4, 16.0)
 		lid_mesh.position = Vector3(0.06, 0.7, 0.04)
 		return
-	AudioManager.play_at(can_carrier.global_position, "creak", -6.0, 1.4, 16.0)
+	AudioManager.play_at(can_carrier.global_position, "bin_creak", -6.0, 1.4, 16.0)
 
 
 func _windup_process(_delta: float, progress: float) -> void:
@@ -131,6 +131,7 @@ func _on_commit_start() -> void:
 		lid_mesh.rotation = Vector3(0.18, 0.0, -0.22)
 	set_hazard(hitbox, true)
 	roll_dust.emitting = true
+	AudioManager.loop_start(can_carrier, "bin_roll", -5.0, 1.0, 18.0)
 
 
 func _commit_process(delta: float, _t: float) -> bool:
@@ -143,6 +144,8 @@ func _commit_process(delta: float, _t: float) -> bool:
 		can_carrier.position.x = roll_distance if _dir > 0.0 else 0.0
 		set_hazard(hitbox, false)
 		roll_dust.emitting = false
+		AudioManager.loop_stop(can_carrier, "bin_roll")
+		AudioManager.play_at(get_kill_focus(), "drum_thud", -6.0, 0.7, 16.0)
 		_rest_x = can_carrier.position.x
 		return true
 	return false
@@ -154,6 +157,7 @@ func _on_fake_rest() -> void:
 
 ## Selesai: berdiri di tempat (pantul kecil), lalu meluncur pulang tanpa hitbox
 func _on_reset() -> void:
+	AudioManager.loop_stop(can_carrier, "bin_roll")
 	set_hazard(hitbox, false)
 	roll_dust.emitting = false
 	if not is_inside_tree():
@@ -192,6 +196,7 @@ func _on_player_respawned(p: Node3D) -> void:
 func freeze_trap() -> void:
 	super.freeze_trap()
 	roll_dust.emitting = false
+	AudioManager.loop_stop(can_carrier, "bin_roll")
 
 
 func _set_upright_pose() -> void:
@@ -205,4 +210,4 @@ func _set_upright_pose() -> void:
 
 
 func _on_kill_gag() -> void:
-	AudioManager.play("smug", -6.0)
+	AudioManager.play_at(get_kill_focus(), "smug", -6.0, 1.0, 16.0)

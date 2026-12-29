@@ -94,6 +94,8 @@ func _build() -> void:
 	_make_sandal(_hand_sandal)
 	_hand_sandal.rotation = Vector3(-1.2, 0, 0)
 	_arm.visible = false
+	# lengan + sandal 1,45× agar tangan & sandal terbaca dari kamera main (hitbox tetap ≤ sol visual)
+	_arm.scale = Vector3.ONE * 1.45
 	for i in 2:
 		var p := Node3D.new()
 		p.name = "Sandal%d" % i
@@ -101,8 +103,9 @@ func _build() -> void:
 		add_child(p)
 		_make_sandal(p)
 		p.visible = false
+		p.scale = Vector3.ONE * 1.4
 		_proj.append(p)
-		_proj_hz.append(make_hazard(Vector3(0.12, 0.1, 0.26), Vector3.ZERO, p))
+		_proj_hz.append(make_hazard(Vector3(0.1, 0.08, 0.26), Vector3.ZERO, p))
 	make_trigger(Vector3(6.0, 2.5, 6.2), Vector3(0, 1.2, 3.7))
 
 
@@ -155,8 +158,8 @@ func _idle_process(delta: float, near: bool) -> void:
 
 
 func _on_windup_start() -> void:
-	AudioManager.play("creak", -8.0, 1.15)
-	AudioManager.play("hus", -3.0)
+	AudioManager.play_at(to_global(Vector3(0, WIN_Y, 0.3)), "window_creak", -8.0, 1.15, 18.0)
+	AudioManager.play_at(to_global(Vector3(0, WIN_Y, 0.3)), "hus", -3.0, 1.0, 18.0)
 	_arm.visible = true
 	_hand_sandal.visible = not is_fake_run
 	if not is_followup:
@@ -206,7 +209,7 @@ func _on_commit_start() -> void:
 	pr.global_position = _from
 	set_hazard(_proj_hz[_cur], true)
 	_arm.rotation.x = 0.35
-	AudioManager.play("pounce", -6.0, 0.8)
+	AudioManager.play_at(to_global(Vector3(0, WIN_Y, 0.3)), "whoosh", -6.0, 1.0, 16.0)
 
 
 func _commit_process(delta: float, _t: float) -> bool:
@@ -222,7 +225,7 @@ func _commit_process(delta: float, _t: float) -> bool:
 		set_hazard(_proj_hz[_cur], false)
 		pr.rotation = Vector3(0.0, pr.rotation.y + 0.7, 0.0)
 		pr.global_position = Vector3(_to.x, _to.y - 0.08, _to.z)
-		AudioManager.play("slap", -3.0)
+		AudioManager.play_at(_to, "slap", -3.0, 1.0, 16.0)
 	return _landed
 
 
@@ -265,4 +268,4 @@ func _on_ignore_meow() -> void:
 
 
 func _on_kill_gag() -> void:
-	AudioManager.play("hus", -6.0, 1.2)
+	AudioManager.play_at(to_global(Vector3(0, WIN_Y, 0.3)), "hus", -6.0, 1.2, 18.0)

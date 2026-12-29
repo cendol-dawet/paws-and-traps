@@ -15,9 +15,8 @@ extends TrapRhythm
 ## Tembakan susulan; tell susulan (bendera tersentak + decit) 0,7 dtk sebelumnya (= wind-up minimum)
 @export var followup_delay: float = 0.85
 const FOLLOWUP_TELL: float = TrapRhythm.MIN_WINDUP
-## Moncong mengikuti kucing selama wind-up, lalu BERHENTI + "klik" LOCK_BEFORE dtk sebelum tembak.
-## Bidikan dihitung saat klik dari posisi + laju (dihaluskan) kucing: lurus terus = kena, berhenti/berbalik sesudah klik = lolos.
-const LOCK_BEFORE: float = 0.22
+## Moncong mengikuti kucing saat diam; tell nyata = decit engsel + "klik" moncong berhenti menunjuk titik bidik
+## (posisi + laju kucing × sisa tell). Lurus terus = kena, rem/berbalik sesudah decit = lolos.
 var _locked: bool = false
 var _lock_target: Vector3 = Vector3.ZERO
 var _lock_yaw: float = 0.0
@@ -72,7 +71,7 @@ func _build() -> void:
 		punchline = "Ada kiriman buat Pus! PLAK!"
 	fake_text = "Cuma brosur~"
 	if death_caption == "":
-		death_caption = "Klik = bidikan terkunci ke arah larimu. Berhenti atau berbalik sesudah klik."
+		death_caption = "Decit engsel? Rem dulu, Pus."
 	say_height = 2.1
 	# Tiang kayu tetap; kotak di atasnya menoleh
 	var post_mat := StandardMaterial3D.new()
@@ -183,8 +182,10 @@ func _should_trigger() -> bool:
 	return predicted_in_box(windup_time, Vector3(0, 1.0, -trigger_size.z * 0.5 - 0.4), trigger_size * 0.5, 10.0)
 
 
-## Kunci bidikan: titik temu = posisi saat klik + laju × (LOCK_BEFORE + waktu terbang koran)
-func _lock_aim() -> void:
+## Kunci bidikan SAAT TELL (decit + mata + klik moncong berhenti): titik temu = posisi + laju (dihaluskan) ×
+## (sisa tell + waktu terbang). Moncong diam menunjuk titik itu selama tell = arah serangan terbaca.
+## Lurus terus = kena; rem, berbalik, atau belok sesudah decit = koran lewat di depan hidung.
+func _lock_aim(lead_t: float) -> void:
 	_locked = true
 	var p := get_player()
 	if p == null:
@@ -195,13 +196,12 @@ func _lock_aim() -> void:
 	var target := base
 	for i in 3:
 		var travel := Vector2(target.x - muzzle.x, target.z - muzzle.z).length() / shot_speed
-		target = base + smooth_vel * (LOCK_BEFORE + travel) * lead_factor
+		target = base + smooth_vel * (lead_t + travel) * lead_factor
 	_lock_target = target
 	var lt := to_local(target)
 	var lim := deg_to_rad(aim_limit_deg)
 	_lock_yaw = clampf(atan2(-lt.x, -lt.z), -lim, lim)
-	_aim.rotation.y = _lock_yaw
-	AudioManager.play_at(get_kill_focus(), "tick", -2.0, 1.6, 16.0)
+	AudioManager.play_at(get_kill_focus(), "mb_click", -2.0, 1.0, 16.0)
 
 
 func _yaw_to_player() -> float:
@@ -245,14 +245,15 @@ func _on_windup_start() -> void:
 	_locked = false
 	_sample_prediction()
 	if not is_fake_run:
-		AudioManager.play("creak", -9.0, 1.8)  # decit engsel = tanda tembakan sungguhan
+		AudioManager.play_at(get_kill_focus(), "mb_hinge", -3.0, 1.0, 18.0)  # decit engsel = tanda tembakan sungguhan
+		_lock_aim(windup_time)
 
 
 func _windup_process(delta: float, progress: float) -> void:
 	_pred_t += delta
-	if not _locked and not is_fake_run and phase_time >= windup_time - LOCK_BEFORE:
-		_lock_aim()
-	if not _locked:
+	if _locked:
+		_aim.rotation.y = lerp_angle(_aim.rotation.y, _lock_yaw, clampf(14.0 * delta, 0.0, 1.0))
+	else:
 		_aim.rotation.y = lerp_angle(_aim.rotation.y, _yaw_to_player(), clampf(9.0 * delta, 0.0, 1.0))
 	_door.rotation.x = -progress * 1.5 + sin(phase_time * 45.0) * 0.06
 	_peek.position.z = MOUTH.z + 0.18 - progress * 0.2
@@ -277,12 +278,12 @@ func _commit_process(delta: float, t: float) -> bool:
 		# Serangan susulan: bidik ulang; tell khas = bendera tersentak naik + decit engsel pintu
 		if t >= followup_delay - FOLLOWUP_TELL and _flag.rotation.x > -1.3:
 			_flag.rotation.x = -1.4
-			AudioManager.play("creak", -8.0, 2.2)
+			AudioManager.play_at(get_kill_focus(), "mb_hinge", -3.0, 1.25, 18.0)
 			_sample_prediction()
-			_locked = false
-		if not _locked and t >= followup_delay - LOCK_BEFORE:
-			_lock_aim()
-		if not _locked:
+			_lock_aim(FOLLOWUP_TELL)
+		if _locked:
+			_aim.rotation.y = lerp_angle(_aim.rotation.y, _lock_yaw, clampf(14.0 * delta, 0.0, 1.0))
+		else:
 			_aim.rotation.y = lerp_angle(_aim.rotation.y, _yaw_to_player(), clampf(9.0 * delta, 0.0, 1.0))
 		if t >= followup_delay:
 			_fire()
@@ -291,7 +292,7 @@ func _commit_process(delta: float, t: float) -> bool:
 
 func _fire() -> void:
 	_shots_fired += 1
-	AudioManager.play("pop", -3.0, 1.3)
+	AudioManager.play_at(get_kill_focus(), "mb_thwack", -2.0, 1.0, 18.0)
 	var muzzle := _aim.to_global(MOUTH + Vector3(0, 0, -0.3))
 	var p := get_player()
 	var dir := -_aim.global_transform.basis.z

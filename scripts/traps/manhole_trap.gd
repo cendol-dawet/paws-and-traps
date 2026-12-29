@@ -26,7 +26,7 @@ var _lid_from: Vector3
 
 func _build() -> void:
 	if death_caption == "":
-		death_caption = "Tutup got berdenting = mau membuka. Lewat pinggir, jangan diinjak."
+		death_caption = "Got berdenting, jangan diinjak."
 	if punchline == "":
 		punchline = "Glek!"
 	say_height = 1.4
@@ -89,7 +89,7 @@ func _knock_dir(_p: Node3D) -> Vector3:
 
 func _on_windup_start() -> void:
 	lid_pivot.position = _lid_closed_pos
-	AudioManager.play_at(global_position, "clang", -9.0, 1.6, 16.0)
+	AudioManager.play_at(global_position, "lid_rattle", -9.0, 1.6, 16.0)
 
 
 func _windup_process(_delta: float, progress: float) -> void:
@@ -98,13 +98,14 @@ func _windup_process(_delta: float, progress: float) -> void:
 	lid_pivot.position.y = _lid_closed_pos.y + absf(sin(phase_time * f)) * 0.05
 	lid_pivot.rotation.z = sin(phase_time * f * 0.5) * 0.05
 	if phase_time >= windup_time * 0.5 and phase_time - get_physics_process_delta_time() < windup_time * 0.5:
-		AudioManager.play_at(global_position, "clang", -9.0, 1.75, 16.0)
+		AudioManager.play_at(global_position, "lid_rattle", -9.0, 1.75, 16.0)
 
 
 func _on_commit_start() -> void:
 	lid_pivot.rotation = Vector3.ZERO
 	_lid_from = _lid_closed_pos
 	set_hazard(pit_zone, false)
+	AudioManager.play_at(global_position, "lid_slide", -4.0, 1.0, 16.0)
 
 
 func _commit_process(_delta: float, t: float) -> bool:
@@ -159,4 +160,4 @@ func freeze_trap() -> void:
 
 
 func _on_kill_gag() -> void:
-	AudioManager.play("smug", -6.0, 0.6)
+	AudioManager.play_at(get_kill_focus(), "smug", -6.0, 0.6, 16.0)

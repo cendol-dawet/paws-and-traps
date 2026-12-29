@@ -109,6 +109,12 @@ func _enter_tree() -> void:
 		var b: Vector2 = rain.get("b_z")
 		rain.set("a_z", Vector2(_fz(a.x), _fz(a.y)))
 		rain.set("b_z", Vector2(_fz(b.x), _fz(b.y)))
+		# jendela pelempar = jendela siluet yang dibangun _build_story (lewat _sh), dan garis aktif = garis start final
+		var wins: Array = (rain.get("windows") as Array).duplicate(true)
+		for w in wins:
+			w[0] = _sh(w[0] as Vector3)
+		rain.set("windows", wins)
+		rain.set("active_z_near", _fz(float(rain.get("active_z_near"))))
 
 
 var _shifted: bool = false
@@ -828,11 +834,11 @@ func _small_pot(pos: Vector3, leaf: Material, seed: int) -> void:
 ## Papan kayu bergaya menu di awal tiap babak (menempel tembok, tanpa collider di lantai):
 ## lelucon yang diam-diam memberi petunjuk trap babak itu.
 static var ACT_BOARDS: Array = [
-	[Vector3(-2.57, 1.35, 1.0), 90.0, "GANG MAWAR\nMobil di sini CUMA PARKIR.\nPercayalah pada lampu sein."],
-	[Vector3(3.7, 1.35, -20.77), 0.0, "WARUNG BU EMAK\nLampu kami ramah, suka menunduk.\nKalau berderit, itu bukan salam."],
-	[Vector3(21.97, 1.35, -23.6), -90.0, "SI MANIS SEDANG TIDUR\nDilarang mengeong dekat tong.\n(nanti tongnya jatuh, lho)"],
-	[Vector3(8.37, 1.35, -43.2), -90.0, "JEMURAN EMAK\nGot licin, atap mobil kering.\nYang pintar lewat atas."],
-	[_sh(Vector3(2.07, 1.35, -67.9)), -90.0, "PERANG SANDAL RT 05\nEmak bidik depanmu, Pak bidik kakimu.\nPos ronda = zona damai."],
+	[Vector3(-2.57, 1.35, 1.0), 90.0, "Sein nyala?\nMinggir, Pus."],
+	[Vector3(3.7, 1.35, -20.77), 0.0, "Lampunya suka\nnyium aspal."],
+	[Vector3(21.97, 1.35, -23.6), -90.0, "Si Manis bobo.\nNgeong? Tongnya jatuh."],
+	[Vector3(8.37, 1.35, -43.2), -90.0, "Got licin.\nAtap mobil kering, lho."],
+	[_sh(Vector3(2.07, 1.35, -67.9)), -90.0, "Perang sandal!\nNeduh di pos ronda."],
 ]
 
 
@@ -844,19 +850,21 @@ func _act_boards() -> void:
 		level_props.add_child(root)
 		root.position = b[0]
 		root.rotation_degrees.y = b[1]
-		TrapMesh.box(root, Vector3(0, 0, 0.0), Vector3(1.32, 0.62, 0.04), frame)
-		TrapMesh.box(root, Vector3(0, 0, 0.02), Vector3(1.2, 0.5, 0.03), wood)
-		for sx in [-0.5, 0.5]:
-			TrapMesh.sphere(root, Vector3(sx, 0.2, 0.04), 0.018, LevelPropKit.get_mat(Color(0.7, 0.68, 0.62), 0.3, 0.8), Vector3.ONE, 6)
+		# papan kayu 1,6 × 0,56 m: bingkai berprofil (tepi tidak kotak polos) + dua paku; teks 2 baris pas di kayu
+		TrapMesh.box(root, Vector3(0, 0, 0.0), Vector3(1.62, 0.66, 0.04), frame)
+		TrapMesh.box(root, Vector3(0, 0, 0.02), Vector3(1.5, 0.54, 0.03), wood)
+		for sy in [-0.29, 0.29]:
+			TrapMesh.cyl(root, Vector3(0, sy, 0.03), 0.025, 0.025, 1.6, frame, Vector3(0, 0, PI * 0.5), 8)
+		for sx in [-0.66, 0.66]:
+			TrapMesh.sphere(root, Vector3(sx, 0.17, 0.04), 0.018, LevelPropKit.get_mat(Color(0.7, 0.68, 0.62), 0.3, 0.8), Vector3.ONE, 6)
 		var l := Label3D.new()
 		l.text = b[2]
-		l.font_size = 30
+		l.font_size = 34
 		l.pixel_size = 0.0034
 		l.modulate = Color(0.98, 0.93, 0.8)
 		l.outline_modulate = Color(0.3, 0.16, 0.06)
 		l.outline_size = 8
-		l.width = 340.0
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.line_spacing = -4.0
 		l.position = Vector3(0, 0, 0.04)
 		root.add_child(l)
 
@@ -895,6 +903,11 @@ func _build_pockets() -> void:
 	LevelPropKit.add_flowers_batch(level_props, [Vector3(9.0, 0, -42.7), Vector3(9.9, 0, -44.1), Vector3(10.7, 0, -42.7),
 		Vector3(4.4, 0, -42.0), Vector3(4.4, 0, -43.6)])
 	_small_pot(Vector3(10.75, 0, -44.15), LevelPropKit.get_pine_foliage_material(true), 7)
+	# Bangku taman warga (dekor, collider = dudukan + sandaran visual; skala 0,8 agar pas di cabang buntu)
+	var bench := LevelPropKit.add_bench(level_props, Vector3(9.55, 0, -44.0), 0.0)
+	bench.scale = Vector3.ONE * 0.8
+	# Hidran dekor di sudut Seg6 (di luar jalur gerobak & lajur aman), bukan trap
+	LevelPropKit.add_fire_hydrant(level_props, _sh(Vector3(8.0, 0.0, -65.95)))
 
 
 func _plastic_chair(pos: Vector3, yaw: float, col: Color) -> void:
@@ -1136,7 +1149,8 @@ func _gate_destination() -> void:
 	_gate_garden()
 	# lentera hangat di puncak kedua pilar gerbang
 	for px in [-4.9, 2.9]:
-		var lp := Vector3(px, 5.95, -104.0)
+		# pilar ikut geser Babak 4–5 (ACT4_DZ): lentera menempel di puncak pilar, bukan melayang di depannya
+		var lp := _sh(Vector3(px, 5.95, -104.0))
 		_vis(lp, Vector3(0.34, 0.42, 0.34), LevelPropKit.get_mat(Color(0.14, 0.14, 0.16), 0.4, 0.5))
 		var lg := _vis(lp, Vector3(0.26, 0.32, 0.36), warm, null, false)
 		lg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1147,7 +1161,7 @@ func _gate_destination() -> void:
 	TrapMesh.box(sign_root, Vector3.ZERO, Vector3(1.32, 0.62, 0.04), LevelPropKit.get_wood_plank_material(Color(0.36, 0.22, 0.12)))
 	TrapMesh.box(sign_root, Vector3(0, 0, 0.02), Vector3(1.2, 0.5, 0.03), LevelPropKit.get_wood_plank_material(Color(0.62, 0.42, 0.24)))
 	var l := Label3D.new()
-	l.text = "TAMAN MANSION →\nTamu agung lewat karpet.\nKucing kecil lewat sela jeruji."
+	l.text = "Taman mansion.\nKucing masuk gratis."
 	l.font_size = 30
 	l.pixel_size = 0.0034
 	l.modulate = Color(0.98, 0.93, 0.8)
@@ -1187,8 +1201,8 @@ func _physics_process(delta: float) -> void:
 	if not _intro_done and p.global_position.z < 1.5 and p.global_position.x < 4.0:
 		# Babak 1, Emak belum terlihat: cuma suara omelan dari jendela
 		_intro_done = true
-		AudioManager.play("hus", -4.0, 0.95)
-		TrapRhythm.float_text(level_props, EMAK_WIN_1 + Vector3(-0.3, 0.7, 0), "PUUS! Jangan dekat-dekat mobil Pak RT!", Color(1.0, 0.85, 0.6), 2.4)
+		AudioManager.play_at(EMAK_WIN_1, "hus", -4.0, 0.95, 18.0)
+		TrapRhythm.float_text(level_props, EMAK_WIN_1 + Vector3(-0.3, 0.7, 0), "PUUS! Jauhi mobil Pak RT!", Color(1.0, 0.85, 0.6), 2.4)
 	_chain_car(delta)
 	_chain_dog(delta)
 
@@ -1203,7 +1217,7 @@ func _chain_car(delta: float) -> void:
 	var ph := int(car.get("phase"))
 	if ph == TrapRhythm.Phase.RECOVERY and _car_prev != TrapRhythm.Phase.RECOVERY and _chain_car_t < 0.0 and _car_scold <= 0.0:
 		_chain_car_t = 0.6
-		AudioManager.play("hus", -2.0, 1.05)
+		AudioManager.play_at(EMAK_WIN_1, "hus", -2.0, 1.05, 18.0)
 		TrapRhythm.float_text(level_props, EMAK_WIN_1 + Vector3(-0.3, 0.7, 0), "BERISIK!!", Color(1.0, 0.7, 0.5), 1.6)
 	_car_prev = ph
 	if _chain_car_t >= 0.0:
@@ -1226,11 +1240,13 @@ func _throw_stray(car: Node3D) -> void:
 		_stray.global_position = from.lerp(to, k) + Vector3(0, sin(k * PI) * 1.0, 0)
 		_stray.rotation = Vector3(k * 14.0, 0.6, 0.0), 0.0, 1.0, 0.5)
 	tw.tween_callback(func() -> void:
-		AudioManager.play("slap", -2.0, 1.1)
+		AudioManager.play_at(to, "slap", -2.0, 1.1, 16.0)
 		chain_car_count += 1
 		_car_scold = CAR_SCOLD
 		_stray.rotation = Vector3(0, 0.6, 0)
-		TrapRhythm.float_text(car, Vector3(0, 2.2, 0), "...(mobil diam, malu)", Color(0.85, 0.9, 1.0), 1.8))
+		# alarm berhenti: mobil "ditegur" (sirene padam = jendela lewat terdengar)
+		var cr := car.get_node_or_null("Carrier") as Node3D
+		AudioManager.loop_stop(cr, "siren"))
 
 
 ## Sebab-akibat 2 (Babak 3): Meong memancing Si Manis ke arah tong; rantai tersentak di ujung jangkauan dan
@@ -1269,8 +1285,7 @@ func _tong_fall(mb: Node3D) -> void:
 	var tw := _tong.create_tween()
 	tw.tween_property(_tong, "quaternion", Quaternion(axis, deg_to_rad(78.0)), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
-		AudioManager.play("clang", -3.0, 0.9)
-		TrapRhythm.float_text(mb, Vector3(0, 1.5, 0), "Mmph! (tertutup tong)", Color(0.85, 0.9, 1.0), 1.6))
+		AudioManager.play_at(TONG_POS + Vector3(0, 0.5, 0), "bin_crash", -2.0, 1.0, 18.0))
 
 
 func _tong_up() -> void:

@@ -55,7 +55,7 @@ var _ret_kill: bool = false
 func get_death_caption() -> String:
 	if _ret_kill:
 		_ret_kill = false
-		return "Sein kanan = balik parkir. Jangan nongkrong di sisi kanan moncong."
+		return "Sein kanan = mobil balik parkir."
 	return super.get_death_caption()
 signal parked_again(count: int)
 
@@ -64,7 +64,7 @@ func _build() -> void:
 	if punchline == "":
 		punchline = "Lho, aku kan sudah nyalain sein."
 	if death_caption == "":
-		death_caption = "Sein kiri = belok kiri. Mobil ini jujur, kamu yang buru-buru."
+		death_caption = "Sein kiri nyala, kamu tetap lewat kiri."
 	ignore_text = "(cuma parkir kok)"
 	say_height = 2.4
 	windup_time = maxf(windup_time, 0.8)
@@ -111,17 +111,17 @@ func _build() -> void:
 	TrapMesh.box(car, Vector3(-0.98, 0.62, -2.1), Vector3(0.14, 0.14, 0.06), _sein_mat)
 	TrapMesh.box(car, Vector3(-1.06, 0.66, -1.6), Vector3(0.04, 0.08, 0.2), _sein_mat)
 	# sein belakang kiri besar + lampu samping belakang: terbaca dari POV kucing yang datang dari belakang mobil
-	TrapMesh.box(car, Vector3(-0.86, 0.66, 2.16), Vector3(0.3, 0.18, 0.05), _sein_mat)
+	TrapMesh.box(car, Vector3(-0.9, 0.84, 2.14), Vector3(0.2, 0.16, 0.06), _sein_mat)
 	TrapMesh.box(car, Vector3(-1.06, 0.66, 1.75), Vector3(0.04, 0.12, 0.3), _sein_mat)
 	TrapMesh.box(car, Vector3(-1.17, 0.98, -0.78), Vector3(0.05, 0.06, 0.12), _sein_mat)
-	for lx in [-0.5, 0.5]:
-		TrapMesh.box(car, Vector3(lx, 0.62, 2.155), Vector3(0.22, 0.12, 0.04), _brake_mat)
+	for lx in [-0.42, 0.42]:
+		TrapMesh.box(car, Vector3(lx, 0.6, 2.155), Vector3(0.2, 0.08, 0.04), _brake_mat)
 	# Sein KANAN (tell kembali parkir): depan, belakang, samping, spion kanan
 	_sein_r_mat = TrapMesh.emissive(Color(1.0, 0.55, 0.08), 0.0)
 	_sein_r_mat.albedo_color = Color(0.55, 0.32, 0.1)
 	TrapMesh.box(car, Vector3(0.98, 0.62, -2.1), Vector3(0.14, 0.14, 0.06), _sein_r_mat)
 	TrapMesh.box(car, Vector3(1.06, 0.66, -1.6), Vector3(0.04, 0.08, 0.2), _sein_r_mat)
-	TrapMesh.box(car, Vector3(0.86, 0.66, 2.16), Vector3(0.3, 0.18, 0.05), _sein_r_mat)
+	TrapMesh.box(car, Vector3(0.9, 0.84, 2.14), Vector3(0.2, 0.16, 0.06), _sein_r_mat)
 	TrapMesh.box(car, Vector3(1.06, 0.66, 1.75), Vector3(0.04, 0.12, 0.3), _sein_r_mat)
 	TrapMesh.box(car, Vector3(1.17, 0.98, -0.78), Vector3(0.05, 0.06, 0.12), _sein_r_mat)
 	# Hitbox kembali: sisi kanan moncong (yang bergerak ke tembok), setinggi bemper; atap aman. Dicek sendiri.
@@ -186,14 +186,15 @@ func _sein(delta: float) -> void:
 	var on := fmod(_blink_t, BLINK * 2.0) < BLINK
 	if on != _blink_on:
 		_blink_on = on
-		AudioManager.play_at(global_position, "tick", -6.0, 1.0 if on else 0.78, 18.0)
+		AudioManager.play_at(global_position, "relay_tick", -6.0, 1.0 if on else 0.78, 18.0)
 	_sein_mat.emission_energy_multiplier = 7.0 if on else 0.0
 
 
 func _on_windup_start() -> void:
 	_blink_t = 0.0
 	_blink_on = false
-	_brake_mat.emission_energy_multiplier = 2.5
+	# Rem tetap padam selama tell: oranye berkedip di sudut = satu-satunya cahaya yang bergerak
+	_brake_mat.emission_energy_multiplier = 0.0
 
 
 func _windup_process(delta: float, progress: float) -> void:
@@ -209,10 +210,12 @@ func _windup_process(delta: float, progress: float) -> void:
 
 func _on_commit_start() -> void:
 	_yaw.position.y = 0.0
+	# Rem menyala singkat saat menyapu (sesudah tell), bukan saat sein berkedip
+	_brake_mat.emission_energy_multiplier = 1.6
 	# Hitbox hanya selama sapuan (bagian yang menghantam), mati saat tahan & kembali
 	for a in _hazards:
 		set_hazard(a, true)
-	AudioManager.play_at(global_position, "pounce", -4.0, 0.6, 18.0)
+	AudioManager.play_at(global_position, "tire_screech", -4.0, 0.6, 18.0)
 
 
 func _commit_process(delta: float, t: float) -> bool:
@@ -222,7 +225,7 @@ func _commit_process(delta: float, t: float) -> bool:
 	if k >= 1.0:
 		for a in _hazards:
 			set_hazard(a, false)
-		AudioManager.play_at(get_kill_focus(), "slam", -8.0, 1.3, 18.0)
+		AudioManager.play_at(get_kill_focus(), "car_thump", -8.0, 1.3, 18.0)
 		return true
 	return false
 
@@ -257,9 +260,9 @@ func _physics_process(delta: float) -> void:
 		var on := fmod(_blink_t, BLINK * 2.0) < BLINK
 		if on != _blink_on:
 			_blink_on = on
-			AudioManager.play_at(global_position, "tick", -5.0, 1.35 if on else 1.1, 18.0)
+			AudioManager.play_at(global_position, "relay_tick", -5.0, 1.35 if on else 1.1, 18.0)
 		_sein_r_mat.emission_energy_multiplier = 7.0 if on else 0.0
-		_brake_mat.emission_energy_multiplier = 2.5
+		_brake_mat.emission_energy_multiplier = 0.0
 		for sp in _steer:
 			sp.rotation.y = -deg_to_rad(24.0) * clampf(_ret_tell * 3.0, 0.0, 1.0)
 		if _ret_tell >= RETURN_TELL:

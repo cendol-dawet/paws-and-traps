@@ -27,8 +27,9 @@ func _ready() -> void:
 		add_child(p)
 		_sfx_players.append(p)
 
-	# Pool SFX posisional: suara trap/dunia datang dari arahnya dan meredam dengan jarak
-	for i in range(12):
+	# Pool SFX posisional: suara trap/dunia datang dari arahnya dan meredam dengan jarak.
+	# 20 pemutar + pilih yang sedang diam dulu: tell tidak terpotong oleh bunyi lain yang bertumpuk.
+	for i in range(20):
 		var p3 := AudioStreamPlayer3D.new()
 		p3.bus = "Master"
 		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
@@ -87,8 +88,7 @@ func play_at(pos: Vector3, sfx_name: String, volume_db: float = -5.0, pitch: flo
 	var s: AudioStreamWAV = _named.get(sfx_name)
 	if s == null or _sfx3d_players.is_empty():
 		return
-	var p := _sfx3d_players[_sfx3d_index]
-	_sfx3d_index = (_sfx3d_index + 1) % _sfx3d_players.size()
+	var p := _free_player3d()
 	p.stream = s
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
@@ -98,10 +98,84 @@ func play_at(pos: Vector3, sfx_name: String, volume_db: float = -5.0, pitch: flo
 	p.play()
 
 
+## Pemutar 3D yang sedang diam (bila semua sibuk: yang paling lama dipakai, bergilir)
+func _free_player3d() -> AudioStreamPlayer3D:
+	for k in range(_sfx3d_players.size()):
+		var c := _sfx3d_players[(_sfx3d_index + k) % _sfx3d_players.size()]
+		if not c.playing:
+			_sfx3d_index = (_sfx3d_index + k + 1) % _sfx3d_players.size()
+			return c
+	var p := _sfx3d_players[_sfx3d_index]
+	_sfx3d_index = (_sfx3d_index + 1) % _sfx3d_players.size()
+	return p
+
+
+## BGM merunduk sebentar saat tell trap (tell selalu terdengar di atas musik), lalu naik lagi pelan
+const BGM_DB: float = -14.0
+var _duck_t: float = 0.0
+
+
+func duck_bgm(hold: float = 1.0) -> void:
+	_duck_t = maxf(_duck_t, hold)
+
+
+func _process(delta: float) -> void:
+	if _bgm_player == null:
+		return
+	_duck_t = maxf(_duck_t - delta, 0.0)
+	var want := BGM_DB - (8.0 if _duck_t > 0.0 else 0.0)
+	_bgm_player.volume_db = move_toward(_bgm_player.volume_db, want, delta * (60.0 if want < _bgm_player.volume_db else 10.0))
+
+
+## Bunyi berulang (loop mulus) milik satu benda: pemutar 3D menempel di `owner_node` (ikut bergerak, ikut hilang
+## saat pindah zona). Satu loop per nama per pemilik; loop_stop dipanggil saat fase selesai/respawn/beku.
+func loop_start(owner_node: Node3D, sfx_name: String, volume_db: float = -8.0, pitch: float = 1.0, max_dist: float = 18.0) -> void:
+	if owner_node == null or not owner_node.is_inside_tree():
+		return
+	var s: AudioStreamWAV = _loops.get(sfx_name)
+	if s == null:
+		return
+	var key := "Loop_" + sfx_name
+	var p := owner_node.get_node_or_null(key) as AudioStreamPlayer3D
+	if p == null:
+		p = AudioStreamPlayer3D.new()
+		p.name = key
+		p.bus = "Master"
+		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		p.panning_strength = 0.8
+		owner_node.add_child(p)
+	p.stream = s
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	p.max_distance = max_dist
+	p.unit_size = clampf(max_dist * 0.2, 2.0, 6.0)
+	if not p.playing:
+		p.play()
+
+
+func loop_stop(owner_node: Node3D, sfx_name: String) -> void:
+	if owner_node == null:
+		return
+	var p := owner_node.get_node_or_null("Loop_" + sfx_name) as AudioStreamPlayer3D
+	if p != null:
+		p.stop()
+
+
+func loop_playing(owner_node: Node3D, sfx_name: String) -> bool:
+	var p := owner_node.get_node_or_null("Loop_" + sfx_name) as AudioStreamPlayer3D if owner_node != null else null
+	return p != null and p.playing
+
+
 func _play_sfx(stream: AudioStreamWAV, volume_db: float = -5.0) -> AudioStreamPlayer:
 	if stream == null or _sfx_players.is_empty():
 		return null
 	var p := _sfx_players[_sfx_index]
+	for k in range(_sfx_players.size()):
+		var c := _sfx_players[(_sfx_index + k) % _sfx_players.size()]
+		if not c.playing:
+			p = c
+			_sfx_index = (_sfx_index + k) % _sfx_players.size()
+			break
 	_sfx_index = (_sfx_index + 1) % _sfx_players.size()
 	p.stream = stream
 	p.volume_db = volume_db
@@ -158,10 +232,192 @@ func _generate_all_streams() -> void:
 		# Kelelahan kucing (sprint)
 		"pant": _synth_pant(0.3),
 		"pawstep": _synth_pawstep(),
+		# Bunyi benda Zone 1: khas per benda (tidak lagi berbagi creak/pop/slam/clang)
+		"relay_tick": _synth_click(0.03, 1750.0, 0.35),
+		"tire_screech": _synth_noise_sweep(0.32, 0.92, 0.75, 0.3),
+		"car_thump": _thud2(95.0, 42.0, 0.26, 0.8),
+		"car_rev": _synth_rev(0.42),
+		"door_click": _synth_click(0.05, 900.0, 0.55),
+		"door_slam": _thud2(170.0, 60.0, 0.24, 0.9),
+		"remote_chirp": _synth_beeps(700.0, 2, 0.09, 0.09, 0.45),
+		"mb_hinge": _creak2(240.0, 420.0, 0.45, 0.35),
+		"mb_click": _synth_click(0.025, 2600.0, 0.5),
+		"mb_thwack": _synth_thwack(),
+		"lamp_buzz": _synth_buzz(0.28),
+		"pole_creak": _creak2(70.0, 130.0, 0.7, 0.45),
+		"pole_slam": _thud2(80.0, 30.0, 0.45, 1.0),
+		"pole_ring": _clang2([233.0, 587.0, 1109.0], 0.9, 4.0),
+		"glug": _synth_glug(0.32),
+		"drum_thud": _thud2(150.0, 75.0, 0.2, 0.7),
+		"drum_wheeze": _synth_sniff(0.6),
+		"lid_rattle": _synth_rattle(0.3),
+		"lid_slide": _synth_noise_sweep(0.22, 0.7, 0.25, 0.35),
+		"bin_creak": _creak2(380.0, 620.0, 0.35, 0.3),
+		"bin_crash": _clang2([410.0, 1020.0, 1730.0], 0.7, 7.0),
+		"window_creak": _creak2(55.0, 95.0, 0.55, 0.4),
+		"whoosh": _synth_noise_sweep(0.22, 0.25, 0.85, 0.45),
+	}
+	# Loop mulus (panjang = kelipatan periode modulasi, tanpa amplop di ujung)
+	_loops = {
+		"siren": _synth_siren_loop(1.25),
+		"bin_roll": _synth_roll_loop(0.75),
 	}
 
 
 var _named: Dictionary = {}
+var _loops: Dictionary = {}
+
+
+## Klik mekanis pendek bernada (relay sein, gagang pintu, moncong kotak surat)
+func _synth_click(dur: float, freq: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	for i in range(count):
+		var tt := float(i) / float(SAMPLE_RATE)
+		buf[i] = (sin(TAU * freq * tt) * 0.6 + randf_range(-0.5, 0.5) * exp(-tt * 900.0)) * exp(-tt * 140.0) * amp
+	return _make_wav(buf)
+
+
+func _thud2(f0: float, f1: float, dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	var sn := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		phase += TAU * lerpf(f0, f1, pow(t, 0.6)) / float(SAMPLE_RATE)
+		sn = lerpf(sn, randf_range(-1.0, 1.0), 0.2)
+		buf[i] = (sin(phase) * 0.75 + sn * 0.4) * minf(t * 40.0, 1.0) * pow(1.0 - t, 1.8) * amp
+	return _make_wav(buf)
+
+
+func _creak2(f0: float, f1: float, dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var freq := lerpf(f0, f1, t) * (1.0 + 0.08 * sin(t * 60.0)) + randf_range(-f0 * 0.15, f0 * 0.15)
+		phase = fmod(phase + freq / float(SAMPLE_RATE), 1.0)
+		var env := minf(t * 10.0, 1.0) * (1.0 - t * 0.6)
+		buf[i] = (phase * 2.0 - 1.0) * env * amp * (0.55 + 0.45 * sin(t * 130.0))
+	return _make_wav(buf)
+
+
+func _clang2(freqs: Array, dur: float, decay: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	for i in range(count):
+		var tt := float(i) / float(SAMPLE_RATE)
+		var w := 0.0
+		for k in range(freqs.size()):
+			w += sin(TAU * float(freqs[k]) * tt) * (0.45 / float(k + 1)) * exp(-tt * decay * float(k + 1) * 0.7)
+		buf[i] = (w + randf_range(-0.3, 0.3) * exp(-tt * 50.0)) * minf(tt * 900.0, 1.0) * 0.8
+	return _make_wav(buf)
+
+
+## Mesin mobil menggeram naik (Mobil Alarm melesat mundur)
+func _synth_rev(dur: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		phase = fmod(phase + lerpf(55.0, 150.0, sqrt(t)) / float(SAMPLE_RATE), 1.0)
+		buf[i] = ((phase * 2.0 - 1.0) * 0.5 + randf_range(-0.15, 0.15)) * minf(t * 12.0, 1.0) * pow(1.0 - t, 0.7) * 0.7
+	return _make_wav(buf)
+
+
+## Koran ditembakkan: hentak udara + kertas berdesir
+func _synth_thwack() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.2)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	var lp := 0.0
+	for i in range(count):
+		var tt := float(i) / float(SAMPLE_RATE)
+		phase += TAU * lerpf(190.0, 70.0, minf(tt * 10.0, 1.0)) / float(SAMPLE_RATE)
+		lp = lerpf(lp, randf_range(-1.0, 1.0), 0.7)
+		buf[i] = (sin(phase) * exp(-tt * 35.0) * 0.6 + lp * exp(-tt * 22.0) * 0.4) * 0.85
+	return _make_wav(buf)
+
+
+## Dengung listrik lampu jalan (melirik): 100 Hz + harmonik, berkedip
+func _synth_buzz(dur: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	for i in range(count):
+		var t := float(i) / float(count)
+		var tt := float(i) / float(SAMPLE_RATE)
+		var w := signf(sin(TAU * 100.0 * tt)) * 0.3 + sin(TAU * 200.0 * tt) * 0.25 + sin(TAU * 300.0 * tt) * 0.1
+		var flick := 1.0 if fmod(tt, 0.07) < 0.05 else 0.3
+		buf[i] = w * flick * sin(t * PI) * 0.5
+	return _make_wav(buf)
+
+
+## Air bergolak di tong plastik: gelembung bernada naik
+func _synth_glug(dur: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var seg := fmod(t * 2.0, 1.0)
+		phase += TAU * lerpf(160.0, 420.0, seg) / float(SAMPLE_RATE)
+		buf[i] = sin(phase) * sin(seg * PI) * (0.6 + 0.4 * sin(t * 80.0)) * 0.55
+	return _make_wav(buf)
+
+
+## Tutup got besi bergetar: ketukan logam cepat tidak rata
+func _synth_rattle(dur: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var hits := [0.0, 0.045, 0.08, 0.13, 0.17, 0.22]
+	for i in range(count):
+		var tt := float(i) / float(SAMPLE_RATE)
+		var v := 0.0
+		for k in range(hits.size()):
+			var d: float = tt - float(hits[k])
+			if d >= 0.0:
+				v += (sin(TAU * 640.0 * d) * 0.5 + sin(TAU * 1490.0 * d) * 0.3) * exp(-d * 45.0) * pow(0.85, float(k))
+		buf[i] = v * 0.55
+	return _make_wav(buf)
+
+
+func _synth_siren_loop(dur: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	for i in range(count):
+		var tt := float(i) / float(SAMPLE_RATE)
+		phase += TAU * (900.0 + 450.0 * sin(TAU * 3.2 * tt)) / float(SAMPLE_RATE)
+		buf[i] = (signf(sin(phase)) * 0.22 + sin(phase) * 0.32) * 0.8
+	return _make_wav(buf, true)
+
+
+## Tong menggelinding di aspal: gemuruh + ketukan rusuk tiap putaran (loop)
+func _synth_roll_loop(dur: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var lp := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var tt := float(i) / float(SAMPLE_RATE)
+		lp = lerpf(lp, randf_range(-1.0, 1.0), 0.08)
+		var bump := exp(-fmod(t * 3.0, 1.0) * 18.0)
+		buf[i] = (lp * 0.8 + sin(TAU * 70.0 * tt) * bump * 0.5) * 0.6
+	return _make_wav(buf, true)
 
 
 ## Lonceng kecil di kalung kucing: dua parsial tinggi, peluruhan eksponensial

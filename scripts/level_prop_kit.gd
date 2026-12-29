@@ -1323,16 +1323,22 @@ static func add_fire_hydrant(parent: Node3D, pos: Vector3) -> Node3D:
 	parent.add_child(root)
 	var col := CollisionShape3D.new()
 	var sh := CylinderShape3D.new()
-	sh.radius = 0.36
-	sh.height = 1.05
+	# collider = badan visual (alas r 0,30 → badan 0,21): tidak lebih besar dari yang terlihat
+	sh.radius = 0.24
+	sh.height = 1.02
 	col.shape = sh
-	col.position = Vector3(0, 0.52, 0)
+	col.position = Vector3(0, 0.51, 0)
 	root.add_child(col)
 	var red := Color(0.86, 0.18, 0.16)
 	add_cylinder(root, Vector3(0, 0.08, 0), 0.26, 0.30, 0.16, red, false, 0.45, 0.2)
 	add_cylinder(root, Vector3(0, 0.48, 0), 0.19, 0.21, 0.72, red, false, 0.4, 0.25)
 	add_sphere(root, Vector3(0, 0.88, 0), 0.21, 0.28, red, 0.4)
 	add_cylinder(root, Vector3(0, 0.62, 0), 0.08, 0.08, 0.52, Color(0.8, 0.82, 0.85), false, 0.3, 0.6, false).rotation_degrees.z = 90.0
+	# bibir flens, tutup moncong depan, mur segi lima di puncak: siluet hidran asli
+	add_cylinder(root, Vector3(0, 0.17, 0), 0.24, 0.24, 0.04, red.darkened(0.2), false, 0.45, 0.2)
+	add_cylinder(root, Vector3(0, 0.83, 0), 0.23, 0.23, 0.05, red.darkened(0.2), false, 0.45, 0.2)
+	add_cylinder(root, Vector3(0, 0.55, 0.2), 0.1, 0.1, 0.1, red.darkened(0.15), false, 0.4, 0.25).rotation_degrees.x = 90.0
+	add_cylinder(root, Vector3(0, 1.0, 0), 0.05, 0.06, 0.06, Color(0.8, 0.82, 0.85), false, 0.3, 0.6)
 	return root
 
 

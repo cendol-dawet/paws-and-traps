@@ -10,26 +10,27 @@ extends Node3D
 ## (diam = kena). Kucing di luar paruh → mereka saling bidik kaki tembok seberang.
 ## Tell tiap lemparan ≥ 0,7 dtk: tangan keluar memegang sandal + ancang-ancang (WINDUP) lalu bayangan di aspal
 ## menandai titik jatuh selama FLIGHT dtk. Hitbox = badan sandal, hanya pada akhir jatuh (setinggi kucing).
-## Peran stamina tetap: paruh damai DRY dtk cukup untuk sprint (A 13 m ≈ 2,6 dtk), tidak untuk jalan (12,2 m);
-## sprint nonstop A→B habis di tengah B. Yang istirahat satu siklus di pos ronda lolos.
+## Yang menunggu perang reda (di garis start / di bawah pos ronda) lalu lewat saat damai lolos, jalan maupun sprint.
 ## Audio posisional dan hanya saat kucing di area final; sebelum itu jendela tenang (tidak ada ketukan dari start).
 
-const DRY: float = 3.2
+## Paruh damai 4,5 dtk: cukup untuk pemain yang menunggu perang reda lalu JALAN (A 13 m ≈ 3,6 dtk, B dari pos ronda
+## 15 m ≈ 4,0 dtk + reaksi 0,25); yang lari tanpa menunggu tetap kena. Sprint nonstop A→B habis di tengah B.
+const DRY: float = 4.5
 const BOTH_WET: float = 0.4
 const CYCLE: float = DRY * 2.0 + BOTH_WET
 const THROW_GAP: float = 0.3
 const WINDUP: float = 0.45
 const FLIGHT: float = 0.8
 const LIE_TIME: float = 1.1
-## Ukuran sandal 1,5× sandal jendela Emak (sol 0,165 × 0,40 m)
-const SANDAL_K: float = 1.5
+## Ukuran sandal 2× sandal jendela Emak (sol 0,22 × 0,76 m): terbaca dari kamera 2,7 m
+const SANDAL_K: float = 2.0
 const HALF := Vector3(0.083, 0.03, 0.2)
 const CAT_R: float = 0.18
 const CAT_H: float = 0.58
 const PAIR_GAP: float = 0.5
 const START_T: float = DRY
 ## Area aktif: mulai selangkah lewat garis start final (CP5 −67,1 tetap tenang). Masuk → tangan keluar dulu ≥ 1,25 dtk sebelum sandal pertama jatuh
-const ACTIVE_Z_NEAR: float = -67.6
+@export var active_z_near: float = -67.6
 
 @export var x_min: float = -4.0
 @export var x_max: float = 2.0
@@ -40,7 +41,7 @@ const ACTIVE_Z_NEAR: float = -67.6
 	[Vector3(-4.08, 1.9, -73.0), -1, 0], [Vector3(2.08, 2.0, -77.5), 1, 0],
 	[Vector3(-4.08, 2.1, -88.0), -1, 1], [Vector3(2.08, 1.9, -92.5), 1, 1],
 ]
-@export var death_caption: String = "Perang Sandal: Emak 1, Pak Tetangga 1, Kucing 0. Pos ronda itu zona netral, lho."
+@export var death_caption: String = "Emak 1, Pak 1, Kucing 0."
 
 var t: float = START_T
 var phase: int = 0  # dibaca test/HUD; 7 = beku (selaras TrapRhythm.Phase.FROZEN)
@@ -118,7 +119,7 @@ func _build_arm(face: Vector3, side: int) -> Dictionary:
 	add_child(pivot)
 	pivot.top_level = true
 	pivot.global_position = face + Vector3(0, -0.12, 0) + nrm * 0.02
-	pivot.basis = Basis(Vector3.UP, atan2(nrm.x, nrm.z))
+	pivot.basis = Basis(Vector3.UP, atan2(nrm.x, nrm.z)).scaled(Vector3.ONE * 1.7)
 	var sleeve: Material
 	if side < 0:
 		sleeve = TrapMesh.noise_mat("emak_batik", Color(0.36, 0.12, 0.1), Color(0.62, 0.26, 0.14),
@@ -166,7 +167,7 @@ func _physics_process(delta: float) -> void:
 	if _frozen:
 		return
 	var p := _get_player()
-	active = p != null and p.global_position.z < ACTIVE_Z_NEAR and p.global_position.z > b_z.y - 6.0
+	active = p != null and p.global_position.z < active_z_near and p.global_position.z > b_z.y - 6.0
 	if not _passed and p != null and p.global_position.z < b_z.y - 0.6 and p.get("is_dead") != true:
 		_on_passed()
 	if not active:
@@ -224,7 +225,7 @@ func _begin_windup(w: int, h: int) -> void:
 	(a["glow"] as StandardMaterial3D).emission_energy_multiplier = 2.2
 	if not _war_announced[h]:
 		_war_announced[h] = true
-		_play(a["face"], "creak", -10.0, 1.4 if int(a["side"]) < 0 else 1.0)
+		_play(a["face"], "window_creak", -8.0, 1.4 if int(a["side"]) < 0 else 1.0)
 		_play(a["face"], "hus", -6.0, 0.9 if int(a["side"]) < 0 else 0.7)
 		var lines := ["Ini sandal siapa, Pak?!", "Punya Emak, nih!"]
 		var root: Node3D = a["root"]
@@ -262,7 +263,7 @@ func _release(w: int, h: int, t_land: float) -> void:
 		_flying[-1].merge({"node": s, "shadow": sh, "from": from + Vector3(0, 0, 0.12 * float(k)), "to": to,
 			"t0": t, "yaw": atan2(to.x - from.x, to.z - from.z) + 0.6 * float(k), "landed": false, "spin": 15.0 + 4.0 * float(k)})
 	throw_count += 1
-	_play(from, "pounce", -14.0, 0.85 if side < 0 else 0.7, 12.0)
+	_play(from, "whoosh", -12.0, 0.85 if side < 0 else 0.7, 12.0)
 
 
 ## Titik bidik sepasang sandal. Kucing di paruh ini: Emak = posisi depan kucing (kecepatan × FLIGHT),
@@ -304,7 +305,7 @@ func _update_flying() -> void:
 			s.global_position = pos
 			s.rotation = Vector3(el * float(f["spin"]), float(f["yaw"]), 0.0)
 			# Bayangan titik jatuh menebal & membesar menjelang sandal tiba
-			var r := lerpf(0.14, 0.3, k)
+			var r := lerpf(0.2, 0.42, k)
 			sh.scale = Vector3(r * 1.0, 1.0, r * 1.6)
 			sh.rotation.y = float(f["yaw"])
 			(sh.material_override as StandardMaterial3D).albedo_color.a = lerpf(0.18, 0.62, k)
@@ -348,7 +349,8 @@ func _check_hit() -> void:
 		var d := cp - sp
 		d.y = 0.0
 		var local := d.rotated(Vector3.UP, -float(f["yaw"]))
-		var dx := maxf(absf(local.x) - HALF.x * SANDAL_K * 0.8, 0.0)
+		# hitbox ≤ sol visual: setengah lebar 0,05×K (visual 0,055×K), setengah panjang 0,2 (visual 0,38)
+		var dx := maxf(absf(local.x) - 0.05 * SANDAL_K, 0.0)
 		var dz := maxf(absf(local.z) - HALF.z, 0.0)
 		if dx * dx + dz * dz < CAT_R * CAT_R:
 			if p.has_method("set_killer"):
