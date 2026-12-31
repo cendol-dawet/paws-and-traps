@@ -4,6 +4,7 @@ const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
 const WorldLook = preload("res://scripts/visual/world_look.gd")
 const NatureKit = preload("res://scripts/visual/nature_kit.gd")
 const NatureScatter = preload("res://scripts/visual/nature_scatter.gd")
+const DecorTree = preload("res://scripts/visual/decor_tree.gd")
 const PlayerCatScene = preload("res://scenes/player_cat.tscn")
 
 @onready var btn_new_game: Button = $UILayer/LeftMenuColumn/SignButtons/Slot1/BtnNewGame
@@ -164,7 +165,37 @@ func _spawn_idle_menu_cat() -> void:
 		_idle_cat_body = vis.get_node_or_null("BodyPivot") as Node3D
 		_idle_cat_head = vis.get_node_or_null("BodyPivot/HeadPivot") as Node3D
 		_idle_cat_tail = vis.get_node_or_null("BodyPivot/TailPivot") as Node3D
+		_add_cat_rim_light(vis)
 	temp_cat.free()
+
+
+## Rim light oranye dari belakang-kanan kucing (matahari rendah di balik kucing) + fill lembut depan.
+## Pakai render layer 20 + light_cull_mask: hanya mesh kucing yang terkena, latar tidak berubah.
+const CAT_LIGHT_LAYER: int = 1 << 19
+func _add_cat_rim_light(vis: Node3D) -> void:
+	for g in vis.find_children("*", "VisualInstance3D", true, false):
+		(g as VisualInstance3D).layers |= CAT_LIGHT_LAYER
+	var rim := DirectionalLight3D.new()
+	rim.name = "RimKucing"
+	rim.light_color = Color(1.0, 0.66, 0.36)
+	rim.light_energy = 5.0
+	rim.light_specular = 1.0
+	rim.shadow_enabled = false
+	rim.light_cull_mask = CAT_LIGHT_LAYER
+	rim.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	# Menghadap kamera (+Z) dari atas-kanan-belakang kucing
+	rim.rotation_degrees = Vector3(-25.0, 125.0, 0.0)
+	add_child(rim)
+	var fill := DirectionalLight3D.new()
+	fill.name = "FillKucing"
+	fill.light_color = Color(1.0, 0.86, 0.72)
+	fill.light_energy = 0.5
+	fill.light_specular = 0.3
+	fill.shadow_enabled = false
+	fill.light_cull_mask = CAT_LIGHT_LAYER
+	fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	fill.rotation_degrees = Vector3(-15.0, -10.0, 0.0)
+	add_child(fill)
 
 
 func _upgrade_menu_visuals() -> void:
@@ -285,8 +316,10 @@ func _upgrade_menu_visuals() -> void:
 	]
 	for old_t in trees_root.get_children():
 		old_t.queue_free()
-	for td in tree_transforms:
-		LevelPropKit.add_tree(trees_root, td[0], td[1])
+	# Pohon dekor prosedural (sama dengan Zone 1: batang, cabang, gugus daun bercelah), posisi tetap
+	for i in range(tree_transforms.size()):
+		var td: Array = tree_transforms[i]
+		DecorTree.build(trees_root, td[0], 5.6 * float(td[1]), i * 5 + 3)
 
 	# Helai rumput 3D bergoyang angin & bunga di sekitar jalan batu & sudut bawah
 	LevelPropKit.add_grass_tufts_batch(env_root, [
@@ -312,6 +345,8 @@ func _upgrade_menu_visuals() -> void:
 		"verge_density": 0.09,
 		"rock_density": 0.006,
 		"far_tree_count": 10,
+		"far_tree_builder": func(p: Vector3, _yaw: float, sc: float) -> void:
+			DecorTree.build(env_root, p, 5.8 * sc, absi(int(p.x * 13.0) + int(p.z * 7.0) * 3), true),
 		"far_tree_min_band": 6,
 		"falling_leaf_emitters": 6,
 		"extra_clear_circles": [Vector3(1.42, 0.7, 1.75), Vector3(0.15, 1.6, 5.0)],

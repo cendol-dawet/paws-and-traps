@@ -475,7 +475,12 @@ func _place_far_trees(cfg: Dictionary) -> void:
 		var sc := _rng.randf_range(0.95, 1.35)
 		if model.begins_with("quat_"):
 			sc *= 0.8
-		_add(model, Vector3(p2.x, 0.0, p2.y), _rng.randf() * TAU, Vector3.ONE * sc, 40.0)
+		var yaw := _rng.randf() * TAU
+		var builder = cfg.get("far_tree_builder", null)
+		if builder is Callable:
+			(builder as Callable).call(Vector3(p2.x, 0.0, p2.y), yaw, sc)
+		else:
+			_add(model, Vector3(p2.x, 0.0, p2.y), yaw, Vector3.ONE * sc, 40.0)
 		_tree_spots.append(Vector3(p2.x, 0, p2.y))
 
 

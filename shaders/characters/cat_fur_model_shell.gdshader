@@ -5,10 +5,10 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 uniform sampler2D strands : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 col_tip : source_color = vec3(0.13, 0.122, 0.128);
 uniform float strand_scale = 1.0;
-uniform float shell_offset = 0.0022;
-uniform float cut = 0.55;
+uniform float shell_offset = 0.0034;
+uniform float cut = 0.5;
 uniform float dark_threshold = 0.06;
-uniform float rim_glow = 0.30;
+uniform float rim_glow = 0.42;
 uniform vec3 sheen_color : source_color = vec3(1.0, 0.82, 0.60);
 varying float is_coat;
 

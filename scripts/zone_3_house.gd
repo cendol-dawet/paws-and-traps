@@ -10,8 +10,12 @@ const CEILING_THICK: float = 0.45
 const ROOF_THICK: float = 0.6
 const WALL_THICK: float = 0.7
 const INDOOR_LIGHT_Y: float = 6.4 # di bawah plafon 8 m (ruang berlampu gantung: dipindah ke lampu)
-const INDOOR_LIGHT_ENERGY: float = 3.0
-const INDOOR_LIGHT_ATTENUATION: float = 1.0
+const INDOOR_LIGHT_ENERGY: float = 1.7 # sesi cahaya sore: lampu jadi titik hangat, bukan pengisi rata
+const INDOOR_LIGHT_ATTENUATION: float = 1.7
+const INDOOR_LIGHT_RANGE: float = 15.0
+const INDOOR_LIGHT_COLOR := Color(1.0, 0.76, 0.52)
+# Lampu meja/lantai (practical): oranye tungsten, jangkauan pendek
+const PRACTICAL_COLOR := Color(1.0, 0.68, 0.40)
 const ROOF_MARGIN: float = 0.6
 
 # Footprint plafon per ruangan [pusat xz, ukuran xz], sampai muka luar dinding
@@ -35,7 +39,7 @@ const WINDOWS: Array = [
 	["x", 7.2, 4.85, 3.5, 1.0, false], # ruang tamu, dinding depan di samping pintu teras: kolam sinar jatuh di spawn (0, 4)
 	["z", 20.5, -7.5, 3.6, 1.0, false], # lorong, dinding timur
 	["z", 32.6, -19.7, 5.0, 1.0, false], # kamar jebakan, dinding timur
-	["x", -25.0, 0.0, 6.0, 1.0, true], # dapur, dinding utara (menghadap +Z)
+	["x", -25.0, 0.0, 6.0, 1.0, false], # dapur, dinding utara (menghadap +Z); Tahap 4: fake bounce 3 -> 2
 	["z", 10.5, -53.5, 6.0, 1.0, true], # ruang akhir, dinding timur
 ]
 # Celah pintu dari tata letak dinding: [sumbu dinding, koordinat garis dinding, ujung celah a, ujung celah b]
@@ -50,6 +54,9 @@ const BACKDROP_HDR := "res://assets/interior/backdrop/rosendal_park_sunset_2k.hd
 const BACKDROP_SHADER = preload("res://shaders/interior/window_backdrop.gdshader")
 const GOD_RAY_SHADER = preload("res://shaders/interior/god_ray.gdshader")
 const CHANDELIER_PATH := "res://assets/interior/models/Chandelier_03/Chandelier_03_1k.gltf"
+const INTERIOR_MODEL_DIR := "res://assets/interior/models/"
+const TV_STAND_TOP: float = 1.26 # permukaan atas meja TV (add_tv_stand)
+const DINING_Y_STRETCH: float = 1.41 # 0.877 m x 1.9 x 1.41 ≈ 2.35 (collider set makan 2.4)
 const CHANDELIER_SCALE: float = 2.8 # 1.04 m nyata → ±2.9 m; titik terendah ±5.1 m
 # Lampu gantung [posisi xz, nama OmniLight di IndoorLights yang dipindah ke lampu ("" = buat baru)]
 const CHANDELIERS: Array = [
@@ -80,6 +87,7 @@ func _ready() -> void:
 	# Preset kualitas (HIGH = NVIDIA, selain itu FALLBACK) → Environment indoor per preset
 	_preset = QualityPreset.detect()
 	preload("res://scripts/visual/world_look.gd").apply_indoor($WorldEnvironment, directional_light, _preset)
+	_add_cat_fill_light()
 
 	# Lantai kayu PBR (oak_wood_planks); fallback shader prosedural wood_floor bila file tidak ada
 	var floor_mat := LevelPropKit.get_interior_floor_material()
@@ -105,6 +113,32 @@ func _ready() -> void:
 	btn_menu.pressed.connect(_return_to_main_menu)
 
 
+## Cahaya pengisi khusus kucing (render layer 20, hanya mesh kucing): ruangan sore kini ber-ambient rendah,
+## tanpa ini bulu hitam tenggelam di area teduh. Murni render (layers visual, bukan collision layer).
+const CAT_FILL_LAYER: int = 1 << 19
+const ZONE3_CAT_SCALE: float = 1.55
+func _add_cat_fill_light() -> void:
+	var visual := player_cat.get_node_or_null("VisualRoot")
+	if visual == null:
+		return
+	# rumah raksasa: kucing dibuat lebih besar agar tidak tenggelam di ruangan (visual saja, collider tetap)
+	if visual.has_method("set_gameplay_scale"):
+		visual.call("set_gameplay_scale", ZONE3_CAT_SCALE)
+	for g in visual.find_children("*", "VisualInstance3D", true, false):
+		(g as VisualInstance3D).layers |= CAT_FILL_LAYER
+	var fill := DirectionalLight3D.new()
+	fill.name = "CahayaPengisiKucing"
+	fill.light_color = Color(1.0, 0.80, 0.62)
+	fill.light_energy = 1.5
+	fill.light_specular = 0.5
+	fill.shadow_enabled = false
+	fill.light_cull_mask = CAT_FILL_LAYER
+	fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	# Dari arah jendela (timur-depan), sedikit di atas: memberi rim hangat searah matahari
+	fill.rotation_degrees = Vector3(-35.0, 70.0, 0.0)
+	add_child(fill)
+
+
 ## Lampu ruangan di scene (OmniLight tanpa bayangan) dibuat lebih lembut dan meluruh lebih cepat,
 ## supaya bayangan matahari dari dinding terbaca dan ruangan tidak rata terang. Hanya visual.
 func _tune_indoor_lights() -> void:
@@ -118,27 +152,32 @@ func _tune_indoor_lights() -> void:
 		# luminans kucing di spawn tetap ±15% dari baseline (sebelum: energi 1.35, atenuasi 1.6)
 		omni.light_energy = INDOOR_LIGHT_ENERGY
 		omni.omni_attenuation = INDOOR_LIGHT_ATTENUATION
+		omni.omni_range = INDOOR_LIGHT_RANGE
+		omni.light_color = INDOOR_LIGHT_COLOR
 		omni.light_specular = 0.25
 	# Ambient interior kini diatur per preset di WorldLook.get_indoor_environment()
 
 
 func _build_zone_3_dollhouse() -> void:
-	var wall_cream := Color(0.87, 0.81, 0.71)
-	var wall_mint := Color(0.76, 0.83, 0.77)
-	var wall_peach := Color(0.87, 0.78, 0.71)
-	var tile_light := Color(0.86, 0.83, 0.76)
-	var tile_pastel := Color(0.71, 0.79, 0.76)
-	var counter_blue := Color(0.42, 0.58, 0.66)
+	# Sesi cahaya sore: dinding/keramik sedikit lebih gelap & hangat (tidak tercuci putih),
+	# mint/cyan digeser ke sage, kabinet ke hijau zaitun redup agar tidak bertabrakan dengan sinar oranye
+	var wall_cream := Color(0.80, 0.70, 0.57)
+	var wall_mint := Color(0.70, 0.70, 0.58)
+	var wall_peach := Color(0.80, 0.66, 0.55)
+	var tile_light := Color(0.78, 0.71, 0.60)
+	var tile_pastel := Color(0.60, 0.60, 0.50)
+	var counter_blue := Color(0.40, 0.45, 0.36)
 
 	# --- 1. LANTAI KERAMIK DAPUR & KARPET BERMOTIF ---
-	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -3.5), Vector2(7.6, 11.5), Color(0.28, 0.6, 0.62), Color(0.92, 0.87, 0.77))
-	LevelPropKit.add_patterned_rug(level_props, Vector3(26.5, 0.0, -19.5), Vector2(8.5, 8.0), Color(0.66, 0.52, 0.76), Color(0.93, 0.89, 0.82))
+	# Tahap 4: krem bagian dalam karpet diturunkan (sebelumnya nyaris putih di eksposur indoor 2.0)
+	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -3.5), Vector2(7.6, 11.5), Color(0.30, 0.40, 0.34), Color(0.58, 0.49, 0.38))
+	LevelPropKit.add_patterned_rug(level_props, Vector3(26.5, 0.0, -19.5), Vector2(8.5, 8.0), Color(0.46, 0.36, 0.40), Color(0.60, 0.51, 0.42))
 	LevelPropKit.add_box_mat(level_props, Vector3(2.5, 0.012, -31.0), Vector3(22.0, 0.025, 12.5), LevelPropKit.get_tile_material(tile_light), false, 0.0, false)
 	for ix in range(-7, 13, 2):
 		for iz in range(-36, -25, 2):
 			if (((ix + iz) >> 1) & 1) == 0:
 				LevelPropKit.add_box_mat(level_props, Vector3(float(ix), 0.02, float(iz)), Vector3(2.0, 0.02, 2.0), LevelPropKit.get_tile_material(tile_pastel), false, 0.0, false)
-	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -53.5), Vector2(14.0, 14.5), Color(0.86, 0.49, 0.38), Color(0.94, 0.88, 0.76))
+	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -53.5), Vector2(14.0, 14.5), Color(0.66, 0.44, 0.26), Color(0.58, 0.48, 0.36))
 
 	# --- 2. TEMBOK RUANGAN BERTEKSTUR PLESTER HALUS + BASEBOARD KAYU + LUKISAN & JENDELA BERGORDEN ---
 	_add_wall(Vector3(0.0, 1.6, 7.2), Vector3(15.1, 3.2, 0.7), wall_cream)
@@ -188,10 +227,10 @@ func _build_zone_3_dollhouse() -> void:
 	# --- 3. PERABOTAN RAKSASA DETAIL (RAPAT MENEMPEL DINDING TANPA CELAH ANTI-CHEAT!) ---
 	var furniture_from := level_props.get_child_count() # untuk bayangan kontak (Tahap 2)
 	# Ruang Tamu: Sofa & TV menempel rapat ke dinding kiri/kanan + pot penutup celah samping
-	LevelPropKit.add_sofa(level_props, Vector3(-5.55, 0.0, -3.0), Vector3(6.2, 2.5, 2.6), Color(0.84, 0.42, 0.34), 90.0)
-	LevelPropKit.add_tv_stand(level_props, Vector3(6.05, 0.0, -2.5), -90.0)
-	LevelPropKit.add_coffee_table(level_props, Vector3(-1.2, 0.0, -3.0), Vector3(2.8, 1.0, 1.8))
-	LevelPropKit.add_bookshelf(level_props, Vector3(2.8, 0.0, -11.75), 0.0)
+	var sofa := LevelPropKit.add_sofa(level_props, Vector3(-5.55, 0.0, -3.0), Vector3(6.2, 2.5, 2.6), Color(0.84, 0.42, 0.34), 90.0)
+	var tv_living := LevelPropKit.add_tv_stand(level_props, Vector3(6.05, 0.0, -2.5), -90.0)
+	var coffee_living := LevelPropKit.add_coffee_table(level_props, Vector3(-1.2, 0.0, -3.0), Vector3(2.8, 1.0, 1.8))
+	var shelf_living := LevelPropKit.add_bookshelf(level_props, Vector3(2.8, 0.0, -11.75), 0.0)
 	LevelPropKit.add_indoor_plant(level_props, Vector3(-6.1, 0.0, 0.8))
 	LevelPropKit.add_floor_lamp(level_props, Vector3(-6.2, 0.0, 5.6))
 	LevelPropKit.add_indoor_plant(level_props, Vector3(6.1, 0.0, 1.0))
@@ -199,35 +238,60 @@ func _build_zone_3_dollhouse() -> void:
 	LevelPropKit.add_floor_lamp(level_props, Vector3(19.4, 0.0, -6.4))
 
 	# Kamar Tidur Jebakan Buntu (kasur & rak buku rapat ke dinding)
-	LevelPropKit.add_bed(level_props, Vector3(29.55, 0.0, -19.7), -90.0)
-	LevelPropKit.add_bookshelf(level_props, Vector3(24.0, 0.0, -24.15), 0.0)
+	var bed_trap := LevelPropKit.add_bed(level_props, Vector3(29.55, 0.0, -19.7), -90.0)
+	var shelf_trap := LevelPropKit.add_bookshelf(level_props, Vector3(24.0, 0.0, -24.15), 0.0)
 	LevelPropKit.add_indoor_plant(level_props, Vector3(31.4, 0.0, -15.3))
 
 	# Dapur: Konter & kulkas MENEMPEL RAPAT 100% ke dinding belakang (-25.35) & Toaster rapat ke depan lemari!
-	LevelPropKit.add_kitchen_counter_with_sink(level_props, Vector3(1.6, 0.0, -25.9), 14.2, counter_blue)
+	var counter := LevelPropKit.add_kitchen_counter_with_sink(level_props, Vector3(1.6, 0.0, -25.9), 14.2, counter_blue)
 	# Tatakan rendah terbuka menempel langsung di depan lemari dapur (-26.65) untuk Toaster1 & Toaster2
 	LevelPropKit.add_box_mat(level_props, Vector3(7.2, 0.08, -27.1), Vector3(1.4, 0.16, 1.3), LevelPropKit.get_wood_plank_material(), false, 0.0, false)
 	LevelPropKit.add_box_mat(level_props, Vector3(-3.8, 0.08, -27.1), Vector3(1.4, 0.16, 1.3), LevelPropKit.get_wood_plank_material(), false, 0.0, false)
 
-	LevelPropKit.add_fridge(level_props, Vector3(10.6, 0.0, -26.15), 180.0)
+	var fridge := LevelPropKit.add_fridge(level_props, Vector3(10.6, 0.0, -26.15), 180.0)
 	# Meja makan lebih dekat ke tengah dapur untuk mempersempit jalur di depan Toaster!
-	LevelPropKit.add_dining_set(level_props, Vector3(4.4, 0.0, -33.2))
+	var dining := LevelPropKit.add_dining_set(level_props, Vector3(4.4, 0.0, -33.2))
 	LevelPropKit.add_indoor_plant(level_props, Vector3(-8.4, 0.0, -26.2))
 
 	# Ruang Keluarga & Sudut Kamar Tidur Akhir (ganti sofa biru dengan tempat tidur + 2 nakas berlampu rapat dinding!)
-	LevelPropKit.add_bed(level_props, Vector3(-7.45, 0.0, -54.5), 90.0)
-	LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.4, 0.0, -50.6), 90.0)
-	LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.4, 0.0, -58.4), 90.0)
-	LevelPropKit.add_tv_stand(level_props, Vector3(9.35, 0.0, -54.5), -90.0)
-	LevelPropKit.add_coffee_table(level_props, Vector3(5.6, 0.0, -46.8), Vector3(2.8, 1.0, 2.0))
-	LevelPropKit.add_bookshelf(level_props, Vector3(-4.8, 0.0, -62.55), 0.0)
-	LevelPropKit.add_bookshelf(level_props, Vector3(4.8, 0.0, -62.55), 0.0)
+	var bed_final := LevelPropKit.add_bed(level_props, Vector3(-7.45, 0.0, -54.5), 90.0)
+	var stand_a := LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.4, 0.0, -50.6), 90.0)
+	var stand_b := LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.4, 0.0, -58.4), 90.0)
+	var tv_final := LevelPropKit.add_tv_stand(level_props, Vector3(9.35, 0.0, -54.5), -90.0)
+	var coffee_final := LevelPropKit.add_coffee_table(level_props, Vector3(5.6, 0.0, -46.8), Vector3(2.8, 1.0, 2.0))
+	var shelf_final_a := LevelPropKit.add_bookshelf(level_props, Vector3(-4.8, 0.0, -62.55), 0.0)
+	var shelf_final_b := LevelPropKit.add_bookshelf(level_props, Vector3(4.8, 0.0, -62.55), 0.0)
 	LevelPropKit.add_floor_lamp(level_props, Vector3(-9.4, 0.0, -62.2))
 	LevelPropKit.add_indoor_plant(level_props, Vector3(9.3, 0.0, -62.2))
 	# 2 Pijakan rendah aman (ottoman) di sisi karpet untuk memancing/menggocek Roomba!
 	LevelPropKit.add_ottoman(level_props, Vector3(-4.2, 0.0, -52.5), Color(0.84, 0.64, 0.34))
 	LevelPropKit.add_ottoman(level_props, Vector3(4.2, 0.0, -56.4), Color(0.76, 0.48, 0.38))
 	_furniture = level_props.get_children().slice(furniture_from)
+	# Tahap 3: ganti visual perabot besar dengan model CC0 (collider lama tetap). Dibuat setelah
+	# _furniture agar bayangan kontak tetap mengikuti footprint perabot lama.
+	_swap_visual(sofa, "sofa_03", 2.5)
+	for tv in [tv_living, tv_final]:
+		_swap_visual(tv, "Television_01", 3.2, Vector3(0.0, TV_STAND_TOP, 0.0), _is_tv_screen_part)
+	var shelf_i := 0
+	for shelf in [shelf_living, shelf_trap, shelf_final_a, shelf_final_b]:
+		_swap_visual(shelf, "wooden_bookshelf_worn", 3.0, Vector3(0.0, 0.0, -0.17), _is_shelf_frame)
+		_dress_books(shelf, 11 + shelf_i * 7)
+		shelf_i += 1
+	for stand in [stand_a, stand_b]:
+		# Model diturunkan 0.35 agar puncak nakas = puncak collider 1.4 (kucing tidak tenggelam)
+		_swap_visual(stand, "ClassicNightstand_01", 2.5, Vector3(0.0, -0.35, 0.0), _is_nightstand_cabinet)
+	# Pengecualian K2 (disetujui user): coffee table & set makan memakai skala 1.8x agar pas collider
+	for table in [coffee_living, coffee_final]:
+		# Dinaikkan 0.045 agar daun meja (0.95) = puncak collider 1.0
+		var ct := _swap_visual(table, "CoffeeTable_01", 1.82, Vector3(0.0, 0.045, 0.0), _is_coffee_table_body, 0.0, true)
+		if ct != null:
+			_warm_wood_finish(ct)
+	_swap_dining_set(dining)
+	_swap_bed(bed_trap, Color(0.42, 0.56, 0.66))
+	_swap_bed(bed_final, Color(0.56, 0.62, 0.5))
+	_upgrade_counter(counter, 14.2, counter_blue)
+	_upgrade_fridge(fridge)
+	_add_counter_decor(counter)
 
 	_build_ceiling_and_highwalls()
 	# Tahap 2: arsitektur & cahaya (semuanya visual, tanpa collider)
@@ -237,6 +301,7 @@ func _build_zone_3_dollhouse() -> void:
 	_place_ceiling_lights()
 	_build_sun_beams()
 	_place_reflection_probes()
+	_tune_practical_lights([stand_a, stand_b])
 
 
 ## Tahap 1: header di atas tiap pintu (6.3–8 m) + kusen kayu, plafon per ruangan (y 8 m), dan atap
@@ -442,6 +507,495 @@ static func _batch_box(batches: Dictionary, mat: Material, center: Vector3, size
 	(batches[mat] as SurfaceTool).append_from(bm, 0, Transform3D(Basis(), center))
 
 
+## Tahap 3: pola "ganti visual". Collider perabot lama tidak disentuh; mesh visual lamanya disembunyikan
+## (bukan dihapus) dan model CC0 dipasang sebagai node terpisah dengan transform yang sama.
+## offset dalam ruang lokal perabot (sebelum rotasi); hide_filter(Node3D) -> bool memilih anak yang
+## disembunyikan (kosong = semua anak visual). Bila file model tidak ada: tidak berubah (fallback prosedural).
+## k2_exception: skala dipasang apa adanya (di luar batas 2.5–3.5x), hanya untuk perabot yang disetujui user.
+func _swap_visual(body: Node3D, id: String, factor: float, offset: Vector3 = Vector3.ZERO, hide_filter: Callable = Callable(), extra_yaw: float = 0.0, k2_exception: bool = false) -> Node3D:
+	var path := INTERIOR_MODEL_DIR + "%s/%s_1k.gltf" % [id, id]
+	if not ResourceLoader.exists(path):
+		return null
+	var model := LevelPropKit.load_or_fallback(path, Callable())
+	model.name = "Visual_" + id
+	if k2_exception:
+		model.scale = Vector3.ONE * factor # node visual murni (tanpa CollisionShape3D)
+	else:
+		LevelPropKit.apply_visual_scale(model, factor)
+	model.position = body.position + body.basis * offset
+	model.rotation_degrees.y = body.rotation_degrees.y + extra_yaw
+	level_props.add_child(model)
+	for c in body.get_children():
+		if c is CollisionShape3D or not (c is Node3D):
+			continue
+		if not hide_filter.is_valid() or hide_filter.call(c):
+			(c as Node3D).visible = false
+	return model
+
+
+## Bagian layar TV lama (dudukan, leher, layar, LED) di atas meja; vas & speaker di ujung tetap
+static func _is_tv_screen_part(n: Node3D) -> bool:
+	return n.position.y > TV_STAND_TOP - 0.01 and absf(n.position.x) < 2.0
+
+
+## Rangka rak lama (sisi, belakang, papan); deretan buku lama (z lokal 0.12) diurus _dress_books
+static func _is_shelf_frame(n: Node3D) -> bool:
+	return absf(n.position.z - 0.12) > 0.01
+
+
+const BOOK_ROW_Y: Array = [0.21, 1.19, 2.17, 3.15] # dasar tiap tingkat (papan rak add_bookshelf + 0.07)
+const BOOK_CLEAR: float = 0.82 # tinggi bebas antar papan
+const BOOK_COLORS: Array = [
+	Color(0.36, 0.14, 0.12), Color(0.13, 0.18, 0.3), Color(0.16, 0.27, 0.18), Color(0.58, 0.43, 0.2),
+	Color(0.5, 0.33, 0.2), Color(0.25, 0.15, 0.09), Color(0.76, 0.7, 0.58), Color(0.22, 0.33, 0.35),
+	Color(0.15, 0.15, 0.16), Color(0.32, 0.2, 0.26), Color(0.45, 0.48, 0.38), Color(0.42, 0.24, 0.16),
+]
+
+
+## Ganti balok buku pelangi dengan buku realistis: tinggi/tebal/kedalaman acak, warna kain & kulit
+## redup, sampul membulat, blok halaman krem terlihat dari atas, pita emas & label di punggung,
+## buku miring bersandar, tumpukan buku rebah, dan celah alami. 4 MultiMesh per rak (murah).
+func _dress_books(shelf: Node3D, rng_seed: int) -> void:
+	for c in shelf.get_children():
+		if c is Node3D and not (c is CollisionShape3D) and absf((c as Node3D).position.z - 0.12) < 0.01:
+			(c as Node3D).visible = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
+	var covers: Array = []
+	var pages: Array = []
+	var golds: Array = []
+	var labels: Array = []
+	var front := 0.48
+	for row in BOOK_ROW_Y.size():
+		var base: float = BOOK_ROW_Y[row]
+		var x := -1.74 + rng.randf() * 0.12
+		var lean_next := false
+		while x < 1.62:
+			var roll := rng.randf()
+			if roll < 0.08 and x > -1.4:
+				x += rng.randf_range(0.14, 0.34) # celah
+				lean_next = true
+				continue
+			if roll < 0.18 and x < 1.0:
+				# Tumpukan buku rebah
+				var n := rng.randi_range(2, 4)
+				var len_max := minf(rng.randf_range(0.5, 0.72), 1.7 - x)
+				var y := base
+				for k in n:
+					var t := rng.randf_range(0.07, 0.12)
+					var ln := len_max - rng.randf_range(0.0, 0.08)
+					var d := rng.randf_range(0.46, 0.6)
+					var b := Basis(Vector3.UP, rng.randf_range(-0.08, 0.08))
+					var o := Vector3(x + len_max * 0.5, y + t * 0.5, front - d * 0.5 - rng.randf_range(0.0, 0.05))
+					_add_book(covers, pages, golds, labels, rng, b, o, Vector3(ln, t, d), true)
+					y += t
+				x += len_max + rng.randf_range(0.03, 0.08)
+				lean_next = false
+				continue
+			var w := rng.randf_range(0.07, 0.19)
+			var h := minf(rng.randf_range(0.48, 0.8), BOOK_CLEAR - 0.04)
+			var d := rng.randf_range(0.5, 0.66)
+			var zc := front - d * 0.5 - rng.randf_range(0.0, 0.04)
+			if lean_next:
+				# Buku miring ke kanan, sudut kanan bawah jadi tumpuan
+				var a := rng.randf_range(0.18, 0.32)
+				var qx := x + w * cos(a)
+				var bl := Basis(Vector3.BACK, -a)
+				var o := Vector3(qx - w * 0.5 * cos(a) + h * 0.5 * sin(a), base + w * 0.5 * sin(a) + h * 0.5 * cos(a), zc)
+				_add_book(covers, pages, golds, labels, rng, bl, o, Vector3(w, h, d), false)
+				x = qx + h * sin(a) + 0.01
+				lean_next = false
+				continue
+			_add_book(covers, pages, golds, labels, rng, Basis(Vector3.UP, rng.randf_range(-0.03, 0.03)),
+				Vector3(x + w * 0.5, base + h * 0.5, zc), Vector3(w, h, d), false)
+			x += w + rng.randf_range(0.0, 0.012)
+	var cover_mat := StandardMaterial3D.new()
+	cover_mat.vertex_color_use_as_albedo = true
+	cover_mat.roughness = 0.7
+	var nor_path := "res://assets/interior/materials/rough_linen/rough_linen_nor_gl_2k.jpg"
+	if ResourceLoader.exists(nor_path):
+		cover_mat.normal_enabled = true
+		cover_mat.normal_texture = load(nor_path)
+		cover_mat.normal_scale = 0.6
+		cover_mat.uv1_triplanar = true
+		cover_mat.uv1_world_triplanar = true
+		cover_mat.uv1_scale = Vector3.ONE / 0.5
+	var gold_mat := StandardMaterial3D.new()
+	gold_mat.vertex_color_use_as_albedo = true
+	gold_mat.metallic = 0.6
+	gold_mat.roughness = 0.35
+	var label_mat := StandardMaterial3D.new()
+	label_mat.vertex_color_use_as_albedo = true
+	label_mat.roughness = 0.85
+	_book_multimesh(shelf, "Buku_Sampul", SoftShapes.rounded_box(Vector3.ONE, 0.06), cover_mat, covers, true)
+	_book_multimesh(shelf, "Buku_Halaman", _unit_box(), SoftShapes.plain(Color(0.84, 0.8, 0.68), 0.9), pages, false)
+	_book_multimesh(shelf, "Buku_PitaEmas", _unit_box(), gold_mat, golds, false)
+	_book_multimesh(shelf, "Buku_Label", _unit_box(), label_mat, labels, false)
+
+
+func _add_book(covers: Array, pages: Array, golds: Array, labels: Array, rng: RandomNumberGenerator,
+		rot: Basis, center: Vector3, size: Vector3, lying: bool) -> void:
+	var col: Color = BOOK_COLORS[rng.randi() % BOOK_COLORS.size()]
+	col = col * rng.randf_range(0.85, 1.12)
+	col.a = 1.0
+	covers.append([Transform3D(rot * Basis.from_scale(size), center), col])
+	# Blok halaman: sedikit lebih tinggi dari sampul di atas & bawah, mundur dari punggung buku
+	var pg := Vector3(size.x * 0.84, size.y + 0.006, size.z - 0.03)
+	if lying:
+		pg = Vector3(size.x + 0.006, size.y * 0.8, size.z - 0.03)
+	pages.append([Transform3D(rot * Basis.from_scale(pg), center + rot * Vector3(0, 0, -0.02)), Color.WHITE])
+	var spine_z := size.z * 0.5 + 0.003
+	if lying:
+		return
+	if rng.randf() < 0.5:
+		var gc := Color(0.72, 0.58, 0.32) if rng.randf() < 0.75 else Color(0.8, 0.76, 0.66)
+		for fy in [-0.36, 0.38]:
+			var bs := Vector3(size.x * 1.01, 0.018, 0.008)
+			golds.append([Transform3D(rot * Basis.from_scale(bs), center + rot * Vector3(0, size.y * float(fy), spine_z)), gc])
+	if rng.randf() < 0.3:
+		var ls := Vector3(size.x * 0.7, size.y * 0.15, 0.008)
+		labels.append([Transform3D(rot * Basis.from_scale(ls), center + rot * Vector3(0, size.y * 0.16, spine_z)), Color(0.86, 0.8, 0.66)])
+
+
+static func _unit_box() -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3.ONE
+	return b
+
+
+func _book_multimesh(shelf: Node3D, n: String, mesh: Mesh, mat: Material, items: Array, shadow: bool) -> void:
+	if items.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = items.size()
+	for i in items.size():
+		mm.set_instance_transform(i, items[i][0])
+		mm.set_instance_color(i, items[i][1])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = n
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	if not shadow:
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shelf.add_child(mmi)
+
+
+## Ganti albedo hitam lacquer CoffeeTable_01 dengan serat oak hangat; normal & ORM model (ukiran) tetap.
+## Bila tekstur oak tidak ada, cukup warna kayu hangat.
+func _warm_wood_finish(model: Node3D) -> void:
+	var diff_path := "res://assets/interior/materials/oak_wood_planks/oak_wood_planks_diff_2k.jpg"
+	var diff: Texture2D = load(diff_path) if ResourceLoader.exists(diff_path) else null
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			var m: BaseMaterial3D = src.duplicate() if src != null else StandardMaterial3D.new()
+			m.albedo_texture = diff
+			m.albedo_color = Color(0.86, 0.6, 0.38) if diff != null else Color(0.55, 0.36, 0.2)
+			# Model asli metallic 1.0 (peta dari ARM): di dalam ruangan albedo jadi pantulan gelap
+			m.metallic = 0.0
+			m.metallic_texture = null
+			m.metallic_specular = 0.4
+			# Mesh membawa vertex color (COLOR_0) gelap yang ikut mengalikan albedo
+			m.vertex_color_use_as_albedo = false
+			mi.set_surface_override_material(s, m)
+
+
+## Lepas metallic 1.0 & vertex color gelap bawaan model (penyebab bodi kayu/krem tampak hitam
+## di dalam ruangan); kaca tetap. Tekstur, normal, dan roughness model dipertahankan.
+func _unmetal_finish(model: Node3D) -> void:
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if src == null or String(src.resource_name).contains("glass"):
+				continue
+			var m := src.duplicate() as BaseMaterial3D
+			m.metallic = 0.0
+			m.metallic_texture = null
+			m.metallic_specular = 0.45
+			m.vertex_color_use_as_albedo = false
+			m.albedo_color = Color(1.1, 1.06, 1.0)
+			mi.set_surface_override_material(s, m)
+
+
+## Meja kopi lama (daun meja, rak bawah, kaki); majalah & cangkir di atas (y >= 1.0) tetap
+static func _is_coffee_table_body(n: Node3D) -> bool:
+	return n.position.y < 0.99
+
+
+## Set makan: dining_table + 4 dining_chair_02 (skala 1.9x, pengecualian K2) di dalam collider 4.8x3.6.
+## Kursi berhadapan ke meja (model Poly Haven menghadap +Z). Bila file tidak ada: set prosedural lama.
+func _swap_dining_set(body: Node3D) -> void:
+	var chair_path := INTERIOR_MODEL_DIR + "dining_chair_02/dining_chair_02_1k.gltf"
+	if not ResourceLoader.exists(chair_path):
+		return
+	var table := _swap_visual(body, "dining_table", 1.9, Vector3.ZERO, Callable(), 0.0, true)
+	if table == null:
+		return
+	# Regang Y saja agar daun meja (0.877 m model) ≈ 2.35, dekat puncak collider 2.4 (kucing tidak melayang);
+	# XZ tetap 1.9x di dalam collider. Pivot model di dasar, jadi kaki tetap di lantai.
+	table.scale.y = 1.9 * DINING_Y_STRETCH
+	for cx in [-1.05, 1.05]:
+		for side in [-1.0, 1.0]:
+			var chair := LevelPropKit.load_or_fallback(chair_path, Callable())
+			chair.name = "Visual_dining_chair_02"
+			chair.scale = Vector3(1.9, 1.9 * DINING_Y_STRETCH, 1.9) # regang Y sama dengan meja
+			chair.position = body.position + Vector3(float(cx), 0.0, float(side) * 1.3)
+			chair.rotation_degrees.y = 180.0 if float(side) > 0.0 else 0.0
+			level_props.add_child(chair)
+
+
+## Kasur king prosedural ber-PBR (rangka oak, kain linen) yang tepat mengisi collider 4.2x2.0x5.4,
+## kepala ranjang di -Z lokal. Menggantikan add_bed() lama tanpa menyisakan ruang kosong ber-collider.
+func _swap_bed(body: Node3D, duvet_col: Color) -> void:
+	for c in body.get_children():
+		if c is Node3D and not (c is CollisionShape3D):
+			(c as Node3D).visible = false
+	var root := Node3D.new()
+	root.name = "Visual_KasurKing"
+	root.transform = body.transform
+	level_props.add_child(root)
+	var wood := _wood_pbr(Color(0.62, 0.42, 0.28))
+	var linen := _linen_pbr(Color(0.93, 0.9, 0.84))
+	var duvet := _linen_pbr(duvet_col)
+	var brass := LevelPropKit.get_mat(Color(0.78, 0.6, 0.3), 0.3, 0.85)
+	# Tiang kepala & kaki ranjang (silinder bubut) + kenop kuningan
+	for sx in [-1.98, 1.98]:
+		for end in [[-2.56, 3.5], [2.56, 1.88]]:
+			LevelPropKit.add_cylinder_mat(root, Vector3(sx, end[1] * 0.5, end[0]), 0.14, 0.16, end[1], wood, false)
+			LevelPropKit.add_sphere(root, Vector3(sx, end[1] + 0.1, end[0]), 0.13, 0.24, Color(0.78, 0.6, 0.3), 0.3, 0.0, false)
+	# Kepala ranjang: rel atas, panel tengah berbingkai, rel bawah
+	LevelPropKit.add_box_mat(root, Vector3(0, 3.28, -2.56), Vector3(3.84, 0.26, 0.2), wood, false)
+	LevelPropKit.add_box_mat(root, Vector3(0, 2.3, -2.6), Vector3(3.7, 1.7, 0.1), wood, false)
+	LevelPropKit.add_box_mat(root, Vector3(0, 2.3, -2.52), Vector3(3.2, 1.3, 0.06), wood, false, 0.0, false)
+	LevelPropKit.add_box_mat(root, Vector3(0, 1.36, -2.56), Vector3(3.84, 0.2, 0.2), wood, false)
+	# Kaki ranjang (rendah, puncak 1.95 < collider 2.0) + rel samping
+	LevelPropKit.add_box_mat(root, Vector3(0, 1.86, 2.56), Vector3(3.84, 0.18, 0.18), wood, false)
+	LevelPropKit.add_box_mat(root, Vector3(0, 1.3, 2.6), Vector3(3.7, 0.95, 0.1), wood, false)
+	for sx in [-1.98, 1.98]:
+		LevelPropKit.add_box_mat(root, Vector3(sx, 0.78, 0.0), Vector3(0.16, 0.5, 4.96), wood, false)
+	# Kasur, selimut tebal yang menjuntai di sisi & kaki, lipatan seprai, 2 bantal besar
+	LevelPropKit.add_box_mat(root, Vector3(0, 1.35, 0.0), Vector3(3.84, 0.7, 4.94), linen, false)
+	# Duvet empuk: gembung di tengah + kerut lembut; puncak ±1.94 tetap di bawah collider 2.0
+	var phase := body.position.x * 0.37
+	var duvet_top := SoftShapes.rounded_box(Vector3(4.04, 0.24, 3.66), 0.12, Vector3(0, 0.04, 0), 0.016, 3.2, 0.0, 6.0, phase)
+	SoftShapes.mesh_instance(root, duvet_top, duvet, Vector3(0, 1.78, 0.62))
+	# Jatuhan kain di sisi & kaki dengan lipatan tegak bergelombang
+	for sx in [-2.02, 2.02]:
+		var drape := SoftShapes.rounded_box(Vector3(0.07, 0.66, 3.6), 0.03, Vector3.ZERO, 0.0, 5.0, 0.03, 4.2, phase + sx)
+		SoftShapes.mesh_instance(root, drape, duvet, Vector3(sx, 1.38, 0.64), Vector3.ZERO, false)
+	var foot := SoftShapes.rounded_box(Vector3(4.0, 0.66, 0.07), 0.03, Vector3.ZERO, 0.0, 5.0, 0.03, 4.6, phase + 3.0)
+	SoftShapes.mesh_instance(root, foot, duvet, Vector3(0, 1.38, 2.46), Vector3.ZERO, false)
+	# Selimut rajut terlipat melintang di kaki kasur (warna oatmeal, kontras lembut)
+	var throw_mat := _linen_pbr(Color(0.86, 0.78, 0.64))
+	var throw_m := SoftShapes.rounded_box(Vector3(4.08, 0.07, 0.95), 0.035, Vector3(0, 0.012, 0), 0.02, 5.0, 0.0, 6.0, phase + 1.0)
+	SoftShapes.mesh_instance(root, throw_m, throw_mat, Vector3(0, 1.93, 1.72))
+	# Lipatan seprai atas yang membulat
+	var sheet := SoftShapes.rounded_box(Vector3(3.96, 0.15, 0.4), 0.07, Vector3(0, 0.02, 0), 0.008, 6.0)
+	SoftShapes.mesh_instance(root, sheet, linen, Vector3(0, 1.8, -1.13))
+	# Dua bantal besar menggembung + guling
+	for px in [-0.95, 0.95]:
+		var pm := SoftShapes.rounded_box(Vector3(1.62, 0.34, 0.9), 0.15, Vector3(0, 0.07, 0.02), 0.008, 7.0, 0.0, 6.0, px)
+		SoftShapes.mesh_instance(root, pm, linen, Vector3(px, 1.88, -1.95), Vector3(-14.0, px * 3.0, 0.0))
+	var bolster_m := CapsuleMesh.new()
+	bolster_m.radius = 0.17
+	bolster_m.height = 1.5
+	var bolster := SoftShapes.mesh_instance(root, bolster_m, duvet, Vector3(0, 1.9, -1.42), Vector3(0, 0, 90.0), false)
+	bolster.name = "Guling"
+	LevelPropKit.add_box_mat(root, Vector3(0, 3.28, -2.44), Vector3(0.5, 0.08, 0.04), brass, false, 0.0, false)
+
+
+## Material kayu PBR (oak_wood_planks, triplanar lokal) dengan tint; fallback kayu prosedural
+func _wood_pbr(tint: Color) -> Material:
+	var d := "res://assets/interior/materials/oak_wood_planks/oak_wood_planks_"
+	if not ResourceLoader.exists(d + "diff_2k.jpg"):
+		return LevelPropKit.get_wood_plank_material(tint)
+	var m := ORMMaterial3D.new()
+	m.albedo_texture = load(d + "diff_2k.jpg")
+	m.albedo_color = tint
+	m.orm_texture = load(d + "arm_2k.jpg")
+	m.normal_enabled = true
+	m.normal_texture = load(d + "nor_gl_2k.jpg")
+	m.normal_scale = 0.6
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE / 2.4
+	return m
+
+
+## Material kain PBR (rough_linen normal + ARM, warna dari tint); fallback kain prosedural
+func _linen_pbr(tint: Color) -> Material:
+	var d := "res://assets/interior/materials/rough_linen/rough_linen_"
+	if not ResourceLoader.exists(d + "nor_gl_2k.jpg"):
+		return LevelPropKit.get_fabric_material(tint)
+	var m := ORMMaterial3D.new()
+	m.albedo_color = tint
+	m.orm_texture = load(d + "arm_2k.jpg")
+	m.normal_enabled = true
+	m.normal_texture = load(d + "nor_gl_2k.jpg")
+	m.normal_scale = 1.0
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE / 1.6
+	return m
+
+
+## Material cat kayu (warna konter + serat oak lewat normal map); fallback warna polos
+func _painted_wood_pbr(tint: Color) -> Material:
+	var d := "res://assets/interior/materials/oak_wood_planks/oak_wood_planks_"
+	if not ResourceLoader.exists(d + "nor_gl_2k.jpg"):
+		return LevelPropKit.get_mat(tint, 0.55)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
+	m.roughness = 0.5
+	m.normal_enabled = true
+	m.normal_texture = load(d + "nor_gl_2k.jpg")
+	m.normal_scale = 0.35
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 2.4
+	return m
+
+
+## Permukaan konter marmer (marble_01 Poly Haven CC0); fallback batu prosedural
+func _marble_pbr() -> Material:
+	var d := "res://assets/interior/materials/marble_01/marble_01_"
+	if not ResourceLoader.exists(d + "diff_2k.jpg"):
+		return LevelPropKit.get_stone_material(false)
+	var m := ORMMaterial3D.new()
+	m.albedo_texture = load(d + "diff_2k.jpg")
+	m.orm_texture = load(d + "arm_2k.jpg")
+	m.normal_enabled = true
+	m.normal_texture = load(d + "nor_gl_2k.jpg")
+	m.normal_scale = 0.5
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 3.0
+	return m
+
+
+## Konter dapur vintage: plint mundur, kabinet cat kayu, pintu berpanel timbul + laci atas,
+## kenop & gagang kuningan, top marmer dengan bibir bulat, backsplash keramik. Bak cuci & kompor
+## lama (y >= 2.5) tetap dipakai. Collider konter tidak disentuh. Konter menghadap -Z lokal.
+func _upgrade_counter(body: Node3D, length: float, tint: Color) -> void:
+	for c in body.get_children():
+		if c is Node3D and not (c is CollisionShape3D) and (c as Node3D).position.y < 2.5:
+			(c as Node3D).visible = false
+	var root := Node3D.new()
+	root.name = "Visual_KonterVintage"
+	root.transform = body.transform
+	level_props.add_child(root)
+	var paint := _painted_wood_pbr(tint)
+	var paint_dark := _painted_wood_pbr(tint.darkened(0.12))
+	var plinth := _wood_pbr(Color(0.5, 0.36, 0.26))
+	var marble := _marble_pbr()
+	var brass := LevelPropKit.get_mat(Color(0.8, 0.62, 0.3), 0.28, 0.9)
+	LevelPropKit.add_box_mat(root, Vector3(0, 0.12, 0.12), Vector3(length - 0.1, 0.24, 1.3), plinth, false, 0.0, false)
+	LevelPropKit.add_box_mat(root, Vector3(0, 1.29, 0.05), Vector3(length, 2.1, 1.45), paint_dark, false)
+	var door_count := maxi(3, int(round(length / 1.9)))
+	var door_w := (length - 0.3) / float(door_count)
+	for i in range(door_count):
+		var dx := -length * 0.5 + 0.15 + door_w * (float(i) + 0.5)
+		# Pintu: bingkai + panel timbul di tengah + kenop kuningan
+		LevelPropKit.add_box_mat(root, Vector3(dx, 1.05, -0.7), Vector3(door_w - 0.1, 1.42, 0.06), paint, false)
+		LevelPropKit.add_box_mat(root, Vector3(dx, 1.05, -0.74), Vector3(door_w - 0.5, 1.02, 0.04), paint, false, 0.0, false)
+		var knob_x := dx + (door_w * 0.36 if i % 2 == 0 else -door_w * 0.36)
+		LevelPropKit.add_sphere(root, Vector3(knob_x, 1.35, -0.8), 0.06, 0.12, Color(0.8, 0.62, 0.3), 0.28, 0.0, false)
+		# Laci atas + gagang kuningan melintang
+		LevelPropKit.add_box_mat(root, Vector3(dx, 2.08, -0.7), Vector3(door_w - 0.1, 0.36, 0.06), paint, false)
+		LevelPropKit.add_box_mat(root, Vector3(dx, 2.08, -0.76), Vector3(0.5, 0.05, 0.05), brass, false, 0.0, false)
+	# Top marmer + bibir depan membulat (permukaan atas tetap 2.53)
+	LevelPropKit.add_box_mat(root, Vector3(0, 2.44, 0.0), Vector3(length + 0.2, 0.18, 1.7), marble, false)
+	var nose := LevelPropKit.add_cylinder_mat(root, Vector3(0, 2.44, -0.85), 0.09, 0.09, length + 0.2, marble, false, false)
+	nose.rotation_degrees.z = 90.0
+	# Backsplash keramik setinggi 1.1 menempel dinding (muka dinding di z lokal +0.55)
+	LevelPropKit.add_box_mat(root, Vector3(0, 3.08, 0.52), Vector3(length, 1.1, 0.05), LevelPropKit.get_tile_material(Color(0.9, 0.88, 0.82)), false, 0.0, false)
+
+
+## Kulkas retro: bodi enamel krem-mint berbahu bulat (profil samping), dua pintu dengan celah,
+## gagang tuas krom, lencana, kisi ventilasi bawah. Menghadap +Z lokal (rot 180 di dunia = ke dapur).
+func _upgrade_fridge(body: Node3D) -> void:
+	for c in body.get_children():
+		if c is Node3D and not (c is CollisionShape3D):
+			(c as Node3D).visible = false
+	var root := Node3D.new()
+	root.name = "Visual_KulkasRetro"
+	root.transform = body.transform
+	level_props.add_child(root)
+	var enamel := StandardMaterial3D.new()
+	enamel.albedo_color = Color(0.86, 0.9, 0.84)
+	enamel.roughness = 0.28
+	enamel.clearcoat_enabled = true
+	enamel.clearcoat = 0.6
+	enamel.clearcoat_roughness = 0.2
+	var chrome := LevelPropKit.get_mat(Color(0.84, 0.86, 0.88), 0.16, 0.9)
+	var dark := LevelPropKit.get_mat(Color(0.2, 0.21, 0.22), 0.5, 0.3)
+	# Kaki/plint gelap
+	LevelPropKit.add_box_mat(root, Vector3(0, 0.12, 0.0), Vector3(2.1, 0.24, 1.9), dark, false, 0.0, false)
+	# Bodi berbahu bulat: dua kotak silang + 4 silinder memanjang X di sudut profil Y-Z
+	var w := 2.3
+	var h := 4.3
+	var dz := 2.2
+	var r := 0.38
+	var cy := 0.24 + h * 0.5
+	LevelPropKit.add_box_mat(root, Vector3(0, cy, 0), Vector3(w, h, dz - 2.0 * r), enamel, false)
+	LevelPropKit.add_box_mat(root, Vector3(0, cy, 0), Vector3(w, h - 2.0 * r, dz), enamel, false)
+	for yy in [cy - h * 0.5 + r, cy + h * 0.5 - r]:
+		for zz in [-dz * 0.5 + r, dz * 0.5 - r]:
+			var edge := LevelPropKit.add_cylinder_mat(root, Vector3(0, yy, zz), r, r, w, enamel, false)
+			edge.rotation_degrees.z = 90.0
+	# Celah pintu freezer/utama, gagang tuas krom, lencana, kisi bawah
+	var front := dz * 0.5
+	LevelPropKit.add_box_mat(root, Vector3(0, 3.2, front), Vector3(w + 0.01, 0.04, 0.04), dark, false, 0.0, false)
+	for hy in [[3.75, 0.5], [2.3, 0.9]]:
+		LevelPropKit.add_box_mat(root, Vector3(-0.8, hy[0], front + 0.13), Vector3(0.1, hy[1], 0.08), chrome, false, 0.0, false)
+		for sy in [-0.5, 0.5]:
+			LevelPropKit.add_box_mat(root, Vector3(-0.8, hy[0] + float(sy) * (hy[1] - 0.1), front + 0.06), Vector3(0.08, 0.06, 0.12), chrome, false, 0.0, false)
+	LevelPropKit.add_box_mat(root, Vector3(0.35, 3.82, front + 0.02), Vector3(0.6, 0.12, 0.03), chrome, false, 0.0, false)
+	for i in range(3):
+		LevelPropKit.add_box_mat(root, Vector3(0, 0.42 + 0.09 * i, front + 0.01), Vector3(1.6, 0.035, 0.03), chrome, false, 0.0, false)
+
+
+## Kabinet nakas lama (lampu meja di atasnya tetap dipakai)
+static func _is_nightstand_cabinet(n: Node3D) -> bool:
+	return n.position.y < 1.3
+
+
+## Dekorasi konter dapur tanpa collider, di luar bak cuci (x lokal -1.8) dan kompor (x lokal 1.9).
+## Konter menghadap -Z (ke tengah dapur). Bila file model tidak ada, konter prosedural apa adanya.
+func _add_counter_decor(counter: Node3D) -> void:
+	var top := 2.53 # permukaan atas konter (add_kitchen_counter_with_sink)
+	# [id, skala, posisi lokal relatif pusat konter, yaw]
+	var items := [
+		# Mundur ke dinding: muka depan di z dunia -26.43, di belakang collider Toaster2 (z -26.41..-27.79,
+		# puncak y 2.96); roti melesat mendatar ke -Z di y ±0.56, jauh di bawah konter
+
+		# Microwave: skala 2.05 (di bawah batas 2.5 apply_visual_scale; node dekor murni tanpa collider)
+		# agar setara ketel & panci, dan tidak lagi terbaca sebagai kotak hitam raksasa
+		["vintage_microwave", 2.05, Vector3(-4.3, top, 0.45), 180.0],
+		["vintage_electric_kettle", 3.0, Vector3(0.0, top, 0.15), 200.0],
+		["brass_pan_01", 3.0, Vector3(2.4, top + 0.06, 0.05), 90.0],
+	]
+	for it in items:
+		var id: String = it[0]
+		var path := INTERIOR_MODEL_DIR + "%s/%s_1k.gltf" % [id, id]
+		if not ResourceLoader.exists(path):
+			continue
+		var model := LevelPropKit.load_or_fallback(path, Callable())
+		model.name = "Dekor_" + id
+		if float(it[1]) < 2.5:
+			model.scale = Vector3.ONE * float(it[1])
+		else:
+			LevelPropKit.apply_visual_scale(model, it[1])
+		if id == "vintage_microwave":
+			_unmetal_finish(model)
+		model.position = counter.position + (it[2] as Vector3)
+		model.rotation_degrees.y = it[3]
+		level_props.add_child(model)
+
+
 ## AABB dunia dari semua mesh di bawah node (node harus sudah di tree)
 static func _node_aabb(n: Node) -> AABB:
 	var out := AABB()
@@ -473,6 +1027,9 @@ func _build_contact_shadows() -> void:
 	for f in _furniture:
 		var bb := _node_aabb(f)
 		if bb.size.x < 0.05 or bb.size.z < 0.05:
+			continue
+		# Tahap 4: FALLBACK hanya perabot besar (tapak >= 4 m², mis. sofa, kasur, rak, konter)
+		if _preset != QualityPreset.Preset.HIGH and bb.size.x * bb.size.z < 4.0:
 			continue
 		var d := Decal.new()
 		d.name = "Bayangan_Kontak"
@@ -508,7 +1065,7 @@ func _place_ceiling_lights() -> void:
 		if omni == null and template != null:
 			omni = template.duplicate() as OmniLight3D
 			omni.name = "BedroomLight"
-			omni.light_energy = INDOOR_LIGHT_ENERGY * 0.7
+			omni.light_energy = INDOOR_LIGHT_ENERGY * 0.8
 			$IndoorLights.add_child(omni)
 		if omni != null:
 			omni.position = Vector3(xz.x, light_y, xz.y)
@@ -552,7 +1109,7 @@ func _build_sun_beams() -> void:
 	dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	dust_mat.albedo_color = Color(1.0, 0.93, 0.78, 0.28)
+	dust_mat.albedo_color = Color(1.0, 0.80, 0.52, 0.32)
 	var dust_quad := QuadMesh.new()
 	dust_quad.size = Vector2(0.022, 0.022)
 	dust_quad.material = dust_mat
@@ -573,8 +1130,8 @@ func _build_sun_beams() -> void:
 			fog.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 			fog.size = Vector3(hs.x * 2.6, hs.y * 2.6, length)
 			var fm := FogMaterial.new()
-			fm.density = 0.018
-			fm.albedo = Color(1.0, 0.94, 0.84)
+			fm.density = 0.014
+			fm.albedo = Color(1.0, 0.78, 0.55)
 			fm.edge_fade = 0.35
 			fog.material = fm
 			fog.transform = xf
@@ -589,6 +1146,8 @@ func _build_sun_beams() -> void:
 			sm.shader = GOD_RAY_SHADER
 			sm.set_shader_parameter("half_size", hs)
 			sm.set_shader_parameter("beam_length", length)
+			sm.set_shader_parameter("tint", Color(1.0, 0.66, 0.36))
+			sm.set_shader_parameter("intensity", 0.13)
 			beam.material_override = sm
 			beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			beam.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -597,8 +1156,8 @@ func _build_sun_beams() -> void:
 			if w[5]:
 				var bounce := OmniLight3D.new()
 				bounce.name = "FakeBounce"
-				bounce.light_color = Color(1.0, 0.84, 0.62)
-				bounce.light_energy = 0.7
+				bounce.light_color = Color(1.0, 0.62, 0.36)
+				bounce.light_energy = 0.9
 				bounce.omni_range = 7.0
 				bounce.omni_attenuation = 1.4
 				bounce.light_specular = 0.0
@@ -608,7 +1167,10 @@ func _build_sun_beams() -> void:
 		# Debu melayang di dalam berkas
 		var dust := GPUParticles3D.new()
 		dust.name = "Debu"
-		dust.amount = 160 if high else 40
+		dust.amount = 160 if high else 12 # Tahap 4: FALLBACK 40 -> 12 (FPS Iris Xe)
+		if not high:
+			dust.visibility_range_end = 24.0
+			dust.visibility_range_end_margin = 2.0
 		dust.lifetime = 9.0
 		dust.preprocess = 9.0
 		var pm := ParticleProcessMaterial.new()
@@ -627,6 +1189,32 @@ func _build_sun_beams() -> void:
 		dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		dust.transform = xf
 		level_props.add_child(dust)
+
+
+## Lampu lantai & lampu meja nakas jadi titik hangat tungsten. Lampu lantai: OmniLight bawaan add_floor_lamp
+## diwarnai ulang; nakas: OmniLight kecil baru di kap lampu (node terpisah, tanpa bayangan, tanpa collider).
+func _tune_practical_lights(stands: Array) -> void:
+	for body in level_props.get_children():
+		for l in body.get_children():
+			var omni := l as OmniLight3D
+			if omni == null:
+				continue
+			omni.light_color = PRACTICAL_COLOR
+			omni.light_energy = 2.0
+			omni.omni_range = 7.0
+			omni.omni_attenuation = 1.6
+			omni.light_specular = 0.2
+	for stand in stands:
+		var lamp := OmniLight3D.new()
+		lamp.name = "LampuMeja"
+		lamp.light_color = PRACTICAL_COLOR
+		lamp.light_energy = 1.3
+		lamp.omni_range = 4.5
+		lamp.omni_attenuation = 1.5
+		lamp.light_specular = 0.2
+		lamp.shadow_enabled = false
+		level_props.add_child(lamp)
+		lamp.global_position = (stand as Node3D).to_global(Vector3(0.0, 1.9, 0.0))
 
 
 ## ReflectionProbe interior. HIGH: satu per ruangan (box projection, update sekali saat start).

@@ -12,6 +12,11 @@ Aset pihak ketiga yang dipakai di game ini. Semua diunduh pada 17 Desember 2026.
 - Dipakai sebagai: kucing pemain (`assets/characters/cat/black_cat.glb`).
 - Perubahan: kalung merah ditambahkan di Blender (`tools/cat/prepare_black_cat.py`), lonceng emas, shader bulu dan mata baru, skala dan orientasi disesuaikan.
 
+### Anjing Rantai "Si Manis" — buatan sendiri (tanpa sumber luar)
+
+- Dibuat di Blender dari primitif elipsoid yang dilebur (voxel remesh), dihaluskan, didesimasi (±10k tris), warna bulu sebagai vertex color: `tools/dog/build_chained_dog.py` → `assets/characters/dog/chained_dog.glb`.
+- Dipakai sebagai: anjing rantai Zone 1 (`scripts/traps/chained_dog_trap.gd`). Fallback prosedural tersedia bila file model tidak ada.
+
 ### KayKit : Forest Nature Pack (FREE 1.0) — Kay Lousberg (CC0)
 
 - Pembuat: Kay Lousberg, https://www.kaylousberg.com
@@ -58,6 +63,110 @@ Semua diunduh 20 Desember 2026 dari Poly Haven. Lisensi CC0 1.0 Universal, https
 - Dipakai sebagai: pemandangan luar di balik jendela Zone 3 (shader `shaders/interior/window_backdrop.gdshader`)
 - Path lokal: `assets/interior/backdrop/rosendal_park_sunset_2k.hdr`
 - Fallback: gradien langit sore prosedural di shader yang sama
+
+Entri Tahap 3 berikut diunduh 21 Desember 2026 (glTF 1k). Semua dipasang lewat `_swap_visual()` / `_add_counter_decor()` di `scripts/zone_3_house.gd`; collider perabot lama tetap, dan bila file tidak ada visual prosedural lama yang tampil.
+
+### Sofa 03 (`sofa_03`) — Fran Calvente
+
+- Sumber: https://polyhaven.com/a/sofa_03
+- Dipakai sebagai: sofa ruang tamu (skala 2.5x)
+- Path lokal: `assets/interior/models/sofa_03/`
+- Fallback: `LevelPropKit.add_sofa()`
+
+### Television 01 (`Television_01`) — Gabriel Radić
+
+- Sumber: https://polyhaven.com/a/Television_01
+- Dipakai sebagai: TV tabung di atas meja TV ruang tamu dan ruang akhir (skala 3.2x, meja tetap prosedural)
+- Path lokal: `assets/interior/models/Television_01/`
+- Fallback: layar TV prosedural di `LevelPropKit.add_tv_stand()`
+
+### Wooden Bookshelf Worn (`wooden_bookshelf_worn`) — Ulan Cabanilla
+
+- Sumber: https://polyhaven.com/a/wooden_bookshelf_worn
+- Dipakai sebagai: rangka 4 rak buku (ruang tamu, kamar jebakan, 2 di ruang akhir; skala 3x, buku prosedural tetap)
+- Path lokal: `assets/interior/models/wooden_bookshelf_worn/`
+- Fallback: `LevelPropKit.add_bookshelf()`
+
+### Classic Nightstand 01 (`ClassicNightstand_01`) — Kirill Sannikov
+
+- Sumber: https://polyhaven.com/a/ClassicNightstand_01
+- Dipakai sebagai: 2 nakas ruang akhir (skala 2.5x, lampu meja prosedural tetap)
+- Path lokal: `assets/interior/models/ClassicNightstand_01/`
+- Fallback: `LevelPropKit.add_nightstand_with_lamp()`
+
+### Vintage Microwave (`vintage_microwave`) — Adam Nekola
+
+- Sumber: https://polyhaven.com/a/vintage_microwave
+- Dipakai sebagai: dekorasi konter dapur tanpa collider (skala 2.5x)
+- Path lokal: `assets/interior/models/vintage_microwave/`
+- Fallback: tidak ditampilkan (konter prosedural apa adanya)
+
+### Vintage Electric Kettle (`vintage_electric_kettle`) — SV Garip
+
+- Sumber: https://polyhaven.com/a/vintage_electric_kettle
+- Dipakai sebagai: dekorasi konter dapur tanpa collider (skala 3x)
+- Path lokal: `assets/interior/models/vintage_electric_kettle/`
+- Fallback: tidak ditampilkan
+
+### Brass Pan 01 (`brass_pan_01`) — Rico Cilliers
+
+- Sumber: https://polyhaven.com/a/brass_pan_01
+- Dipakai sebagai: wajan di atas kompor konter dapur, tanpa collider (skala 3x)
+- Path lokal: `assets/interior/models/brass_pan_01/`
+- Fallback: tidak ditampilkan
+
+### Coffee Table 01 (`CoffeeTable_01`) — Fernando Quinn
+
+- Sumber: https://polyhaven.com/a/CoffeeTable_01
+- Dipakai sebagai: 2 meja kopi (ruang tamu, ruang akhir; skala 1.82x, pengecualian K2 disetujui user)
+- Path lokal: `assets/interior/models/CoffeeTable_01/`
+- Fallback: `LevelPropKit.add_coffee_table()`
+
+### Dining Table (`dining_table`) — Aron Łyczek
+
+- Sumber: https://polyhaven.com/a/dining_table
+- Dipakai sebagai: meja makan dapur dengan taplak (skala 1.9x, pengecualian K2 disetujui user)
+- Path lokal: `assets/interior/models/dining_table/`
+- Fallback: `LevelPropKit.add_dining_set()`
+
+### Dining Chair 02 (`dining_chair_02`) — James Ray Cock
+
+- Sumber: https://polyhaven.com/a/dining_chair_02
+- Dipakai sebagai: 4 kursi makan dapur (skala 1.9x, pengecualian K2 disetujui user)
+- Path lokal: `assets/interior/models/dining_chair_02/`
+- Fallback: `LevelPropKit.add_dining_set()`
+
+### Marble 01 (`marble_01`) — Rob Tuytel
+
+- Sumber: https://polyhaven.com/a/marble_01 (diffuse, normal GL, ARM, 2k)
+- Dipakai sebagai: permukaan konter dapur vintage (`_upgrade_counter()`)
+- Path lokal: `assets/interior/materials/marble_01/`
+- Fallback: `LevelPropKit.get_stone_material()`
+
+### Rough Linen (`rough_linen`) — colormass, Rico Cilliers
+
+- Sumber: https://polyhaven.com/a/rough_linen (normal GL, ARM, 2k; warna dari tint, diffuse tidak dipakai)
+- Dipakai sebagai: kasur, selimut, dan bantal kasur king prosedural (`_swap_bed()`)
+- Path lokal: `assets/interior/materials/rough_linen/`
+- Fallback: `LevelPropKit.get_fabric_material()`
+
+Tekstur `oak_wood_planks` (di atas) juga dipakai untuk rangka kasur king dan serat cat kabinet konter.
+
+### Multi Cleaner Bottle (`multi_cleaner_bottle`) — James Ray Cock
+
+- Sumber: https://polyhaven.com/a/multi_cleaner_bottle (glTF 1k), diunduh 21 Desember 2026
+- Dipakai sebagai: botol trap semprotan Zone 3 (skala 3.5x, di bawah `BottlePivot`; kepala semprot prosedural tetap)
+- Path lokal: `assets/interior/models/multi_cleaner_bottle/`
+- Fallback: botol prosedural lama di `scenes/traps/spray_bottle_trap.tscn`
+
+## Tekstur kardus finish (ambientCG, CC0)
+
+### Paper 005 (`Paper005`) — ambientCG (Lennart Demes)
+
+- Sumber: https://ambientcg.com/a/Paper005 (2K-JPG: Color, NormalGL, Roughness), diunduh 21 Desember 2026, lisensi CC0 1.0
+- Dipakai sebagai: material kardus `FinishBox` (dipasang saat runtime di `scripts/finish_box.gd`)
+- Path lokal: `assets/interior/materials/Paper005/`
+- Fallback: material kardus lama di `scenes/finish_box.tscn`
 
 ## Tekstur dan shader buatan sendiri
 
