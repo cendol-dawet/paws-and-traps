@@ -51,7 +51,7 @@ const NAT_TROT := 0.40
 const NAT_RUN := 0.745
 ## Pembesaran ayun kaki: jalan / sprint (langkah sprint lebih panjang dan terentang)
 const STRIDE_WALK := 1.8
-const STRIDE_RUN := 2.05
+const STRIDE_RUN := 2.3
 
 static var _meshes: Dictionary = {}
 static var _mats: Dictionary = {}
@@ -1011,7 +1011,7 @@ func _animate_model(delta: float) -> void:
 		var lr: float = float(_player.get("lean_roll")) if _player != null else 0.0
 		var lp: float = float(_player.get("lean_pitch")) if _player != null else 0.0
 		# sprint: badan condong ke depan dan sedikit merendah (halus lewat sprint_blend)
-		var pitch_x := _body.rotation.x * _air * (1.0 - _dead) + (lp - 0.085 * sk_spr) * (1.0 - _air) * (1.0 - _sit)
+		var pitch_x := _body.rotation.x * _air * (1.0 - _dead) + (lp - 0.15 * sk_spr) * (1.0 - _air) * (1.0 - _sit)
 		var crouch := 0.0
 		if climbing:
 			pitch_x = float(_player.get("climb_pitch"))
@@ -1022,7 +1022,7 @@ func _animate_model(delta: float) -> void:
 			var puff: float = float(_player.get("startle_amt")) if _player != null else 0.0
 			var f := 1.0 + _sq
 			_model_pitch.scale = Vector3(1.0 - 0.45 * _sq + 0.06 * puff, f + 0.05 * puff, 1.0 - 0.15 * _sq)
-			_model_pitch.position.y = MODEL_PITCH_H * MODEL_SCALE * f - 0.03 * sk_spr * (1.0 - _air) - 0.07 * crouch
+			_model_pitch.position.y = MODEL_PITCH_H * MODEL_SCALE * f - 0.05 * sk_spr * (1.0 - _air) - 0.07 * crouch
 
 	# kepala: menoleh pelan saat diam lama; menoleh netral ke sumber bahaya/umpan (player_cat.gd)
 	var lw := 0.0

@@ -7,6 +7,10 @@ extends TrapRhythm
 ## Pintu sopir adalah recovery palsu bawaan: mobil berhenti mundur seolah selesai, lalu "klik" → pintu terbanting.
 ## Meong Pancingan: Seg1 terpancing langsung; Seg4 (depan gerbang) pura-pura tidur lalu menyerang terlambat.
 ## Lokal: depan mobil = -Z, belakang = +Z, sisi sopir = +X.
+## Zone 1 Babak 1 (jawaban utama = NAIK ATAP): mobil Pak RT parkir MELINTANG gang, moncong ke tembok; satu-satunya
+## celah darat (±0,8 m) di sisi bagasi. Mundur menutup celah itu (bemper setinggi ≤ 0,9 m), lalu pintu sopir
+## terbanting di sisi seberang. Atap & kap tidak pernah kena hitbox, dan kucing yang berdiri di atas mobil ikut
+## terbawa gerak mobil (tidak tergelincir). Kucing di atas mobil tidak memicu alarm.
 
 const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
 
@@ -30,6 +34,31 @@ var _door_shape: CollisionShape3D
 var _winked: bool = false
 var _door_opened: bool = false
 var _blink_t: float = 0.0
+var _body: AnimatableBody3D
+var _carry_prev: Vector3 = Vector3.INF
+const ROOF_SAFE_Y: float = 0.6
+
+
+func _cat_on_car() -> bool:
+	var p := get_player()
+	if p == null:
+		return false
+	var lp := _carrier.to_local(p.global_position)
+	return lp.y > ROOF_SAFE_Y and absf(lp.x) < 1.2 and absf(lp.z - 0.04) < 2.3
+
+
+func _should_trigger() -> bool:
+	return player_in_trigger() and not _cat_on_car()
+
+
+## Kucing di atas mobil ikut terbawa (mundur/maju): selisih posisi carrier tiap frame fisika
+func _carry_player() -> void:
+	var now := _carrier.global_position
+	if _carry_prev != Vector3.INF and now.distance_squared_to(_carry_prev) > 1e-8:
+		var p := get_player() as CharacterBody3D
+		if p != null and p.get("is_dead") != true and p.get("is_climbing") != true and _cat_on_car():
+			p.global_position += now - _carry_prev
+	_carry_prev = now
 
 
 func _build() -> void:
@@ -49,6 +78,8 @@ func _build() -> void:
 	_carrier.add_child(body)
 	LevelPropKit.add_car_colliders(body)
 	LevelPropKit.add_car_visual(_carrier, body_color)
+	_body = body
+	body.add_to_group("climbable")
 
 	# Lampu mundur (putih) & lampu hazard (oranye) di belakang; lampu depan sebagai "mata"
 	_reverse_mat = _emissive(Color(1.0, 1.0, 0.95), 0.0)
@@ -247,6 +278,7 @@ func get_death_caption() -> String:
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	_carry_player()
 	if not _returning:
 		return
 	_ensure_front_hz()

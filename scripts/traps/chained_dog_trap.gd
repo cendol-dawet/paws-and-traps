@@ -222,13 +222,18 @@ func _build_subtle_territory() -> void:
 			var a := alpha[y * sz + x]
 			if a > 0.004:
 				var grain := 0.6 + 0.4 * fposmod(sin(x * 12.9898 + y * 78.233) * 43758.5453, 1.0)
-				img.set_pixel(x, y, Color(0.14, 0.11, 0.09, a * grain))
+				# Tahap cahaya: aspal tergerus = debu terang hangat (bukan noda gelap di aspal gelap): terbaca di teduh
+				img.set_pixel(x, y, Color(0.8, 0.66, 0.48, a * grain))
 	var dec := Decal.new()
 	dec.name = "TerritoryDecal"
 	dec.size = Vector3(half * 2.0, 0.6, half * 2.0)
-	dec.texture_albedo = ImageTexture.create_from_image(img)
+	var itex := ImageTexture.create_from_image(img)
+	dec.texture_albedo = itex
+	# sedikit pancaran hangat di tepi aus (beda kilap/terang, menyatu dengan lantai, bukan ikon)
+	dec.texture_emission = itex
+	dec.emission_energy = 0.18
 	# batas rantai terbaca dari kamera main (cincin aus jelas, gores tetap pudar)
-	dec.modulate = Color(1, 1, 1, 0.78)
+	dec.modulate = Color(1, 1, 1, 0.7)
 	dec.albedo_mix = 1.0
 	dec.normal_fade = 0.4
 	dec.cull_mask = 1

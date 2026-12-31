@@ -29,8 +29,9 @@ const CAT_R: float = 0.18
 const CAT_H: float = 0.58
 const PAIR_GAP: float = 0.5
 const START_T: float = DRY
-## Area aktif: mulai selangkah lewat garis start final (CP5 −67,1 tetap tenang). Masuk → tangan keluar dulu ≥ 1,25 dtk sebelum sandal pertama jatuh
-@export var active_z_near: float = -67.6
+## Area aktif: mulai di garis start final (CP5 ikut aktif: menunggu perang reda di CP5 = jam pola berjalan, sandal tidak
+## pernah dibidik ke kucing di luar paruh). Masuk → tangan keluar dulu ≥ 1,25 dtk sebelum sandal pertama jatuh
+@export var active_z_near: float = -66.8
 
 @export var x_min: float = -4.0
 @export var x_max: float = 2.0
@@ -68,7 +69,9 @@ func _ready() -> void:
 	_shadow_mat = StandardMaterial3D.new()
 	_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_shadow_mat.albedo_color = Color(0.05, 0.03, 0.02, 0.5)
+	# Tahap cahaya: titik jatuh = cincin terang hangat (inti sedikit gelap), terbaca di aspal teduh; bukan noda gelap
+	_shadow_mat.albedo_color = Color(1, 1, 1, 0.5)
+	_shadow_mat.albedo_texture = landing_ring_texture()
 	_shadow_mat.vertex_color_use_as_albedo = false
 	for h in 2:
 		_throws.append(_throw_times(h))
@@ -80,12 +83,8 @@ func _ready() -> void:
 		s.visible = false
 		_pool.append(s)
 		var sh := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.5
-		cm.bottom_radius = 0.5
-		cm.height = 0.004
-		cm.radial_segments = 16
-		cm.rings = 1
+		var cm := PlaneMesh.new()
+		cm.size = Vector2(1.0, 1.0)
 		sh.mesh = cm
 		sh.material_override = _shadow_mat.duplicate()
 		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -94,6 +93,27 @@ func _ready() -> void:
 		add_child(sh)
 		_shadow_pool.append(sh)
 	GameManager.player_respawned.connect(_on_player_respawned)
+
+
+## Cincin titik jatuh sandal (dipakai juga Sandal Emak): tepi terang hangat + inti bayangan tipis
+static var _ring_tex: Texture2D
+static func landing_ring_texture() -> Texture2D:
+	if _ring_tex != null:
+		return _ring_tex
+	var g := Gradient.new()
+	g.set_color(0, Color(0.18, 0.1, 0.05, 0.45))
+	g.add_point(0.55, Color(0.6, 0.42, 0.26, 0.2))
+	g.add_point(0.8, Color(1.0, 0.86, 0.6, 1.0))
+	g.set_color(g.get_point_count() - 1, Color(1.0, 0.78, 0.5, 0.0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 96
+	t.height = 96
+	_ring_tex = t
+	return t
 
 
 ## Waktu mendarat lemparan paruh h (dalam siklus), bergantian kiri (genap) & kanan (ganjil).
@@ -120,6 +140,8 @@ func _build_arm(face: Vector3, side: int) -> Dictionary:
 	pivot.top_level = true
 	pivot.global_position = face + Vector3(0, -0.12, 0) + nrm * 0.02
 	pivot.basis = Basis(Vector3.UP, atan2(nrm.x, nrm.z)).scaled(Vector3.ONE * 1.7)
+	# lengan 1,7× dekat kamera: memudar bila menutupi kucing / menempel kamera (player_cat.gd, grup cam_fade)
+	pivot.add_to_group("cam_fade")
 	var sleeve: Material
 	if side < 0:
 		sleeve = TrapMesh.noise_mat("emak_batik", Color(0.36, 0.12, 0.1), Color(0.62, 0.26, 0.14),
@@ -308,7 +330,7 @@ func _update_flying() -> void:
 			var r := lerpf(0.2, 0.42, k)
 			sh.scale = Vector3(r * 1.0, 1.0, r * 1.6)
 			sh.rotation.y = float(f["yaw"])
-			(sh.material_override as StandardMaterial3D).albedo_color.a = lerpf(0.18, 0.62, k)
+			(sh.material_override as StandardMaterial3D).albedo_color.a = lerpf(0.3, 0.95, k)
 		elif el < FLIGHT + LIE_TIME:
 			if not bool(f["landed"]):
 				f["landed"] = true

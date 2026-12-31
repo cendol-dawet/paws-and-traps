@@ -43,6 +43,7 @@ extends CharacterBody3D
 ## Polaroid kematian (total tampil ≤ 1,2 dtk termasuk animasi masuk/keluar)
 @export var polaroid_time: float = 1.05
 
+const CAT_SUN_SHADOW := preload("res://scripts/visual/cat_sun_shadow.gd")
 const BASE_FOV: float = 60.0
 ## Satu-satunya pengecualian kamera terkunci: FOV naik tipis saat sprint, kembali halus
 const RUN_FOV_ADD: float = 2.0
@@ -136,6 +137,9 @@ var _climb_target: Vector3 = Vector3.INF
 var _climb_prompt: Label3D
 var _climb_hug: Vector3 = Vector3.ZERO
 var _climb_dir: Vector3 = Vector3.FORWARD
+## Buffer E ±0,15 dtk: E yang ditekan sedikit sebelum titik panjat valid (atau selagi masih memanjat) tetap dijalankan
+const CLIMB_BUFFER: float = 0.15
+var _e_buffer: float = 0.0
 ## Pose panjat (dibaca cat_rig.gd, visual saja): pitch badan (+ = moncong naik), jongkok ancang-ancang,
 ## bobot cakar depan meraih, kaki belakang mendorong / menekuk, kepala mencari tumpuan
 var climb_pitch: float = 0.0
@@ -148,6 +152,9 @@ var climb_head: float = 0.0
 var sprint_blend: float = 0.0
 var _step_player: AudioStreamPlayer
 var _sprint_dust: CPUParticles3D
+## Kepulan debu tiap hentakan telapak saat sprint (sekali semprot, dunia)
+var _kick_dust: CPUParticles3D
+var _was_sprint_vis: bool = false
 
 var _base_body_y: float = 0.23
 var _push_velocity: Vector3 = Vector3.ZERO
@@ -288,6 +295,11 @@ func _ready() -> void:
 	_build_dust()
 	_build_vignette()
 	_build_climb_prompt()
+	# Bayangan matahari terbaca di gang teduh (proyeksi siluet + kontak; hanya di area teduh)
+	var sun_shadow := CAT_SUN_SHADOW.new()
+	sun_shadow.name = "CatSunShadow"
+	sun_shadow.call("setup", self)
+	add_child(sun_shadow)
 	_prev_yaw = visual_root.rotation.y
 	snap_camera()
 
@@ -557,8 +569,11 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if is_climbing:
+		if Input.is_action_just_pressed("interact"):
+			_e_buffer = CLIMB_BUFFER
 		_climb_process(delta)
-		_update_climb_prompt(delta, false)
+		if is_climbing:
+			_update_climb_prompt(delta, false)
 		_update_bell(delta)
 		_update_procedural_animation(delta)
 		_update_camera(delta)
@@ -637,7 +652,16 @@ func _physics_process(delta: float) -> void:
 
 	# E: panjat/loncat ke titik yang sedang ditandai prompt
 	_update_climb_prompt(delta, true)
-	if Input.is_action_just_pressed("interact") and _climb_target != Vector3.INF:
+	if Input.is_action_just_pressed("interact"):
+		_e_buffer = CLIMB_BUFFER
+	else:
+		_e_buffer = maxf(_e_buffer - delta, 0.0)
+	if _e_buffer > 0.0 and _climb_target == Vector3.INF and _climb_scan_t > 0.0:
+		# E tertahan di buffer: pindai ulang tiap frame agar titik panjat langsung tertangkap
+		_climb_scan_t = 0.0
+		_update_climb_prompt(0.0, true)
+	if _e_buffer > 0.0 and _climb_target != Vector3.INF:
+		_e_buffer = 0.0
 		_wake()
 		_start_climb(_climb_target)
 		_update_procedural_animation(delta)
@@ -748,9 +772,17 @@ func _bell_chaotic() -> bool:
 func paw_step(hind: bool, sprint_k: float) -> void:
 	if _step_player == null or _step_player.stream == null or is_dead:
 		return
-	_step_player.volume_db = lerpf(-31.0, -24.0, sprint_k) - (2.5 if hind else 0.0)
-	_step_player.pitch_scale = lerpf(0.95, 1.12, sprint_k) * randf_range(0.93, 1.07)
+	# Sprint: telapak menghentak lebih keras & berat (nada sedikit lebih rendah = lebih bertenaga) + kepulan debu
+	_step_player.volume_db = lerpf(-31.0, -20.0, sprint_k) - (2.0 if hind else 0.0)
+	_step_player.pitch_scale = lerpf(0.95, 0.9, sprint_k) * randf_range(0.93, 1.07)
 	_step_player.play()
+	if sprint_k > 0.5 and is_instance_valid(_kick_dust) and is_on_floor():
+		var back := visual_root.global_transform.basis.z
+		back = Vector3(back.x, 0.0, back.z).normalized()
+		_kick_dust.global_position = global_position + back * (0.2 if hind else -0.05) + Vector3(0, 0.03, 0)
+		_kick_dust.direction = back * 0.8 + Vector3(0, 0.9, 0)
+		_kick_dust.restart()
+		_kick_dust.emitting = true
 
 
 ## Partikel debu (dunia, bukan ikut kucing): warna tanah sore, transparan, membesar lalu pudar
@@ -815,6 +847,30 @@ func _build_dust() -> void:
 			p.scale_amount_min = 1.3
 			p.scale_amount_max = 2.4
 		p.emitting = false
+	# Kepulan per hentakan sprint: semburan pendek ke belakang-atas dari telapak
+	_kick_dust = CPUParticles3D.new()
+	_kick_dust.name = "SprintKickDust"
+	_kick_dust.local_coords = false
+	_kick_dust.top_level = true
+	add_child(_kick_dust)
+	_kick_dust.mesh = quad
+	_kick_dust.color_ramp = fade
+	_kick_dust.scale_amount_curve = grow
+	_kick_dust.one_shot = true
+	_kick_dust.explosiveness = 0.9
+	_kick_dust.amount = 6
+	_kick_dust.lifetime = 0.55
+	_kick_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_kick_dust.emission_sphere_radius = 0.05
+	_kick_dust.spread = 35.0
+	_kick_dust.gravity = Vector3(0, -0.6, 0)
+	_kick_dust.initial_velocity_min = 0.7
+	_kick_dust.initial_velocity_max = 1.4
+	_kick_dust.damping_min = 2.0
+	_kick_dust.damping_max = 3.0
+	_kick_dust.scale_amount_min = 0.8
+	_kick_dust.scale_amount_max = 1.5
+	_kick_dust.emitting = false
 
 
 func _build_vignette() -> void:
@@ -1026,7 +1082,7 @@ func _climb_process(delta: float) -> void:
 	var np: Vector3
 	if _climb_leap:
 		# ancang-ancang 0–0,16 (jongkok, kepala membidik), lalu lengkung loncat; cakar depan menjulur ke depan
-		var u := _ss(0.16, 1.0, s)
+		var u := _ss(0.08, 1.0, s)
 		var hump := 0.3 + 0.12 * dist
 		np = _climb_from.lerp(_climb_to, u) + Vector3(0, hump * sin(PI * u), 0)
 		climb_crouch = _ss(0.0, 0.1, s) * (1.0 - _ss(0.14, 0.24, s))
@@ -1040,12 +1096,13 @@ func _climb_process(delta: float) -> void:
 		# A 0–0,16: maju menempel muka objek + jongkok, kepala mendongak mencari tumpuan
 		# B 0,16–0,66: naik menempel muka (cakar depan meraih bergantian, kaki belakang mendorong)
 		# C 0,66–1: menarik badan melewati tepi, kaki belakang menekuk naik, badan rata lagi
-		var a_k := _ss(0.0, 0.16, s)
-		var b_k := _ss(0.16, 0.66, s)
-		var c_k := _ss(0.66, 1.0, s)
+		# fase tumpang-tindih (A berakhir saat B sudah mulai, B mengalir ke C) = gerak menerus tanpa jeda
+		var a_k := _ss(0.0, 0.14, s)
+		var b_k := _ss(0.06, 0.62, s)
+		var c_k := _ss(0.5, 1.0, s)
 		var base := _climb_from.lerp(_climb_hug, a_k)
 		var rise_y := lerpf(_climb_from.y, _climb_to.y - 0.3, b_k)
-		var over_y := lerpf(rise_y, _climb_to.y, _ss(0.66, 0.84, s))
+		var over_y := lerpf(rise_y, _climb_to.y, _ss(0.52, 0.8, s))
 		np = Vector3(base.x, over_y, base.z).lerp(Vector3(_climb_to.x, over_y, _climb_to.z), c_k)
 		climb_crouch = _ss(0.0, 0.1, s) * (1.0 - _ss(0.12, 0.24, s))
 		climb_pitch = top_pitch * _ss(0.1, 0.3, s) * (1.0 - _ss(0.66, 0.95, s)) + 0.12 * a_k * (1.0 - b_k)
@@ -1058,8 +1115,20 @@ func _climb_process(delta: float) -> void:
 	if s >= 1.0:
 		_end_climb()
 		global_position = _climb_to + Vector3(0, 0.02, 0)
+		# Momentum diteruskan bila arah masih ditekan (searah panjat): tanpa berhenti di tepi, langsung jalan/sprint
 		velocity = Vector3(0.0, -1.0, 0.0)
+		var iv := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		if iv.length_squared() > 0.04:
+			var cb := camera_pivot.global_transform.basis
+			var md := Vector3(cb.x.x, 0.0, cb.x.z).normalized() * iv.x + Vector3(cb.z.x, 0.0, cb.z.z).normalized() * iv.y
+			if md.length_squared() > 0.001 and md.normalized().dot(_climb_dir) > 0.3:
+				var spd := sprint_speed if (Input.is_action_pressed("sprint") and not sprint_locked and stamina > 0.0) else move_speed
+				var hv := md.normalized() * spd * minf(iv.length(), 1.0)
+				velocity = Vector3(hv.x, -1.0, hv.z)
+				_last_move_dir = md.normalized()
 		move_and_slide()
+		# pindai titik berikut segera (rantai atap mobil tanpa jeda); buffer E dipakai di frame berikut
+		_climb_scan_t = 0.0
 		_ring_bell(-20.0, 1.05)
 
 
@@ -1643,6 +1712,10 @@ func _update_procedural_animation(delta: float) -> void:
 	if is_sprinting and is_on_floor() and not is_climbing:
 		sb_t = clampf((horiz_speed - move_speed * 0.9) / maxf(sprint_speed - move_speed * 0.9, 0.1), 0.0, 1.0)
 	sprint_blend = lerpf(sprint_blend, sb_t, _settle_k(0.15 if sb_t > sprint_blend else 0.25, delta))
+	var spr_vis := sprint_blend > 0.6
+	if spr_vis and not _was_sprint_vis:
+		AudioManager.play("whoosh", -16.0, 1.25)
+	_was_sprint_vis = spr_vis
 	var dust_ok := is_on_floor() and not is_dead and not controls_locked and not is_climbing
 	var back := visual_root.global_transform.basis.z
 	back = Vector3(back.x, 0.0, back.z).normalized()
@@ -1836,9 +1909,11 @@ func _update_occluders(delta: float) -> void:
 					if col == null or (hit["normal"] as Vector3).y > 0.75:
 						continue
 					hit_ids[col.get_instance_id()] = col
+		if not is_dead:
+			_scan_cam_fade(hit_ids)
 		for id in hit_ids.keys():
 			if not _faded.has(id):
-				var geos := _fade_targets(hit_ids[id])
+				var geos := _fade_targets(hit_ids[id], hit_ids[id].is_in_group("cam_fade"))
 				if geos.is_empty():
 					continue
 				_faded[id] = {"geos": geos, "a": 0.0, "on": true}
@@ -1861,12 +1936,56 @@ func _update_occluders(delta: float) -> void:
 			_faded.erase(id)
 
 
-func _fade_targets(col: Node3D) -> Array:
+func _fade_targets(col: Node3D, any_size: bool = false) -> Array:
 	var out: Array = []
+	if col is GeometryInstance3D:
+		out.append(col)
 	for g in col.find_children("*", "GeometryInstance3D", true, false):
 		if g is GPUParticles3D or g is CPUParticles3D or g is Label3D:
 			continue
 		out.append(g)
-		if out.size() > 24:
+		if out.size() > (160 if any_size else 24):
 			return []
 	return out
+
+
+## Benda TANPA collider yang bisa menutupi kucing/titik bahaya (lengan Emak & Pak Tetangga, sandal di tangan,
+## bendera checkpoint, daun pot, kanopi pohon rendah, tenda gerobak, jemuran): akar visualnya masuk grup
+## "cam_fade". Memudar bila kamera berada di dalam/menempel (≤ 0,45 m) kotak batasnya, atau bila garis
+## kamera→kucing menembusnya. Visual saja; tidak ada collider/gameplay yang berubah.
+const CAM_FADE_NEAR: float = 0.45
+func _scan_cam_fade(hit_ids: Dictionary) -> void:
+	var cam := camera_3d.global_position
+	var to := global_position + Vector3(0.0, 0.3, 0.0)
+	for n in get_tree().get_nodes_in_group("cam_fade"):
+		var root := n as Node3D
+		if root == null or not root.is_visible_in_tree():
+			continue
+		if root.global_position.distance_squared_to(cam) > 64.0:
+			continue
+		var box := _world_aabb(root)
+		if box.size == Vector3.ZERO:
+			continue
+		if box.grow(CAM_FADE_NEAR).has_point(cam) or box.intersects_segment(cam, to) != null \
+				or box.intersects_segment(cam, to + Vector3(0, 0.25, 0)) != null:
+			hit_ids[root.get_instance_id()] = root
+
+
+func _world_aabb(root: Node3D) -> AABB:
+	var geos: Array = root.get_meta("_cf_geos") if root.has_meta("_cf_geos") else []
+	if geos.is_empty():
+		geos = _fade_targets(root, true)
+		root.set_meta("_cf_geos", geos)
+	var box := AABB()
+	var first := true
+	for g in geos:
+		var gi := g as GeometryInstance3D
+		if gi == null or not is_instance_valid(gi) or not gi.is_visible_in_tree():
+			continue
+		var b := gi.global_transform * gi.get_aabb()
+		if first:
+			box = b
+			first = false
+		else:
+			box = box.merge(b)
+	return box

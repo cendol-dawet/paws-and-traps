@@ -28,6 +28,7 @@ var _to := Vector3.ZERO
 var _fly_t: float = 0.0
 var _landed: bool = false
 var _miss_side: float = 1.0
+var _ring: MeshInstance3D
 
 
 func _build() -> void:
@@ -94,6 +95,7 @@ func _build() -> void:
 	_make_sandal(_hand_sandal)
 	_hand_sandal.rotation = Vector3(-1.2, 0, 0)
 	_arm.visible = false
+	_arm.add_to_group("cam_fade")
 	# lengan + sandal 1,45× agar tangan & sandal terbaca dari kamera main (hitbox tetap ≤ sol visual)
 	_arm.scale = Vector3.ONE * 1.45
 	for i in 2:
@@ -107,6 +109,20 @@ func _build() -> void:
 		_proj.append(p)
 		_proj_hz.append(make_hazard(Vector3(0.1, 0.08, 0.26), Vector3.ZERO, p))
 	make_trigger(Vector3(6.0, 2.5, 6.2), Vector3(0, 1.2, 3.7))
+	# cincin titik jatuh (sama dengan Perang Sandal): tepi terang hangat, terbaca di aspal teduh
+	_ring = MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1.0, 1.0)
+	_ring.mesh = pm
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.albedo_texture = preload("res://scripts/traps/sandal_rain_trap.gd").landing_ring_texture()
+	_ring.material_override = rm
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.top_level = true
+	_ring.visible = false
+	add_child(_ring)
 
 
 ## Sandal jepit: sol dua lapis (biru di atas putih), tali Y biru — bentuk sandal asli
@@ -118,6 +134,26 @@ func _make_sandal(parent: Node3D) -> void:
 	TrapMesh.cyl(parent, Vector3(0, 0.03, -0.075), 0.006, 0.006, 0.04, blue, Vector3.ZERO, 6)
 	for sx in [-1.0, 1.0]:
 		TrapMesh.cyl(parent, Vector3(0.025 * sx, 0.035, -0.035), 0.007, 0.007, 0.1, blue, Vector3(1.1, 0, -0.9 * sx), 6)
+
+
+## Jalur atap jujur: Emak hanya mengusir kucing di jalur bawah (aspal depan rumahnya). Kucing di atas mobil
+## (≥ 0,6 m) tidak memicu, tidak dikejar susulan, dan lemparan yang terlanjur jatuh di aspal jalur bawah.
+## Saat kucing di atap, Emak cuma mengepalkan tangan kosong dari jendela ("Turun sini kalau berani!").
+const ROOF_SAFE_Y: float = 0.6
+var _roof_taunt_t: float = 0.0
+
+
+func _cat_elevated() -> bool:
+	var p := get_player()
+	return p != null and p.global_position.y - global_position.y > ROOF_SAFE_Y
+
+
+func _should_trigger() -> bool:
+	return player_in_trigger() and not _cat_elevated()
+
+
+func _player_near_for_followup() -> bool:
+	return super._player_near_for_followup() and not _cat_elevated()
 
 
 func get_meow_point() -> Vector3:
@@ -155,6 +191,23 @@ var _peek: float = 0.0
 func _idle_process(delta: float, near: bool) -> void:
 	_peek = move_toward(_peek, 0.3 if near else 0.0, delta * 1.2)
 	_set_shutters(_peek)
+	_roof_taunt_t = maxf(_roof_taunt_t - delta, 0.0)
+	if near and _roof_taunt_t <= 0.0 and _cat_elevated() and player_in_trigger():
+		_roof_taunt_t = 6.0
+		say("Turun sini kalau berani!", Color(1.0, 0.85, 0.6), 1.6)
+		_arm.visible = true
+		_hand_sandal.visible = false
+		var tw := create_tween()
+		tw.tween_property(_arm, "position:z", WALL.z * 0.5 + 0.02, 0.15)
+		for i in 4:
+			tw.tween_property(_arm, "rotation:x", -0.7, 0.1)
+			tw.tween_property(_arm, "rotation:x", -0.35, 0.1)
+		tw.tween_property(_arm, "position:z", WALL.z * 0.5 - 0.25, 0.2)
+		tw.tween_callback(func() -> void:
+			if phase == Phase.IDLE or phase == Phase.TELL or phase == Phase.COOLDOWN:
+				_arm.visible = false
+				_hand_sandal.visible = true
+				_arm.rotation = Vector3.ZERO)
 
 
 func _on_windup_start() -> void:
@@ -191,7 +244,11 @@ func _on_commit_start() -> void:
 	var ppos := p.global_position if p != null else to_global(Vector3(0, 0, 3.5))
 	_from = _hand_sandal.global_position
 	var ground := ppos
-	if is_followup:
+	if ppos.y - global_position.y > ROOF_SAFE_Y:
+		# kucing sempat naik atap selama tell: sandal jatuh di aspal jalur bawah (tidak menjangkau atap)
+		ppos = to_global(Vector3(0, 0, 1.3))
+		ground = ppos
+	if is_followup and not _cat_elevated():
 		_to = Vector3(ground.x, ground.y + 0.1, ground.z)
 	else:
 		# Sengaja melenceng: lewat atas kepala, jatuh di belakang kucing (umpan "lega")
@@ -215,6 +272,10 @@ func _on_commit_start() -> void:
 func _commit_process(delta: float, _t: float) -> bool:
 	_fly_t += delta
 	var k := clampf(_fly_t / flight_time, 0.0, 1.0)
+	_ring.visible = k < 1.0
+	_ring.global_position = Vector3(_to.x, global_position.y + 0.016, _to.z)
+	_ring.scale = Vector3.ONE * lerpf(0.35, 0.6, k)
+	(_ring.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, lerpf(0.35, 1.0, k))
 	var pr := _proj[_cur]
 	var pos := _from.lerp(_to, k)
 	pos.y += sin(k * PI) * (1.1 if _cur == 0 else 0.55)
@@ -246,6 +307,7 @@ func _on_fake_rest() -> void:
 
 func _on_reset() -> void:
 	_peek = 0.0
+	_ring.visible = false
 	for i in 2:
 		set_hazard(_proj_hz[i], false)
 	_hand_sandal.visible = true

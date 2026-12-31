@@ -34,11 +34,40 @@ func _ready() -> void:
 	popup_panel.modulate.a = 0.0
 
 	body_entered.connect(_on_body_entered)
+	pole_pivot.add_to_group("cam_fade")
+	_move_pole_aside.call_deferred()
 
 	# Jika pemain melanjutkan (Continue) tepat di checkpoint ini, tandai hijau tanpa popup ulang
 	if GameManager.has_checkpoint and global_position.distance_to(GameManager.current_checkpoint_pos) < 0.75:
 		is_activated = true
 		_apply_active_visual(false)
+
+
+## Tiang bendera dipindah ke sisi lajur (0,4 m dari tembok terdekat, ≤ 4,5 m): tidak berdiri di tengah lintasan
+## kamera (kamera ±1,3 m vs bendera ±1,34 m). Area pemicu tetap selebar lajur di posisi semula.
+func _move_pole_aside() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3(0, 0.6, 0)
+	var best := INF
+	var best_dir := Vector3.ZERO
+	for d in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var q := PhysicsRayQueryParameters3D.create(from, from + d * 4.5)
+		q.collision_mask = 1
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var dist := from.distance_to(hit["position"])
+		if dist < best:
+			best = dist
+			best_dir = d
+	if best < 4.5 and best > 0.6:
+		pole_pivot.global_position = global_position + best_dir * (best - 0.4)
+		# bendera berkibar ke arah lajur (menjauhi tembok)
+		pole_pivot.rotation.y = atan2(best_dir.z, -best_dir.x)
 
 
 func _process(delta: float) -> void:

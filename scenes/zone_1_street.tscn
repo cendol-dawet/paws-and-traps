@@ -67,11 +67,11 @@ emission = Color(1, 0.82, 0.2, 1)
 emission_energy_multiplier = 0.2
 
 [sub_resource type="StandardMaterial3D" id="Mat_exit_glow"]
-transparency = 1
-albedo_color = Color(0.28, 0.92, 0.42, 0.48)
+albedo_color = Color(0.6, 0.4, 0.22, 1)
+roughness = 0.96
 emission_enabled = true
-emission = Color(0.25, 0.9, 0.38, 1)
-emission_energy_multiplier = 0.45
+emission = Color(1, 0.66, 0.36, 1)
+emission_energy_multiplier = 0.12
 
 [sub_resource type="BoxShape3D" id="Shape_ground"]
 size = Vector3(150, 1, 176)
@@ -218,13 +218,18 @@ checkpoint_label = "Zona 1 - CP 5"
 [node name="Traps" type="Node3D" parent="."]
 
 [node name="Seg1_CarAlarm" parent="Traps" instance=ExtResource("13_trap_car")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0.02, -10.8)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.4, 0.02, -10.8)
 body_color = Color(0.16, 0.3, 0.56, 1)
+reverse_distance = 0.62
+trigger_center = Vector3(-1.2, 1, 0.4)
+trigger_size = Vector3(4.8, 2, 5.2)
 
 [node name="Seg2_Mailbox" parent="Traps" instance=ExtResource("15_trap_mailbox")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.05, -16.3)
 trigger_size = Vector3(4, 2.4, 5.8)
 aim_limit_deg = 45.0
+cooldown_time = 1.8
+death_caption = "Dua koran berturut-turut. Ngumpet di balik krat galon."
 
 [node name="Seg2_StreetLamp" parent="Traps" instance=ExtResource("14_trap_lamp")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.4, 0.05, -16.3)

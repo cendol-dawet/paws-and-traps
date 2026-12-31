@@ -15,6 +15,9 @@ extends TrapRhythm
 @export var reset_delay: float = 1.2
 @export var roll_back: bool = false
 @export var roll_back_radius: float = 7.0
+## Sesudah pulang ke ceruk: tong "ngos-ngosan" dengan tutup terbuka miring, tidak bisa memicu = jendela lewat jujur
+## (tutup miring terbuka = aman; tutup menutup rapat lagi = siap mengintip). Cukup untuk jalan 3 m + reaksi.
+@export var home_rest_time: float = 1.7
 
 var _traveled: float = 0.0
 var _dir: float = 1.0
@@ -183,6 +186,16 @@ func _physics_process(delta: float) -> void:
 	if k >= 1.0:
 		_home_t = -1.0
 		tip_pivot.rotation.z = 0.0
+		_respawn_block = maxf(_respawn_block, home_rest_time)
+		lid_mesh.position = Vector3(0.1, 1.12, 0.0)
+		lid_mesh.rotation = Vector3(0.0, 0.0, -0.35)
+		var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		tw.tween_interval(maxf(home_rest_time - 0.25, 0.1))
+		tw.tween_callback(func() -> void:
+			if phase == Phase.IDLE or phase == Phase.TELL or phase == Phase.COOLDOWN:
+				lid_mesh.position = Vector3(0.0, 1.07, 0.0)
+				lid_mesh.rotation = Vector3.ZERO
+				AudioManager.play_at(can_carrier.global_position, "lid_rattle", -14.0, 0.8, 12.0))
 
 
 func _on_player_respawned(p: Node3D) -> void:

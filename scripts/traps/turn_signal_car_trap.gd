@@ -13,7 +13,9 @@ extends TrapRhythm
 const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
 
 @export var body_color: Color = Color(0.93, 0.62, 0.16)
-@export var sweep_deg: float = 38.0
+## 55°: moncong menyapu lajur sampai kaki pagar halaman saku (sisa < lebar kucing) — jawaban utama = minggir
+## masuk halaman lewat pintu pagar yang terbuka (atau menunggu di belakang mobil).
+@export var sweep_deg: float = 55.0
 @export var sweep_time: float = 0.34
 @export var hold_time: float = 0.5
 @export var return_time: float = 0.55
@@ -141,14 +143,22 @@ func _build() -> void:
 	_hz = make_hazard(Vector3(0.46, 0.8, 2.0), Vector3(-0.93, 0.5, -1.15), car)
 	make_hazard(Vector3(1.0, 0.5, 0.26), Vector3(-0.55, 0.36, -2.06), car)
 	# Bekas ban melengkung di aspal = jejak sapuan sebelumnya (petunjuk diegetik arah serangan)
-	var skid := LevelPropKit.get_mat(Color(0.05, 0.05, 0.05), 0.9)
-	for i in 7:
-		var a := deg_to_rad(sweep_deg) * float(i) / 6.0
+	# Tahap cahaya: bekas ban terbaca di aspal teduh lewat BEDA KILAP (karet mengilap memantulkan langit sore)
+	# + tepi debu terang hangat yang tersapu ke luar lengkung, bukan tanda gelap di aspal gelap.
+	var skid := LevelPropKit.get_mat(Color(0.2, 0.18, 0.16), 0.12, 0.25)
+	var dust := LevelPropKit.get_mat(Color(0.78, 0.66, 0.5), 0.95)
+	for i in 9:
+		var a := deg_to_rad(sweep_deg) * float(i) / 8.0
 		var off := Vector3(0.0, 0.0, -1.28 - PIVOT.z).rotated(Vector3.UP, a)
 		var m := TrapMesh.box(self, PIVOT + off + Vector3(-0.04, 0.011, 0), Vector3(0.2, 0.004, 0.42), skid)
 		m.rotation.y = a
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.transparency = 0.55
+		m.transparency = 0.35
+		var off2 := Vector3(0.0, 0.0, -1.28 - PIVOT.z - 0.2).rotated(Vector3.UP, a)
+		var e := TrapMesh.box(self, PIVOT + off2 + Vector3(-0.04, 0.012, 0), Vector3(0.05, 0.003, 0.44), dust)
+		e.rotation.y = a
+		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		e.transparency = 0.45
 	make_trigger(trigger_size, trigger_center)
 
 

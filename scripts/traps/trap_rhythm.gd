@@ -37,6 +37,10 @@ static var _commits: Array = []
 ## Trap yang sedang tell (wind-up): id -> {t, pos}. Trap kedua di dekatnya menunggu commit pertama.
 static var _telling: Dictionary = {}
 const TELL_RADIUS: float = 8.0
+## Jejak alasan pemicu gagal (dibaca uji headless / debug). Hanya diisi bila `trace` aktif.
+static var trace: bool = false
+var block_log: Array[String] = []
+var _last_block: String = ""
 
 @export var windup_time: float = 0.5
 ## Jendela lewat (Tahap A: dipersingkat dari 1.4 → 0.8 dtk)
@@ -165,6 +169,8 @@ func _ready() -> void:
 func _build() -> void: pass
 ## Dipanggil tiap frame saat IDLE/TELL; `near` = kucing dalam tell_radius. Tempat tell diegetik.
 func _idle_process(_delta: float, _near: bool) -> void: pass
+## Pemicu terpenuhi tetapi ditahan (kombo/rival/respawn). Subclass boleh menyimpan pemicu tertunda.
+func _on_trigger_blocked(_why: String) -> void: pass
 ## Kapan trap menyerang (default: kucing ada di trigger area)
 func _should_trigger() -> bool: return player_in_trigger()
 func _on_windup_start() -> void: pass
@@ -329,10 +335,23 @@ func _physics_process(delta: float) -> void:
 						_late_t = 0.05
 					else:
 						_start_windup()
-			elif _respawn_block <= 0.0 and p != null and p.get("is_dead") != true and _should_trigger() \
-					and not combo_blocked(self) and not rival_busy():
-				lured = false
-				_start_windup()
+			elif p != null and p.get("is_dead") != true and _should_trigger():
+				var why := ""
+				if _respawn_block > 0.0:
+					why = "respawn_block"
+				elif rival_busy():
+					why = "rival"
+				else:
+					why = combo_block_reason(self)
+				if why == "":
+					_note_block("")
+					lured = false
+					_start_windup()
+				else:
+					_note_block(why)
+					_on_trigger_blocked(why)
+			else:
+				_note_block("")
 		Phase.WINDUP:
 			_windup_process(delta, clampf(phase_time / windup_time, 0.0, 1.0))
 			if phase_time >= windup_time:
@@ -453,13 +472,32 @@ static func register_commit(n: Node3D) -> void:
 ## true bila trap ini harus menunda tell-nya: trap lain di dekat baru commit < COMBO_GAP,
 ## atau dua trap lain sudah commit dalam COMBO_WINDOW (kombinasi maksimal 2 berurutan).
 static func combo_blocked(n: Node3D) -> bool:
+	return combo_block_reason(n) != ""
+
+
+## Catat perubahan alasan tertahan (sekali per perubahan, bukan tiap frame)
+func _note_block(why: String) -> void:
+	if why == _last_block:
+		return
+	_last_block = why
+	if why == "" or not trace:
+		return
+	var p := get_player()
+	var msg := "%.2f %s blocked=%s cat=%s" % [_now(), name, why, str(p.global_position.snappedf(0.01)) if p != null else "-"]
+	block_log.append(msg)
+	print("TRAP_BLOCK ", msg)
+
+
+## Alasan kombo menahan tell trap ini ("" = bebas): "tell:<trap>", "gap:<trap>", "max2"
+static func combo_block_reason(n: Node3D) -> String:
 	var now := _now()
 	for id in _telling.keys():
 		var e: Dictionary = _telling[id]
 		if now - float(e["t"]) > 2.0:
 			_telling.erase(id)
 		elif int(id) != n.get_instance_id() and (e["pos"] as Vector3).distance_to(n.global_position) < TELL_RADIUS:
-			return true
+			var o := instance_from_id(int(id)) as Node
+			return "tell:%s" % (o.name if o != null else "?")
 	var ids := {}
 	for c in _commits:
 		if int(c["id"]) == n.get_instance_id():
@@ -468,10 +506,11 @@ static func combo_blocked(n: Node3D) -> bool:
 			continue
 		var age := now - float(c["t"])
 		if age < COMBO_GAP:
-			return true
+			var o2 := instance_from_id(int(c["id"])) as Node
+			return "gap:%s" % (o2.name if o2 != null else "?")
 		if age < COMBO_WINDOW:
 			ids[c["id"]] = true
-	return ids.size() >= 2
+	return "max2" if ids.size() >= 2 else ""
 
 
 static func begin_tell(n: Node3D) -> void:
