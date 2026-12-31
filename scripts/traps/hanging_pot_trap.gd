@@ -1,11 +1,11 @@
 extends TrapRhythm
 ## Pot Gantung Ayun (Zone 2, Babak 3 — Rumah Kaca).
-## Kebohongan: "pot tanaman gantung cantik di pergola rumah kaca."
+## Kebohongan: "pot tanaman gantung cantik berdaun organik di pergola rumah kaca."
 ## Tell (0,75 dtk, khas): tali gantung bergetar keras, serbuk tanah rontok, pot bergoyang kencang, bunyi krek tali.
 ## Commit: tali putus, pot jatuh lurus menghantam lantai lalu pecah (hitbox <= pot r 0,34).
 ## Recovery: pecahan tanah hilang lalu pot baru digantung kembali dengan rapi.
 
-const DecorTree := preload("res://scripts/visual/decor_tree.gd")
+const NatureKit := preload("res://scripts/visual/nature_kit.gd")
 const SandalRain := preload("res://scripts/traps/sandal_rain_trap.gd")
 
 @export var hang_height: float = 3.25
@@ -41,8 +41,7 @@ func _build() -> void:
 	var clay := TrapMesh.noise_mat("hpot_clay", Color(0.56, 0.25, 0.14), Color(0.72, 0.35, 0.2),
 		Color(0.84, 0.44, 0.26), 2.2, 3.0, 0.78, 2.2, 0.5)
 	var soil := TrapMesh.mat("hpot_soil", Color(0.24, 0.15, 0.09), 0.95)
-	var leaf_mat := DecorTree._leaf_mat(0)
-	var flower_mat := TrapMesh.mat("hpot_flower", Color(0.95, 0.42, 0.52), 0.65)
+	var vine_mat := TrapMesh.mat("hpot_vine", Color(0.24, 0.46, 0.16), 0.76)
 
 	# Balok pergola kayu melintang di atas lorong (tinggi aman di atas kamera)
 	TrapMesh.box(self, Vector3(0.0, hang_height + 0.95, 0.0), Vector3(beam_span, 0.2, 0.24), wood)
@@ -53,16 +52,33 @@ func _build() -> void:
 	_rope = TrapMesh.cyl(_swing_pivot, Vector3(0.0, -0.42, 0.0), 0.025, 0.025, 0.84, rope_mat, Vector3.ZERO, 8)
 	add_tell_glow(_swing_pivot, Vector3(0.0, -0.1, 0.0), 0.08, Color(1.0, 0.78, 0.28))
 
-	# Pot terakota gantung berdaun rimbun
+	# Pot terakota gantung + tanaman hias asli NatureKit (bukan bola-bola polos!) + sulur menjuntai
 	_pot = TrapMesh.pivot(_swing_pivot, Vector3(0.0, -0.92, 0.0), "HangingPot")
-	TrapMesh.cyl(_pot, Vector3(0.0, 0.0, 0.0), 0.34, 0.24, 0.42, clay, Vector3.ZERO, 12)
-	TrapMesh.cyl(_pot, Vector3(0.0, 0.2, 0.0), 0.38, 0.36, 0.07, clay, Vector3.ZERO, 12)
-	TrapMesh.cyl(_pot, Vector3(0.0, 0.21, 0.0), 0.31, 0.31, 0.03, soil, Vector3.ZERO, 10)
-	TrapMesh.sphere(_pot, Vector3(0.0, 0.42, 0.0), 0.34, leaf_mat, Vector3(1.15, 0.82, 1.15), 10)
-	TrapMesh.sphere(_pot, Vector3(-0.22, 0.34, 0.16), 0.22, leaf_mat, Vector3(1.0, 0.85, 1.0), 8)
-	TrapMesh.sphere(_pot, Vector3(0.22, 0.32, -0.14), 0.21, leaf_mat, Vector3(1.0, 0.85, 1.0), 8)
-	for a in [0.4, 2.1, 4.0, 5.4]:
-		TrapMesh.sphere(_pot, Vector3(cos(a) * 0.26, 0.46, sin(a) * 0.26), 0.07, flower_mat, Vector3.ONE, 6)
+	TrapMesh.cyl(_pot, Vector3(0.0, 0.0, 0.0), 0.34, 0.23, 0.42, clay, Vector3.ZERO, 14)
+	TrapMesh.cyl(_pot, Vector3(0.0, 0.2, 0.0), 0.38, 0.36, 0.07, clay, Vector3.ZERO, 14)
+	TrapMesh.cyl(_pot, Vector3(0.0, 0.21, 0.0), 0.31, 0.31, 0.03, soil, Vector3.ZERO, 12)
+	# 3 tali gantung mengikat bibir pot ke cincin atas
+	for i in range(3):
+		var a: float = TAU * float(i) / 3.0
+		TrapMesh.cyl(_pot, Vector3(cos(a) * 0.19, 0.38, sin(a) * 0.19), 0.012, 0.012, 0.44, rope_mat, Vector3(-sin(a) * 0.65, 0.0, cos(a) * 0.65), 6)
+	# Rumpun bunga & daun realistis dari NatureKit di dalam pot
+	var bush_h: float = maxf(NatureKit.mesh_height("quat_Bush_Common_Flowers"), 0.2)
+	var bush := NatureKit.make_model("quat_Bush_Common_Flowers", 0.56 / bush_h, 0.4, false)
+	bush.position = Vector3(0.0, 0.18, 0.0)
+	_pot.add_child(bush)
+	var p1_h: float = maxf(NatureKit.mesh_height("quat_Plant_1"), 0.2)
+	var plant := NatureKit.make_model("quat_Plant_1", 0.52 / p1_h, 1.8, false)
+	plant.position = Vector3(0.0, 0.19, 0.0)
+	_pot.add_child(plant)
+	# Sulur daun organik menjuntai lembut melewati bibir pot
+	for i in range(5):
+		var a: float = TAU * float(i) / 5.0 + 0.35
+		var hang_l: float = 0.26 + float(i % 2) * 0.14
+		var vx: float = cos(a) * 0.37
+		var vz: float = sin(a) * 0.37
+		TrapMesh.cyl(_pot, Vector3(vx, 0.18 - hang_l * 0.5, vz), 0.014, 0.008, hang_l, vine_mat, Vector3(sin(a) * 0.1, 0.0, -cos(a) * 0.1), 5)
+		TrapMesh.sphere(_pot, Vector3(vx * 1.05, 0.14 - hang_l * 0.45, vz * 1.05), 0.048, vine_mat, Vector3(1.2, 0.4, 0.75), 6)
+		TrapMesh.sphere(_pot, Vector3(vx * 1.03, 0.14 - hang_l * 0.9, vz * 1.03), 0.042, vine_mat, Vector3(1.0, 0.42, 0.7), 6)
 
 	# Cincin bayangan jatuh di lantai
 	_shadow_mat = StandardMaterial3D.new()

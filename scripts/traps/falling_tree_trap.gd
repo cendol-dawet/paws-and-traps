@@ -1,10 +1,12 @@
 extends TrapRhythm
-## Pohon Tumbang (Zone 2, Babak 1). Kebohongan: "pohon pinus tua yang diam di tepi jalan."
+## Pohon Tumbang (Zone 2, Babak 3 — memakai model pohon 3D realistis NatureKit!).
+## Kebohongan: "pohon rindang tua yang diam di tepi jalan."
 ## Tell (0,8 dtk, khas): bunyi krek kayu, batang bergetar, daun-daun rontok dari puncak, retak pangkal menyala.
 ## Commit: roboh cepat ke arah lokal +X (hitbox = batang + tajuk pohon, hanya aktif saat jatuh).
 ## Recovery: batang rebah di tanah menjadi rintangan `climbable` (bisa dilewati lewat celah aman atau dipanjat E).
 
 const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
+const NatureKit = preload("res://scripts/visual/nature_kit.gd")
 
 @export var fall_duration: float = 0.26
 @export var tree_scale: float = 1.05
@@ -32,18 +34,14 @@ func _build() -> void:
 		death_caption = "Pohonnya rebahan. Kamu di bawahnya."
 	say_height = 2.8
 
-	var bark := TrapMesh.noise_mat("fall_bark", Color(0.24, 0.15, 0.09), Color(0.36, 0.22, 0.13),
-		Color(0.46, 0.29, 0.17), 1.4, 3.0, 0.9, 3.0, 0.7)
-	var leaf_dark := LevelPropKit.get_pine_foliage_material(false)
 	var leaf_light := LevelPropKit.get_pine_foliage_material(true)
 
-	# Pangkal batang di y = 0 agar roboh alami ke lokal +X
+	# Pangkal batang di y = 0 agar roboh alami ke lokal +X menggunakan model pohon realistis NatureKit!
 	_fall_pivot = TrapMesh.pivot(self, Vector3.ZERO, "FallPivot")
-	TrapMesh.cyl(_fall_pivot, Vector3(0, 1.35 * tree_scale, 0), 0.22 * tree_scale, 0.34 * tree_scale, 2.7 * tree_scale, bark, Vector3.ZERO, 12)
-	TrapMesh.cyl(_fall_pivot, Vector3(0, 1.95 * tree_scale, 0), 0.18 * tree_scale, 1.15 * tree_scale, 1.35 * tree_scale, leaf_dark, Vector3.ZERO, 12)
-	TrapMesh.cyl(_fall_pivot, Vector3(0, 2.8 * tree_scale, 0), 0.12 * tree_scale, 0.92 * tree_scale, 1.25 * tree_scale, leaf_light, Vector3.ZERO, 12)
-	TrapMesh.cyl(_fall_pivot, Vector3(0, 3.55 * tree_scale, 0), 0.03 * tree_scale, 0.62 * tree_scale, 1.1 * tree_scale, leaf_dark, Vector3.ZERO, 12)
-	add_tell_glow(_fall_pivot, Vector3(0.24 * tree_scale, 0.35, 0.0), 0.09, Color(1.0, 0.68, 0.22), Vector3(0.5, 1.8, 1.2))
+	var th: float = maxf(NatureKit.mesh_height("quat_CommonTree_1"), 1.0)
+	var tree_vis := NatureKit.make_model("quat_CommonTree_1", (4.55 * tree_scale) / th, 0.25, true)
+	_fall_pivot.add_child(tree_vis)
+	add_tell_glow(_fall_pivot, Vector3(0.24 * tree_scale, 0.38, 0.0), 0.09, Color(1.0, 0.68, 0.22), Vector3(0.5, 1.8, 1.2))
 
 	# Hitbox batang+tajuk hanya aktif saat jatuh (mengikuti FallPivot)
 	_hazard = make_hazard(Vector3(0.55 * tree_scale, 3.6 * tree_scale, 0.85 * tree_scale), Vector3(0.0, 2.0 * tree_scale, 0.0), _fall_pivot)

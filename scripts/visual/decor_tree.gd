@@ -12,8 +12,8 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 uniform vec3 leaf_a : source_color = vec3(0.32, 0.5, 0.18);
 uniform vec3 leaf_b : source_color = vec3(0.12, 0.26, 0.08);
-uniform float cut = 0.44;
-uniform float hole_scale = 5.5;
+uniform float cut = 0.24;
+uniform float hole_scale = 5.2;
 varying vec3 lp;
 float h3(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.13));
@@ -36,9 +36,9 @@ void vertex() {
 }
 void fragment() {
 	float n = vn(lp * hole_scale) * 0.62 + vn(lp * hole_scale * 2.3 + 7.1) * 0.38;
-	// tepi gugus lebih bercelah daripada tengahnya
-	float edge = smoothstep(0.55, 1.0, length(lp));
-	if (n < cut + edge * 0.16) {
+	// tepi gugus sedikit bercelah alami tanpa membuat pohon terlihat keropos/mati
+	float edge = smoothstep(0.65, 1.0, length(lp));
+	if (n < cut + edge * 0.11) {
 		discard;
 	}
 	float top = clamp(lp.y * 0.5 + 0.5, 0.0, 1.0);
@@ -59,6 +59,7 @@ const HUES: Array = [
 
 static var _shader: Shader
 static var _leaf_mats: Dictionary = {}
+static var _core_mats: Dictionary = {}
 static var _bark: StandardMaterial3D
 
 
@@ -74,6 +75,20 @@ static func _leaf_mat(hue: int) -> ShaderMaterial:
 	m.set_shader_parameter("leaf_a", c[0])
 	m.set_shader_parameter("leaf_b", c[1])
 	_leaf_mats[hue] = m
+	return m
+
+
+## Material daun solid/opaque untuk inti tajuk agar pohon selalu tampak lebat & tidak bolong
+static func _core_leaf_mat(hue: int) -> StandardMaterial3D:
+	var k := hue % HUES.size()
+	if _core_mats.has(k):
+		return _core_mats[k]
+	var c: Array = HUES[k]
+	var dark: Color = (c[1] as Color).darkened(0.08)
+	var mid: Color = (c[1] as Color).lerp(c[0] as Color, 0.45)
+	var hi: Color = (c[0] as Color)
+	var m := TrapMesh.noise_mat("decor_core_%d" % k, dark, mid, hi, 2.6, 4.0, 0.86, 2.6, 0.65, true)
+	_core_mats[k] = m
 	return m
 
 
@@ -97,11 +112,12 @@ static func build(parent: Node3D, pos: Vector3, height: float, seed: int, lite: 
 	rng.seed = seed * 7919 + 13
 	var bark := _bark_mat()
 	var leaf := _leaf_mat(hue)
+	var core := _core_leaf_mat(hue)
 	# proporsi per jenis: [tinggi batang (fraksi), jari tajuk, jumlah gugus, sebaran datar, gepeng]
-	var spec: Array = [[0.46, 0.24, 6, 1.0, 0.45], [0.36, 0.3, 6, 0.65, 0.75], [0.5, 0.26, 7, 1.25, 0.42], [0.3, 0.17, 5, 0.38, 1.05]][kind]
+	var spec: Array = [[0.46, 0.25, 6, 1.0, 0.48], [0.36, 0.32, 7, 0.68, 0.78], [0.5, 0.28, 7, 1.2, 0.46], [0.3, 0.19, 6, 0.42, 1.05]][kind]
 	var trunk_h: float = height * float(spec[0])
 	var R: float = height * float(spec[1])
-	var n_cl: int = int(spec[2]) - (2 if lite else 0)
+	var n_cl: int = int(spec[2]) - (1 if lite else 0)
 	var spread: float = float(spec[3])
 	var flat: float = float(spec[4])
 	var base_r := clampf(height * 0.042, 0.14, 0.32)
@@ -141,10 +157,19 @@ static func build(parent: Node3D, pos: Vector3, height: float, seed: int, lite: 
 		mi.mesh = sm
 		mi.material_override = leaf
 		mi.position = c
-		mi.scale = Vector3(cr * rng.randf_range(1.0, 1.3), cr * flat * rng.randf_range(0.85, 1.1), cr * rng.randf_range(0.9, 1.2))
+		var scl := Vector3(cr * rng.randf_range(1.05, 1.35), cr * flat * rng.randf_range(0.88, 1.12), cr * rng.randf_range(0.95, 1.25))
+		mi.scale = scl
 		mi.rotation.y = rng.randf() * TAU
 		mi.extra_cull_margin = 0.6
 		root.add_child(mi)
+		# Inti daun solid di dalam gugus agar tajuk selalu tampak padat rimbun
+		var inner := MeshInstance3D.new()
+		inner.mesh = sm
+		inner.material_override = core
+		inner.position = c
+		inner.scale = scl * 0.76
+		inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(inner)
 	return root
 
 

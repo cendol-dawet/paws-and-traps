@@ -76,13 +76,6 @@ emission_enabled = true
 emission = Color(0.45, 0.74, 0.94, 1)
 emission_energy_multiplier = 0.25
 
-[sub_resource type="StandardMaterial3D" id="Mat_exit_glow"]
-transparency = 1
-albedo_color = Color(0.28, 0.92, 0.42, 0.48)
-emission_enabled = true
-emission = Color(0.25, 0.9, 0.38, 1)
-emission_energy_multiplier = 0.45
-
 [sub_resource type="BoxShape3D" id="Shape_garden_ground"]
 size = Vector3(200, 1, 220)
 
@@ -163,10 +156,6 @@ size = Vector3(3.4, 3.2, 0.25)
 
 [sub_resource type="BoxShape3D" id="Shape_zone_exit"]
 size = Vector3(6.2, 3.2, 2.4)
-
-[sub_resource type="BoxMesh" id="Mesh_exit_mat"]
-material = SubResource("Mat_exit_glow")
-size = Vector3(5.6, 0.05, 1.8)
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_hud_card"]
 content_margin_left = 16.0
@@ -382,13 +371,8 @@ mesh = SubResource("Mesh_porch_column")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 3.6, 2.2)
 mesh = SubResource("Mesh_porch_column")
 
-[node name="GiantFrontDoor" type="MeshInstance3D" parent="GiantMansionFacade"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, -2.4)
-mesh = SubResource("Mesh_giant_door")
-
-[node name="DoorKnob" type="MeshInstance3D" parent="GiantMansionFacade"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 2.7, -2.12)
-mesh = SubResource("Mesh_doorknob")
+[node name="GiantFrontDoor" type="Node3D" parent="GiantMansionFacade"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -2.35)
 
 [node name="WindowLeft" type="MeshInstance3D" parent="GiantMansionFacade"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 4.4, -2.42)
@@ -399,15 +383,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 4.4, -2.42)
 mesh = SubResource("Mesh_window")
 
 [node name="ZoneExit" type="Area3D" parent="GiantMansionFacade"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, -1.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, -0.8)
 monitorable = false
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="GiantMansionFacade/ZoneExit"]
 shape = SubResource("Shape_zone_exit")
-
-[node name="ExitZoneMarker" type="MeshInstance3D" parent="GiantMansionFacade"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.44, -1.0)
-mesh = SubResource("Mesh_exit_mat")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 layer = 10

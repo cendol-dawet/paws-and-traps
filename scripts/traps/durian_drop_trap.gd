@@ -1,12 +1,12 @@
 extends TrapRhythm
-## Durian Jatuh (Zone 2, Babak 2 — pengganti pohon jatuh dari langit).
-## Kebohongan: "duren menggantung santai di dahan tinggi."
+## Durian Jatuh (Zone 2, Babak 2 — memakai pohon 3D realistis NatureKit + durian 32 duri rapat!).
+## Kebohongan: "duren menggantung santai di dahan tinggi pohon durian."
 ## Tell (0,8 dtk, khas): dahan bergetar keras, bunyi krek, cincin bayangan berduri membesar di tanah.
 ## Commit: durian jatuh lurus ke tanah lalu memantul sekali ke depan (hitbox <= bola durian r 0,32).
 ## Sebab-Akibat 1: terkena apel nyasar dari Pohon Apel (`hit_by_stray_apple()`) -> durian jatuh
-## melengkung langsung mengganjal Semak Rahang (`jam_bush_target.jam_with_durian(3.0)`).
+## melengkung langsung mengganjal Chomper (`jam_bush_target.jam_with_durian(3.0)`).
 
-const DecorTree := preload("res://scripts/visual/decor_tree.gd")
+const NatureKit := preload("res://scripts/visual/nature_kit.gd")
 const SandalRain := preload("res://scripts/traps/sandal_rain_trap.gd")
 
 @export var jam_bush_target: Node3D = null
@@ -40,31 +40,36 @@ func _build() -> void:
 
 	var bark := TrapMesh.noise_mat("durian_bark", Color(0.24, 0.16, 0.1), Color(0.36, 0.24, 0.14),
 		Color(0.46, 0.31, 0.19), 1.5, 2.8, 0.9, 2.8, 0.65)
-	var leaf := DecorTree._leaf_mat(1)
-	var shell := TrapMesh.noise_mat("durian_shell", Color(0.38, 0.44, 0.14), Color(0.58, 0.62, 0.2),
-		Color(0.76, 0.72, 0.28), 3.0, 4.0, 0.72, 2.6, 0.65, true)
+	var shell := TrapMesh.noise_mat("durian_shell", Color(0.34, 0.42, 0.12), Color(0.56, 0.6, 0.18),
+		Color(0.76, 0.72, 0.24), 3.4, 4.4, 0.76, 3.0, 0.7, true)
+	var spike_mat := TrapMesh.mat("durian_spike", Color(0.52, 0.56, 0.17), 0.72)
 
-	# Pohon durian di balik pagar utara agar dahan tidak pernah melayang
-	var tree_root := TrapMesh.pivot(self, Vector3(0.0, 0.0, -3.9), "DurianTreeAnchor")
-	TrapMesh.cyl(tree_root, Vector3(0.0, 2.45, 0.0), 0.34, 0.52, 4.9, bark, Vector3.ZERO, 10)
-	TrapMesh.sphere(tree_root, Vector3(0.0, 5.1, 0.0), 1.65, leaf, Vector3(1.15, 0.78, 1.05), 12)
-	TrapMesh.sphere(tree_root, Vector3(-0.7, 4.7, 0.65), 1.15, leaf, Vector3(1.1, 0.75, 1.0), 10)
-	TrapMesh.sphere(tree_root, Vector3(0.75, 4.85, 0.5), 1.1, leaf, Vector3(1.05, 0.75, 1.0), 10)
+	# Pohon durian 3D realistis (NatureKit quat_CommonTree_3) di balik pagar utara
+	var th: float = maxf(NatureKit.mesh_height("quat_CommonTree_3"), 1.0)
+	var tree_vis := NatureKit.make_model("quat_CommonTree_3", 6.6 / th, 1.1, true)
+	tree_vis.position = Vector3(0.0, 0.0, -3.9)
+	add_child(tree_vis)
 
-	# Dahan pohon tinggi (berpangkal langsung pada batang di z = -3.9)
-	_branch = TrapMesh.pivot(self, Vector3(0.0, hang_height + 0.35, -3.9), "DurianBranch")
-	TrapMesh.cyl(_branch, Vector3(0.0, 0.05, 2.0), 0.09, 0.18, 4.1, bark, Vector3(PI * 0.5, 0.0, 0.0), 10)
-	TrapMesh.sphere(_branch, Vector3(0.0, 0.42, 2.85), 0.68, leaf, Vector3(1.25, 0.58, 1.1), 10)
+	# Dahan pohon tinggi (berpangkal di batang z = -3.9) + ranting daun NatureKit
+	_branch = TrapMesh.pivot(self, Vector3(0.0, hang_height + 0.42, -3.9), "DurianBranch")
+	TrapMesh.cyl(_branch, Vector3(0.0, 0.05, 2.0), 0.085, 0.18, 4.15, bark, Vector3(PI * 0.5, 0.0, 0.0), 10)
+	var ph: float = maxf(NatureKit.mesh_height("quat_Plant_1"), 0.2)
+	for bz in [2.6, 3.45]:
+		var sprig := NatureKit.make_model("quat_Plant_1", 0.75 / ph, float(bz), false)
+		sprig.position = Vector3(0.0, 0.08, float(bz))
+		_branch.add_child(sprig)
 	add_tell_glow(_branch, Vector3(0.0, -0.05, 3.9), 0.075, Color(1.0, 0.85, 0.25))
 
-	# Buah durian berduri
+	# Buah durian realistis: oval beralur, tangkai tebal, 32 duri piramida rapat!
 	_durian = TrapMesh.pivot(self, Vector3(0.0, hang_height, 0.0), "Durian")
-	TrapMesh.sphere(_durian, Vector3.ZERO, 0.31, shell, Vector3(0.95, 1.12, 0.95), 14)
-	for i in range(12):
-		var phi: float = acos(1.0 - 2.0 * (float(i) + 0.5) / 12.0)
+	TrapMesh.cyl(_durian, Vector3(0.0, 0.4, 0.0), 0.032, 0.045, 0.24, bark, Vector3.ZERO, 8)
+	TrapMesh.sphere(_durian, Vector3.ZERO, 0.3, shell, Vector3(0.88, 1.16, 0.88), 14)
+	for i in range(32):
+		var phi: float = acos(1.0 - 2.0 * (float(i) + 0.5) / 32.0)
 		var theta: float = PI * (1.0 + sqrt(5.0)) * float(i)
 		var dir := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta)).normalized()
-		var spike := TrapMesh.cyl(_durian, dir * 0.34, 0.008, 0.055, 0.14, shell, Vector3.ZERO, 5)
+		var surf_p := Vector3(dir.x * 0.26, dir.y * 0.33, dir.z * 0.26)
+		var spike := TrapMesh.cyl(_durian, surf_p + dir * 0.045, 0.005, 0.058, 0.125, spike_mat, Vector3.ZERO, 4)
 		spike.quaternion = Quaternion(Vector3.UP, dir)
 
 	# Cincin bayangan titik jatuh di tanah
@@ -105,7 +110,7 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 
 
-## Sebab-Akibat 1: terkena apel nyasar dari Pohon Apel -> meluncur mengganjal Semak Rahang!
+## Sebab-Akibat 1: terkena apel nyasar dari Pohon Apel -> meluncur mengganjal Chomper!
 func hit_by_stray_apple() -> void:
 	if _cause_flight:
 		return
@@ -118,7 +123,7 @@ func hit_by_stray_apple() -> void:
 		_cause_flight = true
 		_cause_t = 0.0
 		_cause_start = _durian.global_position
-		_cause_target = jam_bush_target.global_position + Vector3(0.0, 0.58, 0.0)
+		_cause_target = jam_bush_target.global_position + Vector3(0.0, 1.28, 0.0)
 		_durian.visible = true
 	else:
 		_start_windup()
@@ -169,7 +174,6 @@ func _commit_process(delta: float, _t: float) -> bool:
 			_shadow_mat.albedo_color.a = 0.0
 			AudioManager.play_at(global_position + Vector3(0, 0.3, 0), "slam", -1.5, 0.95)
 	else:
-		# Pantul sekali ke depan
 		var k2: float = clampf(_drop_t / 0.34, 0.0, 1.0)
 		_durian.position.y = 0.32 + sin(k2 * PI) * 0.82
 		_durian.position.x = k2 * 0.9

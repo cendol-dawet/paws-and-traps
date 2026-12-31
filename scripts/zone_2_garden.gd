@@ -1,7 +1,8 @@
 extends Node3D
-## Revisi Besar Zona 2 — Taman Mansion (6 Babak, 6 Checkpoint, 10 Ikan, Air Fatal,
-## 3 Sebab-Akibat, Generator Dinding Otomatis Anti-Buntu, Remap Save Checkpoint,
-## Grafik Rimbun NatureScatter + DecorTree + Eksplorasi Panjat ala Stray).
+## Revisi 14 Poin Zona 2 — Taman Mansion (6 Babak Orisinal, 6 Checkpoint, 10 Ikan, Air Fatal,
+## 3 Sebab-Akibat, Generator Dinding Otomatis Anti-Buntu, Remap Save Checkpoint, Pohon Rimbun,
+## Chomper Venus Flytrap, Pagar Kayu Berbilah Berpintu, Topiari Jalan Balik Tanpa Teleport,
+## Dermaga & Pergola Bougainvillea, Beringin Purba Gelombang Akar & Sulur, Animasi Pintu Ganda Mansion).
 
 const LevelPropKit = preload("res://scripts/level_prop_kit.gd")
 const WorldLook = preload("res://scripts/visual/world_look.gd")
@@ -29,67 +30,68 @@ const WALL_T: float = 1.2
 const HEDGE_H: float = 3.15
 const FENCE_H: float = 0.9
 
-## Daftar lantai utama [x0, x1, z0, z1] yang saling bersambung mulus — sumber tunggal generator dinding otomatis!
+## Daftar lantai utama [x0, x1, z0, z1] bersambung mulus — sumber tunggal generator dinding otomatis!
 const FLOORS: Array = [
-	[-2.6, 2.6, -21.0, 8.4],      # F0: Babak 1 Lorong Kebun Sayur & Rak Pot
-	[2.6, 25.0, -21.0, -16.0],    # F1: Babak 2 Kebun Buah Pendendam
+	[-2.6, 2.6, -21.0, 8.4],      # F0: Babak 1 Lorong Kebun Sayur & Batu Terasering
+	[2.6, 25.0, -21.0, -16.0],    # F1: Babak 2 Kebun Buah Pendendam & Chomper
 	[20.0, 25.0, -45.0, -21.0],   # F2: Babak 3 Lorong Rumah Kaca & Pohon Tumbang
-	[25.0, 28.8, -33.6, -26.4],   # F2_GH: Ruang Rumah Kaca (Greenhouse) melebar ke timur
+	[25.0, 28.8, -33.6, -26.4],   # F2_GH: Ruang Rumah Kaca (Greenhouse)
 	[12.0, 29.0, -61.0, -45.0],   # F3: Babak 4 Plaza Air Mancur & Kolam Koi Timur
-	[-9.6, 12.0, -64.0, -51.0],   # F4: Babak 5 Danau Teratai & Pantai Barat
+	[-9.6, 12.0, -64.0, -51.0],   # F4: Babak 5 Danau Teratai, Dermaga & Pergola Bunga
 	[-9.6, 3.0, -70.0, -64.0],    # F5: Belokan jeda menuju Babak 6
-	[-3.4, 3.4, -106.0, -70.0],   # F6: Babak 6 Teras Beringin Tua & Gazebo Taman
+	[-3.4, 3.4, -106.0, -70.0],   # F6: Babak 6 Teras Beringin Purba & Gazebo Taman
 	[-7.5, 7.5, -114.5, -106.0],  # F6_PORCH: Teras tangga GiantMansionFacade
 ]
 
-## Halaman saku dangkal berpagar kayu 0.9 m (climbable E) [x0, x1, z0, z1, axis, fence_coord, opt gap_center, opt gap_w]
+## Semua halaman saku WAJIB pakai pagar kayu berbilah & bukaan pintu masuk lebar 1.2 m!
+## Format: [x0, x1, z0, z1, axis, fence_coord, gap_center, gap_width]
 const POCKETS: Array = [
-	[-6.6, -2.6, -4.6, -0.2, "x", -2.6, -2.2, 1.0],     # Pocket 0: Babak 1 kebun pot
-	[11.0, 14.8, -16.0, -13.0, "z", -16.0],              # Pocket 1: Babak 2 ceruk intip kebun buah
-	[16.6, 20.0, -34.2, -30.2, "x", 20.0],               # Pocket 2: Babak 3 sudut saku kebun
-	[-14.0, -9.6, -60.4, -54.6, "x", -9.6, -57.5, 1.0],  # Pocket 3: Babak 5 sudut istirahat tukang kebun
+	[-6.6, -2.6, -4.6, -0.2, "x", -2.6, -2.4, 1.25],     # Pocket 0: Babak 1 kebun pot
+	[11.0, 14.8, -16.0, -13.0, "z", -16.0, 12.9, 1.25],  # Pocket 1: Babak 2 ceruk intip kebun buah
+	[16.6, 20.0, -34.2, -30.2, "x", 20.0, -32.2, 1.25],  # Pocket 2: Babak 3 taman ayunan & bunga
+	[-14.0, -9.6, -60.4, -54.6, "x", -9.6, -57.5, 1.3],  # Pocket 3: Babak 5 sudut tukang kebun
 ]
 
-## Ujung terbuka khusus (gerbang masuk selatan & fasad mansion utara) agar tidak ditutup pagar semak
 const OPEN_ENDS: Array = [
 	[-3.0, 3.0, 8.4, 10.6],
 	[-8.0, 8.0, -118.0, -114.5],
 ]
 
-## 10 Ikan (FishPickup) tersebar di saku buntu, jalur panjat Stray, tepi kolam, daun teratai, dan karpet mansion
+## 10 Ikan (FishPickup)
 const FISH_SPOTS: Array[Vector3] = [
 	Vector3(-5.0, 0.45, -2.4),     # 0: Saku buntu Babak 1
-	Vector3(1.92, 1.85, -11.0),    # 1: Atas rak pot panjat ala Stray (Babak 1)
-	Vector3(18.6, 0.45, -17.3),    # 2: Risiko dekat Semak Rahang (squeaky, Babak 2)
-	Vector3(18.2, 0.45, -32.2),    # 3: Saku buntu kebun (Babak 3)
-	Vector3(26.8, 1.55, -30.0),    # 4: Atas meja bibit Rumah Kaca (panjat E, Babak 3)
+	Vector3(1.85, 1.62, -11.0),    # 1: Atas terasering batu & kayu lumut (Babak 1)
+	Vector3(18.6, 0.45, -17.3),    # 2: Risiko di seberang Chomper (squeaky, Babak 2)
+	Vector3(18.2, 0.45, -32.2),    # 3: Sudut taman ayunan & bunga (Babak 3)
+	Vector3(26.75, 1.42, -30.7),   # 4: Atas meja bibit berkaki Rumah Kaca (Babak 3)
 	Vector3(24.6, 0.45, -56.8),    # 5: Risiko tepi Kolam Koi Timur (Babak 4)
 	Vector3(15.8, 0.45, -52.8),    # 6: Belakang Air Mancur (Babak 4)
 	Vector3(1.6, 0.72, -54.2),     # 7: Risiko di daun teratai samping Jembatan Putri Malu (Babak 5)
-	Vector3(-12.2, 0.45, -57.5),   # 8: Saku buntu tukang kebun (Babak 5)
-	Vector3(0.0, 0.65, -108.2),    # 9: Umpan troll di karpet depan Pintu Mansion (squeaky, Babak 6)
+	Vector3(-12.2, 0.45, -57.5),   # 8: Sudut tukang kebun (Babak 5)
+	Vector3(0.0, 0.65, -108.4),    # 9: Umpan troll di karpet depan Pintu Mansion (squeaky, Babak 6)
 ]
 const SQUEAKY_FISH: Array[int] = [2, 9]
 
-## Papan kayu babak (teks 2 baris, gaya Zona 1)
+## Papan kayu babak — SEMUA bertiang ke tanah (y=0) atau menempel pagar, 100% menghadap datangnya kucing!
+## Format: [pos, rot_y_deg, text, with_posts]
 const ACT_BOARDS: Array = [
-	[Vector3(-2.52, 1.4, 3.2), 90.0, "Dilarang gali pot.\nTimunnya baru panen."],
-	[Vector3(5.6, 1.4, -20.92), 0.0, "Awas duren jatuh.\nBukan gratis, Pus."],
-	[Vector3(20.08, 1.4, -25.4), 90.0, "Rumah kaca adem.\nCoba panjat meja bibit."],
-	[Vector3(24.92, 1.4, -47.8), -90.0, "Patung anjingnya cuma hiasan.\nCoba ngeong ke pipa."],
-	[Vector3(12.2, 1.4, -53.2), -90.0, "Jembatannya pemalu.\nAirnya dingin, lho."],
-	[Vector3(3.32, 1.4, -72.8), -90.0, "Beringinnya ramah.\nNeduh & ngeong di gazebo."],
+	[Vector3(-2.52, 1.38, 3.2), 90.0, "Dilarang gali pot.\nTimunnya baru panen.", false],
+	[Vector3(5.6, 1.38, -20.92), 0.0, "Awas duren jatuh.\nBukan gratis, Pus.", false],
+	[Vector3(20.08, 1.38, -25.4), 90.0, "Pipa rumah kaca bocor!\nPanjat meja bibit (E) biar kering.", false],
+	[Vector3(19.1, 1.32, -46.35), 22.0, "Patung anjingnya cuma hiasan.\nCoba ngeong ke pipa.", true],
+	[Vector3(11.3, 1.32, -53.2), 90.0, "Jembatannya pemalu.\nAirnya dingin, lho.", true],
+	[Vector3(3.32, 1.38, -72.8), -90.0, "Akar Beringinnya aktif.\nNeduh & ngeong di gazebo.", false],
 ]
 
-## Plang kecil sudut/saku buntu
+## Plang kecil sudut/saku buntu — bertiang kokoh ke tanah atau menempel rapat di pagar, tidak menghadap tembok!
 const CORNER_SIGNS: Array = [
-	[Vector3(-6.52, 1.5, -2.4), 90.0, "DILARANG INJAK RUMPUT\n(Khusus Kucing)"],
-	[Vector3(12.9, 1.48, -13.08), 180.0, "SUDUT INTIP\nAmati ketapel apel."],
-	[Vector3(18.6, 1.48, -20.92), 0.0, "SEMAK HIAS\nJangan Disentuh, Lapar."],
-	[Vector3(28.52, 1.55, -30.0), -90.0, "MEJA BIBIT\nPanjat (E) biar aman."],
-	[Vector3(27.0, 1.5, -46.0), 0.0, "KOLAM KOI\nBukan Tempat Mandi"],
-	[Vector3(-13.92, 1.5, -57.5), 90.0, "BANGKU TUKANG KEBUN\nNapas dulu, Pus."],
-	[Vector3(2.65, 1.78, -108.9), 0.0, "SELAMAT DATANG\nLap kaki dulu, Pus."],
+	[Vector3(-6.52, 1.48, -2.4), 90.0, "DILARANG INJAK RUMPUT\n(Khusus Kucing)", false],
+	[Vector3(12.9, 1.48, -13.08), 180.0, "SUDUT INTIP\nAmati ketapel apel.", false],
+	[Vector3(18.6, 1.48, -20.92), 0.0, "CHOMPER HIAS\nAwas, Lapar!", false],
+	[Vector3(28.52, 1.52, -30.0), -90.0, "MEJA BIBIT AMAN\nLompat antar meja (E)!", false],
+	[Vector3(24.75, 1.24, -52.2), -90.0, "KOLAM KOI\nBukan Tempat Mandi", true],
+	[Vector3(-13.92, 1.48, -57.5), 90.0, "BANGKU TUKANG KEBUN\nNapas dulu, Pus.", false],
+	[Vector3(2.65, 1.72, -108.9), 0.0, "SELAMAT DATANG\nLap kaki dulu, Pus.", true],
 ]
 
 var _zone_completed: bool = false
@@ -99,6 +101,12 @@ var _water_killer_proxy: Node3D
 var _water_rects: Array = []
 var _extra_floor_rects: Array = []
 var _wind_chime: Node3D
+var _door_left_pivot: Node3D
+var _door_right_pivot: Node3D
+var _door_hall_light: OmniLight3D
+var _swing_pivot: Node3D
+var _swing_center: Vector3 = Vector3.ZERO
+var _swing_t: float = 0.0
 
 @onready var directional_light: DirectionalLight3D = $DirectionalLight3D
 @onready var grass_mesh: MeshInstance3D = $GroundBody/GrassMesh
@@ -106,7 +114,7 @@ var _wind_chime: Node3D
 @onready var porch_mesh: MeshInstance3D = $GiantMansionFacade/PorchDeck/MeshInstance3D
 @onready var step1_mesh: MeshInstance3D = $GiantMansionFacade/PorchStep1/MeshInstance3D
 @onready var step2_mesh: MeshInstance3D = $GiantMansionFacade/PorchStep2/MeshInstance3D
-@onready var door_mesh: MeshInstance3D = $GiantMansionFacade/GiantFrontDoor
+@onready var door_holder: Node3D = $GiantMansionFacade/GiantFrontDoor
 @onready var player_cat: CharacterBody3D = $PlayerCat
 @onready var spawn_point: Marker3D = $SpawnPoint
 @onready var zone_exit: Area3D = $GiantMansionFacade/ZoneExit
@@ -141,7 +149,6 @@ class WindChimePost:
 		var bird := TrapMesh.mat("chime_bird", Color(0.86, 0.84, 0.78), 0.55)
 		TrapMesh.cyl(self, Vector3(0, 1.05, 0), 0.06, 0.08, 2.1, wood, Vector3.ZERO, 8)
 		TrapMesh.box(self, Vector3(-0.25, 2.02, 0), Vector3(0.65, 0.08, 0.08), wood)
-		# Patung burung kecil di puncak tiang
 		TrapMesh.sphere(self, Vector3(0, 2.2, 0), 0.14, bird, Vector3(1.1, 0.9, 1.35), 10)
 		TrapMesh.cyl(self, Vector3(0, 2.22, 0.18), 0.01, 0.04, 0.12, brass, Vector3(PI * 0.5, 0, 0), 6)
 		_tubes = TrapMesh.pivot(self, Vector3(-0.42, 1.98, 0), "ChimeTubes")
@@ -154,7 +161,7 @@ class WindChimePost:
 		if _cooldown > 0.0:
 			_cooldown = maxf(0.0, _cooldown - delta)
 		if _tubes != null:
-			_tubes.rotation.z = sin(Time.get_ticks_msec() * 0.003) * (0.18 if _cooldown > 2.0 else 0.04)
+			_tubes.rotation.z = sin(Time.get_ticks_msec() * 0.003) * (0.2 if _cooldown > 2.2 else 0.04)
 
 	func hear_meow(origin: Vector3) -> bool:
 		if _frozen or _cooldown > 0.0:
@@ -163,9 +170,9 @@ class WindChimePost:
 			return false
 		_cooldown = 4.5
 		AudioManager.play_at(global_position + Vector3(0, 1.8, 0), "checkpoint", -2.0, 1.45)
-		TrapRhythm.float_text(self, Vector3(0, 2.45, 0), "*Ting-ting!* Beringin melongo!", Color(1.0, 0.94, 0.55), 1.8)
+		TrapRhythm.float_text(self, Vector3(0, 2.45, 0), "*Ting-ting!* Beringin tenang!", Color(1.0, 0.94, 0.55), 1.9)
 		if is_instance_valid(banyan_target) and banyan_target.has_method("stun_by_chime"):
-			banyan_target.call("stun_by_chime", 1.65)
+			banyan_target.call("stun_by_chime", 2.5)
 		return true
 
 	func freeze_trap() -> void:
@@ -187,7 +194,6 @@ func _ready() -> void:
 	porch_mesh.material_override = stone_mat
 	step1_mesh.material_override = stone_mat
 	step2_mesh.material_override = stone_mat
-	door_mesh.material_override = LevelPropKit.get_wood_plank_material(Color(0.47, 0.28, 0.15))
 
 	_water_killer_proxy = WaterHazardProxy.new()
 	_water_killer_proxy.name = "FatalWaterProxy"
@@ -230,12 +236,9 @@ func _ready() -> void:
 
 
 # ================================================================ CHECKPOINT REMAP & VALIDASI
-## Memastikan save lama (misalnya koordinat z2_cp2 versi sebelumnya) selalu dipetakan ke posisi node
-## checkpoint terbaru & valid di dalam koridor FLOORS (tidak akan pernah spawn di lapangan luar map!).
 func _remap_saved_checkpoint() -> void:
 	var saved := GameManager.current_checkpoint_pos
 	var matched_id: String = ""
-	# 1. Cek apakah koordinat tersimpan cocok dengan salah satu entri unlocked_checkpoints di save lama
 	for e in GameManager.unlocked_checkpoints:
 		if str(e.get("scene_path", "")) != "res://scenes/zone_2_garden.tscn":
 			continue
@@ -243,7 +246,6 @@ func _remap_saved_checkpoint() -> void:
 		if Vector2(saved.x - ep.x, saved.z - ep.z).length() < 1.5:
 			matched_id = str(e.get("id", ""))
 			break
-	# 2. Perbarui semua koordinat entri Zone 2 di unlocked_checkpoints sesuai posisi node terbaru
 	var cp_by_id: Dictionary = {}
 	for n in $Checkpoints.get_children():
 		var c := n as Node3D
@@ -255,11 +257,9 @@ func _remap_saved_checkpoint() -> void:
 			if str(e.get("id", "")) == cid:
 				e["position"] = c.global_position
 				e["label"] = str(c.get("checkpoint_label"))
-	# 3. Jika matched_id ada di scene baru, langsung pakai posisi terbarunya
 	if matched_id != "" and cp_by_id.has(matched_id):
 		GameManager.current_checkpoint_pos = cp_by_id[matched_id]
 		return
-	# 4. Validasi akhir: jika koordinat tersimpan berada di luar FLOORS atau di atas air fatal -> fallback aman!
 	if not _point_in_walkable(saved):
 		var best_pos := spawn_point.global_position
 		var best_d := INF
@@ -306,7 +306,7 @@ func _update_deaths_label(new_deaths: int) -> void:
 	deaths_label.text = "Deaths: %d" % new_deaths
 
 
-# ================================================================ GENERATOR DINDING OTOMATIS (ANTI-BUNTU)
+# ================================================================ GENERATOR DINDING OTOMATIS & PAGAR BERBILAH BERPINTU
 static func _walk_rects() -> Array:
 	var out: Array = []
 	for f in FLOORS:
@@ -316,7 +316,6 @@ static func _walk_rects() -> Array:
 	return out
 
 
-## Kurangi persegi panjang `a` dengan `b` -> 0..4 sisa persegi panjang tanpa tumpang-tindih (pola Zone 1)
 static func _rect_sub(a: Array, b: Array) -> Array:
 	var ax0: float = a[0]
 	var ax1: float = a[1]
@@ -376,13 +375,13 @@ func _build_auto_walls_and_pockets() -> void:
 		var sx: float = float(w[1]) - float(w[0])
 		var sz: float = float(w[3]) - float(w[2])
 		LevelPropKit.add_hedge(level_props, Vector3(wx, HEDGE_H * 0.5, wz), Vector3(sx, HEDGE_H, sz))
-		# Plin batu tipis di kaki pagar semak agar tampak kokoh & menapak
 		LevelPropKit.add_box_mat(level_props, Vector3(wx, 0.14, wz), Vector3(sx + 0.06, 0.28, sz + 0.06), stone_trim, false, 0.0, false)
 
-	# Bangun pagar kayu 0.9 m (climbable E) di depan 4 halaman saku buntu
-	var wood := LevelPropKit.get_wood_plank_material(Color(0.66, 0.46, 0.28))
-	var wood_dark := LevelPropKit.get_wood_plank_material(Color(0.45, 0.29, 0.16))
+	# Bangun pagar kayu BERBILAH/BERCELAH dengan bukaan pintu 1.25 m + batu pijakan di semua halaman saku!
+	var wood := LevelPropKit.get_wood_plank_material(Color(0.64, 0.44, 0.25))
+	var wood_dark := LevelPropKit.get_wood_plank_material(Color(0.42, 0.27, 0.14))
 	var paving := LevelPropKit.get_paving_material()
+	var step_stone := LevelPropKit.get_stone_material(false)
 	for pk in POCKETS:
 		var x0: float = float(pk[0])
 		var x1: float = float(pk[1])
@@ -393,26 +392,62 @@ func _build_auto_walls_and_pockets() -> void:
 
 		var along_z: bool = str(pk[4]) == "x"
 		var fc: float = float(pk[5])
+		var gap_c: float = float(pk[6])
+		var gap_w: float = float(pk[7])
 		var a0: float = z0 if along_z else x0
 		var a1: float = z1 if along_z else x1
-		var segs: Array = [[a0, a1]]
-		if pk.size() > 7:
-			var g0: float = float(pk[6]) - float(pk[7]) * 0.5
-			var g1: float = float(pk[6]) + float(pk[7]) * 0.5
-			segs = [[a0, g0], [g1, a1]]
-		for seg in segs:
+		var g0: float = gap_c - gap_w * 0.5
+		var g1: float = gap_c + gap_w * 0.5
+
+		# Batu pijakan ambang pintu masuk agar celah masuk langsung terbaca
+		var door_pos := Vector3(fc, 0.018, gap_c) if along_z else Vector3(gap_c, 0.018, fc)
+		var door_sz := Vector3(0.95, 0.03, gap_w * 0.88) if along_z else Vector3(gap_w * 0.88, 0.03, 0.95)
+		_add_vis_box(door_pos, door_sz, step_stone)
+
+		for seg in [[a0, g0], [g1, a1]]:
 			var s0: float = float(seg[0])
 			var s1: float = float(seg[1])
 			var sl: float = s1 - s0
-			if sl < 0.2:
+			if sl < 0.25:
 				continue
-			var mid: float = (s0 + s1) * 0.5
-			var pos := Vector3(fc, FENCE_H * 0.5, mid) if along_z else Vector3(mid, FENCE_H * 0.5, fc)
-			var size := Vector3(0.14, FENCE_H, sl) if along_z else Vector3(sl, FENCE_H, 0.14)
-			var fb := _add_climbable_box(pos, size, wood)
-			# Palang atas & bilah pagar kayu
-			var top_sz := Vector3(0.18, 0.07, sl + 0.06) if along_z else Vector3(sl + 0.06, 0.07, 0.18)
-			_add_vis_box(Vector3(0, FENCE_H * 0.5 - 0.02, 0), top_sz, wood_dark, fb)
+			_add_slatted_wood_fence(fc, s0, s1, along_z, wood, wood_dark)
+
+
+## Pagar kayu berbilah/bercelah ala pagar tepi danau taman (tiang vertikal + 2 palang + bilah renggang, climbable E!)
+func _add_slatted_wood_fence(fc: float, s0: float, s1: float, along_z: bool, wood: Material, wood_dark: Material) -> void:
+	var sl: float = s1 - s0
+	var mid: float = (s0 + s1) * 0.5
+	var pos := Vector3(fc, FENCE_H * 0.5, mid) if along_z else Vector3(mid, FENCE_H * 0.5, fc)
+	var col_sz := Vector3(0.14, FENCE_H, sl) if along_z else Vector3(sl, FENCE_H, 0.14)
+
+	# Collider tipis climbable E tanpa mesh kotak padat!
+	var sb := StaticBody3D.new()
+	sb.add_to_group("climbable")
+	sb.position = pos
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = col_sz
+	cs.shape = sh
+	sb.add_child(cs)
+	level_props.add_child(sb)
+
+	# 2 palang horizontal (atas & bawah)
+	for ry in [-0.22, 0.28]:
+		var rsz := Vector3(0.06, 0.08, sl) if along_z else Vector3(sl, 0.08, 0.06)
+		TrapMesh.box(sb, Vector3(0, float(ry), 0), rsz, wood_dark)
+	# Tiang utama di kedua ujung + tengah
+	var post_count: int = maxi(2, int(ceil(sl / 1.15)) + 1)
+	for i in range(post_count):
+		var o: float = lerpf(-sl * 0.5 + 0.07, sl * 0.5 - 0.07, float(i) / float(post_count - 1))
+		var pp := Vector3(0, 0.02, o) if along_z else Vector3(o, 0.02, 0)
+		TrapMesh.box(sb, pp, Vector3(0.11, FENCE_H + 0.06, 0.11), wood_dark)
+	# Bilah pagar vertikal renggang (estetik, tidak tertutup seperti tembok!)
+	var picket_n: int = maxi(2, int(floor(sl / 0.26)))
+	for i in range(picket_n):
+		var o: float = lerpf(-sl * 0.5 + 0.16, sl * 0.5 - 0.16, (float(i) + 0.5) / float(picket_n))
+		var pp := Vector3(0.03, -0.02, o) if along_z else Vector3(o, -0.02, 0.03)
+		var psz := Vector3(0.03, FENCE_H - 0.06, 0.11) if along_z else Vector3(0.11, FENCE_H - 0.06, 0.03)
+		TrapMesh.box(sb, pp, psz, wood)
 
 
 # ================================================================ JALAN BATU & AIR FATAL
@@ -420,7 +455,6 @@ func _build_paths_and_water() -> void:
 	var stone_dark := LevelPropKit.get_stone_material(true)
 	var stone_light := LevelPropKit.get_stone_material(false)
 
-	# Jalur batu pijakan organik sepanjang 6 babak
 	LevelPropKit.add_cobble_path_batch(level_props, [
 		# Babak 1
 		Vector3(0, 0.02, 5.2), Vector3(0, 0.02, 2.2), Vector3(0, 0.02, -0.8), Vector3(0, 0.02, -3.8),
@@ -429,22 +463,26 @@ func _build_paths_and_water() -> void:
 		# Babak 2
 		Vector3(3.2, 0.02, -18.5), Vector3(6.4, 0.02, -18.5), Vector3(9.8, 0.02, -18.5), Vector3(13.2, 0.02, -18.5),
 		Vector3(16.6, 0.02, -18.5), Vector3(20.0, 0.02, -18.5), Vector3(22.5, 0.02, -19.2),
-		# Babak 3 (Rumah Kaca & Pohon Tumbang)
+		# Babak 3
 		Vector3(22.5, 0.02, -22.8), Vector3(22.5, 0.02, -26.2), Vector3(22.5, 0.02, -29.8), Vector3(22.5, 0.02, -33.4),
 		Vector3(22.5, 0.02, -37.2), Vector3(22.5, 0.02, -41.0), Vector3(22.5, 0.02, -44.8),
-		# Babak 4 (Plaza Air Mancur)
+		# Babak 4
 		Vector3(22.5, 0.02, -47.8), Vector3(22.8, 0.02, -51.6), Vector3(22.8, 0.02, -55.4),
 		Vector3(20.4, 0.02, -58.2), Vector3(16.6, 0.02, -58.2), Vector3(13.0, 0.02, -57.5),
-		# Babak 5 (Pantai Barat -> Belokan Babak 6)
+		# Babak 5
 		Vector3(-8.2, 0.02, -57.5), Vector3(-8.2, 0.02, -61.5), Vector3(-7.4, 0.02, -66.0),
 		Vector3(-3.8, 0.02, -67.2), Vector3(0.0, 0.02, -67.2),
-		# Babak 6 (Teras Beringin Tua -> Mansion)
+		# Babak 6
 		Vector3(0, 0.02, -71.5), Vector3(0, 0.02, -75.5), Vector3(0, 0.02, -79.5), Vector3(0, 0.02, -83.5),
 		Vector3(0, 0.02, -91.8), Vector3(0, 0.02, -96.0), Vector3(0, 0.02, -100.2), Vector3(0, 0.02, -104.2),
 	], 1.38)
 
-	# 1. Palung Air Koi kecil di Babak 1 (dekat Timun Kaget non-fatal!)
+	# 1. Palung Air Koi Babak 1
 	_add_fatal_water(Vector3(-1.65, 0.0, -5.4), Vector2(1.4, 2.8), false)
+
+	# 1b. Genangan Pipa Irigasi Bocor di depan & tengah lantai Rumah Kaca (Babak 3 -> WAJIB panjat 4 meja bibit!)
+	_add_fatal_water(Vector3(24.3, 0.0, -29.75), Vector2(8.4, 3.2), false)
+	_add_leaking_pipe_prop(Vector3(20.12, 0.0, -29.75))
 
 	# 2. Plaza Air Mancur & Kolam Koi Timur (Babak 4)
 	LevelPropKit.add_cylinder_mat(level_props, Vector3(19.5, 0.015, -53.2), 4.3, 4.4, 0.05, stone_dark, false)
@@ -452,14 +490,13 @@ func _build_paths_and_water() -> void:
 	_add_fatal_water(Vector3(19.5, 0.0, -53.2), Vector2(3.6, 3.6), true)
 	_add_fatal_water(Vector3(26.8, 0.0, -53.2), Vector2(3.4, 10.6), false)
 
-	# 3. Danau Teratai Babak 5 (x: -6.8..10.0, z: -63.4..-51.6)
+	# 3. Danau Teratai Babak 5
 	_add_fatal_water(Vector3(1.6, 0.0, -57.5), Vector2(16.8, 11.8), false)
 
-	# Tanjakan batu landai di kedua bibir pantai danau (0.0 -> deck_y 0.30)
 	_add_ramp(Vector3(10.45, 0.15, -57.5), Vector3(1.15, 0.3, 2.5), deg_to_rad(-15.0), stone_light)
 	_add_ramp(Vector3(-7.25, 0.15, -57.5), Vector3(1.15, 0.3, 2.5), deg_to_rad(15.0), stone_light)
 
-	# Pulau Batu Tengah (titik istirahat stamina Sprint di tengah danau!)
+	# Pulau Batu Tengah
 	var island := StaticBody3D.new()
 	island.position = Vector3(1.6, 0.15, -57.5)
 	var ics := CollisionShape3D.new()
@@ -473,7 +510,7 @@ func _build_paths_and_water() -> void:
 	var isl_bench := LevelPropKit.add_bench(level_props, Vector3(1.6, 0.32, -58.65), 0.0)
 	isl_bench.add_to_group("climbable")
 
-	# Daun Teratai risiko di samping jembatan (tempat Fish #7) + daun teratai hias di permukaan danau
+	# Daun Teratai solid tempat Fish #7 + daun teratai hias & bunga teratai
 	var pad_mat := LevelPropKit.get_pine_foliage_material(true)
 	var lily := StaticBody3D.new()
 	lily.position = Vector3(1.6, 0.22, -54.2)
@@ -494,7 +531,6 @@ func _build_paths_and_water() -> void:
 		LevelPropKit.add_cylinder_mat(level_props, lp, 0.55, 0.52, 0.04, pad_mat, false)
 		TrapMesh.sphere(level_props, lp + Vector3(0.08, 0.08, 0.0), 0.11, lotus_mat, Vector3(1.2, 0.7, 1.2), 8)
 
-	# Batu alam NatureKit di sudut-sudut tepi danau & kolam koi (visual saja)
 	for rp in [
 		Vector3(-6.8, 0.0, -51.8), Vector3(9.8, 0.0, -51.9), Vector3(-6.8, 0.0, -63.1),
 		Vector3(9.8, 0.0, -63.0), Vector3(25.1, 0.0, -48.0), Vector3(25.1, 0.0, -58.4),
@@ -523,7 +559,6 @@ func _add_ramp(pos: Vector3, size: Vector3, rot_z: float, mat: Material) -> void
 
 
 func _add_fatal_water(pos: Vector3, size: Vector2, round_shape: bool) -> void:
-	# Warna asli shaders/realistic_water.gdshader (serasi dengan langit sore WorldLook!)
 	var water_mat := ShaderMaterial.new()
 	water_mat.shader = load("res://shaders/realistic_water.gdshader")
 	var stone_dark := LevelPropKit.get_stone_material(true)
@@ -582,9 +617,8 @@ func _on_water_entered(body: Node3D) -> void:
 	body.call("hit_by_trap", Vector3.DOWN)
 
 
-# ================================================================ RUMAH KACA (BABAK 3) & GAZEBO (BABAK 6)
+# ================================================================ RUMAH KACA (MEJA BERKAKI!) & GAZEBO
 func _build_greenhouse_and_gazebo() -> void:
-	# --- Mini Greenhouse di F2_GH (x: 25.0..28.8, z: -33.6..-26.4) ---
 	var gh := Node3D.new()
 	gh.name = "MiniGreenhouse"
 	gh.position = Vector3(26.8, 0.0, -30.0)
@@ -593,9 +627,10 @@ func _build_greenhouse_and_gazebo() -> void:
 	var paving := LevelPropKit.get_paving_material()
 	var frame := LevelPropKit.get_wood_plank_material(Color(0.84, 0.82, 0.76))
 	var wood := LevelPropKit.get_wood_plank_material(Color(0.56, 0.38, 0.22))
+	var wood_dark := LevelPropKit.get_wood_plank_material(Color(0.38, 0.24, 0.13))
 	var glass := StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.albedo_color = Color(0.86, 0.95, 0.96, 0.28)
+	glass.albedo_color = Color(0.86, 0.95, 0.96, 0.26)
 	glass.roughness = 0.08
 	glass.metallic = 0.15
 	glass.emission_enabled = true
@@ -605,14 +640,13 @@ func _build_greenhouse_and_gazebo() -> void:
 	_add_vis_box(Vector3(0, 0.015, 0), Vector3(4.0, 0.03, 7.2), paving, gh)
 	_extra_floor_rects.append(Rect2(Vector2(24.6, -33.8), Vector2(4.4, 7.6)))
 
-	# Tiang & rangka atap kaca tinggi (y = 3.5 agar kamera Stray lega!)
 	for gx in [-1.75, 1.75]:
 		for gz in [-3.4, 0.0, 3.4]:
 			LevelPropKit.add_box_mat(gh, Vector3(float(gx), 1.8, float(gz)), Vector3(0.14, 3.6, 0.14), frame, false)
 	for gz in [-3.4, 0.0, 3.4]:
 		LevelPropKit.add_box_mat(gh, Vector3(0.0, 3.6, float(gz)), Vector3(3.7, 0.12, 0.14), frame, false)
 	LevelPropKit.add_box_mat(gh, Vector3(0.0, 3.66, 0.0), Vector3(3.7, 0.06, 7.0), glass, false, 0.0, false)
-	LevelPropKit.add_box_mat(gh, Vector3(1.78, 1.9, 0.0), Vector3(0.06, 3.4, 6.8), glass, false, 0.0, false)
+	LevelPropKit.add_box_mat(gh, Vector3(1.82, 1.9, 0.0), Vector3(0.06, 3.4, 6.8), glass, false, 0.0, false)
 	var gh_lamp := OmniLight3D.new()
 	gh_lamp.position = Vector3(0.0, 2.9, 0.0)
 	gh_lamp.light_color = Color(1.0, 0.86, 0.58)
@@ -621,14 +655,11 @@ func _build_greenhouse_and_gazebo() -> void:
 	gh_lamp.shadow_enabled = false
 	gh.add_child(gh_lamp)
 
-	# 3 Meja bibit bertingkat (climbable E ala Stray! Fish #4 di meja tengah atas)
-	var clay := TrapMesh.mat("gh_clay", Color(0.72, 0.34, 0.19), 0.78)
-	var t_lo1 := _add_climbable_box(Vector3(26.8, 0.34, -27.4), Vector3(1.8, 0.68, 1.5), wood)
-	var t_mid := _add_climbable_box(Vector3(26.8, 0.62, -30.0), Vector3(1.85, 1.24, 1.9), wood)
-	var t_lo2 := _add_climbable_box(Vector3(26.8, 0.38, -32.4), Vector3(1.8, 0.76, 1.5), wood)
-	for tb in [t_lo1, t_mid, t_lo2]:
-		TrapMesh.cyl(tb, Vector3(0.55, 0.45, 0.35), 0.12, 0.09, 0.2, clay, Vector3.ZERO, 8)
-		TrapMesh.sphere(tb, Vector3(0.55, 0.6, 0.35), 0.14, DecorTree._leaf_mat(0), Vector3.ONE, 8)
+	# 4 Meja bibit kayu berkaki 4 berantai (climbable E) — JALUR AMAN di atas genangan pipa bocor Rumah Kaca!
+	_add_potting_table(Vector3(26.75, 0.0, -27.15), Vector3(2.2, 0.54, 1.45), wood, wood_dark)
+	_add_potting_table(Vector3(26.75, 0.0, -28.95), Vector3(2.2, 0.88, 1.55), wood, wood_dark)
+	_add_potting_table(Vector3(26.75, 0.0, -30.7), Vector3(2.2, 1.06, 1.55), wood, wood_dark)
+	_add_potting_table(Vector3(26.75, 0.0, -32.5), Vector3(2.2, 0.56, 1.45), wood, wood_dark)
 
 	# --- Gazebo Taman (Babak 6 di z = -87.5, pos neduh & CP6!) ---
 	var g := Node3D.new()
@@ -664,63 +695,117 @@ func _build_greenhouse_and_gazebo() -> void:
 	gz_bench.add_to_group("climbable")
 
 
-# ================================================================ STRAY CLIMBABLES & CERITA LINGKUNGAN
+func _add_potting_table(pos: Vector3, sz: Vector3, wood: Material, wood_dark: Material) -> void:
+	var clay := TrapMesh.mat("gh_clay", Color(0.74, 0.35, 0.19), 0.78)
+	var sb := StaticBody3D.new()
+	sb.add_to_group("climbable")
+	sb.position = pos
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = sz
+	cs.shape = sh
+	cs.position = Vector3(0, sz.y * 0.5, 0)
+	sb.add_child(cs)
+	# Daun meja tipis + rak bawah + 4 kaki kayu ramping
+	TrapMesh.box(sb, Vector3(0, sz.y - 0.05, 0), Vector3(sz.x, 0.1, sz.z), wood)
+	TrapMesh.box(sb, Vector3(0, sz.y * 0.34, 0), Vector3(sz.x - 0.16, 0.06, sz.z - 0.16), wood_dark)
+	for lx in [-sz.x * 0.44, sz.x * 0.44]:
+		for lz in [-sz.z * 0.44, sz.z * 0.44]:
+			TrapMesh.box(sb, Vector3(float(lx), (sz.y - 0.05) * 0.5, float(lz)), Vector3(0.1, sz.y - 0.05, 0.1), wood_dark)
+	# Pot bibit mungil berdaun organik NatureKit di sudut meja
+	TrapMesh.cyl(sb, Vector3(sz.x * 0.34, sz.y + 0.1, sz.z * 0.28), 0.12, 0.09, 0.2, clay, Vector3.ZERO, 8)
+	var ph: float = maxf(NatureKit.mesh_height("quat_Plant_1"), 0.2)
+	var seedling := NatureKit.make_model("quat_Plant_1", 0.26 / ph, pos.z, false)
+	seedling.position = Vector3(sz.x * 0.34, sz.y + 0.19, sz.z * 0.28)
+	sb.add_child(seedling)
+	level_props.add_child(sb)
+
+
+func _add_leaking_pipe_prop(pos: Vector3) -> void:
+	var pipe_n := Node3D.new()
+	pipe_n.name = "LeakingIrrigationPipe"
+	pipe_n.position = pos
+	level_props.add_child(pipe_n)
+	var copper := TrapMesh.mat("leak_copper", Color(0.68, 0.42, 0.24), 0.32, 0.78)
+	var flange := TrapMesh.mat("leak_flange", Color(0.32, 0.34, 0.36), 0.42, 0.72)
+	var water_jet := StandardMaterial3D.new()
+	water_jet.albedo_color = Color(0.55, 0.84, 0.96, 0.78)
+	water_jet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water_jet.roughness = 0.08
+	water_jet.metallic = 0.1
+	# Pipa tembaga keluar dari pagar barat + katup patah + pancaran air jatuh ke genangan
+	TrapMesh.cyl(pipe_n, Vector3(0.28, 0.76, 0.0), 0.09, 0.09, 0.65, copper, Vector3(0.0, 0.0, PI * 0.5), 10)
+	TrapMesh.cyl(pipe_n, Vector3(0.55, 0.76, 0.0), 0.12, 0.12, 0.08, flange, Vector3(0.0, 0.0, PI * 0.5), 10)
+	TrapMesh.cyl(pipe_n, Vector3(0.95, 0.46, 0.0), 0.06, 0.12, 0.95, water_jet, Vector3(0.0, 0.0, -0.78), 8)
+	var splash := CPUParticles3D.new()
+	splash.position = Vector3(1.22, 0.12, 0.0)
+	splash.amount = 14
+	splash.lifetime = 0.48
+	var sm := SphereMesh.new()
+	sm.radius = 0.055
+	sm.height = 0.11
+	sm.material = water_jet
+	splash.mesh = sm
+	splash.direction = Vector3(0.35, 1.0, 0.0)
+	splash.spread = 52.0
+	splash.initial_velocity_min = 1.4
+	splash.initial_velocity_max = 2.8
+	splash.gravity = Vector3(0.0, -7.5, 0.0)
+	pipe_n.add_child(splash)
+
+
+# ================================================================ PROP KREATIF & CLIMBABLE ORGANIK (NOL KOTAK POLOS!)
 func _build_story_and_climbables() -> void:
 	var wood := LevelPropKit.get_wood_plank_material(Color(0.58, 0.39, 0.22))
 	var wood_dark := LevelPropKit.get_wood_plank_material(Color(0.4, 0.25, 0.14))
 	var stone := LevelPropKit.get_stone_material(false)
-	var clay := TrapMesh.mat("story_clay", Color(0.74, 0.36, 0.2), 0.78)
-	var metal := TrapMesh.mat("story_metal", Color(0.24, 0.38, 0.46), 0.4, 0.65)
-	var cloth := LevelPropKit.get_fabric_material(Color(0.92, 0.88, 0.78))
+	var stone_dark := LevelPropKit.get_stone_material(true)
+	var bark := TrapMesh.noise_mat("log_bark", Color(0.24, 0.15, 0.09), Color(0.38, 0.25, 0.14),
+		Color(0.5, 0.34, 0.2), 1.4, 3.0, 0.9, 3.0, 0.72)
+	var moss := DecorTree._core_leaf_mat(0)
+	var iron := TrapMesh.mat("garden_iron", Color(0.18, 0.2, 0.22), 0.38, 0.72)
 
-	# --- Babak 1: Rak Pot Bertingkat & Peti Kebun ala Stray (x = 1.92, z = -8.6..-13.0) ---
-	# Kucing bisa panjat E melompati Akar Nongol dan mengambil Fish #1 di rak paling atas!
-	_add_climbable_box(Vector3(1.92, 0.28, -8.8), Vector3(1.05, 0.56, 1.15), wood)
-	_add_climbable_box(Vector3(1.92, 0.55, -10.0), Vector3(1.1, 1.1, 1.25), wood_dark)
-	_add_climbable_box(Vector3(1.92, 0.72, -11.3), Vector3(1.1, 1.44, 1.35), wood)
-	_add_climbable_box(Vector3(1.92, 0.42, -12.6), Vector3(1.05, 0.84, 1.1), wood_dark)
-	# Saku buntu Babak 1 + gerobak dorong + lampu taman
+	# --- Babak 1 (Revisi #2 & #3): Batu Terasering Alami + Batang Kayu Lumut (NO kubus polos, NO gerobak abu-abu!) ---
+	_add_climbable_boulder_step(Vector3(1.88, 0.0, -8.8), Vector3(1.15, 0.52, 1.1), stone, moss)
+	_add_climbable_boulder_step(Vector3(1.88, 0.0, -10.0), Vector3(1.2, 0.96, 1.25), stone_dark, moss)
+	_add_climbable_mossy_log(Vector3(1.85, 0.0, -11.35), 1.25, 2.2, bark, moss)
+	_add_climbable_boulder_step(Vector3(1.88, 0.0, -12.75), Vector3(1.1, 0.68, 1.05), stone, moss)
+	# Dekorasi start & Pocket 0: Tong air kayu bertutup + gayung + deretan pot bunga cantik!
+	_add_rain_barrel(Vector3(-1.85, 0.0, 4.0), wood, wood_dark, iron)
+	_add_pot_cluster(Vector3(-5.5, 0.0, -1.0))
 	var b1 := LevelPropKit.add_bench(level_props, Vector3(-5.0, 0.02, -3.7), 0.0)
 	b1.add_to_group("climbable")
-	LevelPropKit.add_planter_pot(level_props, Vector3(-5.6, 0.02, -0.9))
-	_add_wheelbarrow(Vector3(-1.7, 0.0, 3.8), 25.0, metal, wood_dark)
 	_add_garden_lantern(Vector3(2.15, 0.0, 2.2))
 
-	# --- Babak 2: Ceruk intip kebun buah (Pocket 1) + lampu taman ---
-	var b2 := LevelPropKit.add_bench(level_props, Vector3(12.9, 0.02, -14.0), 180.0)
+	# --- Babak 2 (Revisi #3 & #4): Ceruk Intip Berpintu dengan Bangku, Tong Air & Pot Bunga ---
+	var b2 := LevelPropKit.add_bench(level_props, Vector3(12.9, 0.02, -13.9), 180.0)
 	b2.add_to_group("climbable")
-	_add_wheelbarrow(Vector3(14.0, 0.0, -14.8), -50.0, metal, wood_dark)
+	_add_pot_cluster(Vector3(14.1, 0.0, -14.8))
 	_add_garden_lantern(Vector3(6.8, 0.0, -16.5))
 
-	# --- Babak 3: Peti panjat di samping koridor Lawnmower + saku kebun (Pocket 2) ---
-	_add_climbable_box(Vector3(20.6, 0.36, -40.2), Vector3(1.0, 0.72, 1.4), wood)
-	_add_climbable_box(Vector3(20.6, 0.52, -41.6), Vector3(1.0, 1.04, 1.25), wood_dark)
-	LevelPropKit.add_planter_pot(level_props, Vector3(17.4, 0.02, -31.0))
-	LevelPropKit.add_planter_pot(level_props, Vector3(17.6, 0.02, -33.3))
+	# --- Babak 3 (Revisi #6 & #7a): Sudut Taman Ayunan Bunga (Pocket 2) + Bangku Batu & Kayu Lumut di Koridor Mower ---
+	_add_garden_swing(Vector3(17.9, 0.0, -33.2), wood, wood_dark, iron)
+	_add_pot_cluster(Vector3(17.5, 0.0, -30.9))
+	_add_garden_lantern(Vector3(19.2, 0.0, -30.7))
+	# Pengganti kotak polos di samping Lawnmower: Bangku batu taman berukir + batang kayu kebun (climbable E)
+	_add_stone_garden_bench(Vector3(20.65, 0.0, -40.4), 90.0, stone, stone_dark)
+	_add_climbable_mossy_log(Vector3(20.65, 0.0, -42.1), 0.56, 1.5, bark, moss)
 	_add_garden_lantern(Vector3(24.5, 0.0, -24.5))
 
-	# --- Babak 4: Meja Teh Sore & Kursi Taman (climbable E) + Tempat Minum Burung ---
-	var tea := _add_climbable_box(Vector3(16.0, 0.42, -56.6), Vector3(1.45, 0.84, 1.45), wood)
-	_add_vis_box(Vector3(0, 0.43, 0), Vector3(1.5, 0.03, 1.5), cloth, tea)
-	TrapMesh.cyl(tea, Vector3(-0.2, 0.54, 0.1), 0.14, 0.12, 0.2, clay, Vector3.ZERO, 10)
-	_add_climbable_box(Vector3(14.6, 0.26, -56.6), Vector3(0.75, 0.52, 0.75), wood_dark)
-	_add_climbable_box(Vector3(17.4, 0.26, -56.6), Vector3(0.75, 0.52, 0.75), wood_dark)
+	# --- Babak 4 (Revisi #9): Lentera Batu Jepang Toro + Meja Teh Bundar & 2 Kursi Berkaki 4 (climbable E!) ---
+	_add_tea_table_set(Vector3(16.0, 0.0, -56.6), wood, wood_dark, iron)
 	var b4 := LevelPropKit.add_bench(level_props, Vector3(15.6, 0.02, -47.2), 0.0)
 	b4.add_to_group("climbable")
-	# Tempat minum burung (birdbath)
-	TrapMesh.cyl(level_props, Vector3(14.4, 0.45, -50.2), 0.16, 0.24, 0.9, stone, Vector3.ZERO, 10)
-	TrapMesh.cyl(level_props, Vector3(14.4, 0.94, -50.2), 0.52, 0.24, 0.16, stone, Vector3.ZERO, 12)
+	_add_japanese_toro_lantern(Vector3(14.2, 0.0, -49.8), stone, stone_dark)
+	_add_picnic_basket_corner(Vector3(16.8, 0.0, -49.5))
 	_add_garden_lantern(Vector3(13.2, 0.0, -54.8))
 
-	# --- Babak 5: Jalur Panjat Pergola Kayu ala Stray di Pantai Barat Danau + Pocket 3 ---
-	# Memungkinkan kucing memanjat peti -> atap pergola (y = 1.32) untuk melompati Sprinkler pantai barat!
-	_add_climbable_box(Vector3(-8.8, 0.3, -55.4), Vector3(1.1, 0.6, 1.25), wood)
-	_add_climbable_box(Vector3(-8.8, 0.66, -57.8), Vector3(1.25, 1.32, 3.1), wood_dark)
-	_add_climbable_box(Vector3(-8.8, 0.66, -60.8), Vector3(1.25, 1.32, 2.8), wood)
-	_add_climbable_box(Vector3(-8.8, 0.34, -62.9), Vector3(1.1, 0.68, 1.25), wood_dark)
+	# --- Babak 5 (Revisi #11 & #12): Dermaga Kayu Terapung + Pergola Terbuka Bunga Bougainvillea (NO 4 kotak raksasa!) ---
+	_build_lake_dock_and_pergola(wood, wood_dark, stone, stone_dark, moss)
 	var b5 := LevelPropKit.add_bench(level_props, Vector3(-12.2, 0.02, -59.4), 0.0)
 	b5.add_to_group("climbable")
-	_add_wheelbarrow(Vector3(-12.6, 0.0, -55.6), 40.0, metal, wood_dark)
+	_add_rain_barrel(Vector3(-12.8, 0.0, -55.4), wood, wood_dark, iron)
+	_add_pot_cluster(Vector3(-11.2, 0.0, -55.4))
 	_add_garden_lantern(Vector3(-7.6, 0.0, -64.4))
 
 	# --- Babak 6: Lentera koridor Teras Beringin ---
@@ -728,16 +813,269 @@ func _build_story_and_climbables() -> void:
 	_add_garden_lantern(Vector3(-2.8, 0.0, -96.5))
 
 
-func _add_wheelbarrow(pos: Vector3, rot_y_deg: float, metal: Material, wood: Material) -> void:
+func _add_climbable_boulder_step(pos: Vector3, sz: Vector3, stone: Material, moss: Material) -> void:
+	var sb := StaticBody3D.new()
+	sb.add_to_group("climbable")
+	sb.position = pos
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = sz
+	cs.shape = sh
+	cs.position = Vector3(0, sz.y * 0.5, 0)
+	sb.add_child(cs)
+	# Batu pipih bertumpuk + lumut di pinggir atas
+	TrapMesh.cyl(sb, Vector3(0, sz.y * 0.45, 0), sz.x * 0.48, sz.x * 0.54, sz.y * 0.9, stone, Vector3.ZERO, 9)
+	TrapMesh.cyl(sb, Vector3(0, sz.y - 0.06, 0), sz.x * 0.46, sz.x * 0.49, 0.12, stone, Vector3.ZERO, 9)
+	TrapMesh.sphere(sb, Vector3(-sz.x * 0.34, sz.y - 0.05, sz.z * 0.25), 0.15, moss, Vector3(1.5, 0.45, 1.2), 8)
+	level_props.add_child(sb)
+
+
+func _add_climbable_mossy_log(pos: Vector3, top_y: float, length: float, bark: Material, moss: Material) -> void:
+	var sb := StaticBody3D.new()
+	sb.add_to_group("climbable")
+	sb.position = pos
+	var r: float = 0.28
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(0.85, top_y, length)
+	cs.shape = sh
+	cs.position = Vector3(0, top_y * 0.5, 0)
+	sb.add_child(cs)
+	# Penyangga tunggul kayu di bawah + batang kayu bundar melintang + lumut
+	if top_y > 0.7:
+		TrapMesh.cyl(sb, Vector3(0, (top_y - r) * 0.5, -length * 0.32), 0.2, 0.25, top_y - r, bark, Vector3.ZERO, 9)
+		TrapMesh.cyl(sb, Vector3(0, (top_y - r) * 0.5, length * 0.32), 0.2, 0.25, top_y - r, bark, Vector3.ZERO, 9)
+	TrapMesh.cyl(sb, Vector3(0, top_y - r, 0), r, r * 1.06, length, bark, Vector3(PI * 0.5, 0, 0), 12)
+	TrapMesh.sphere(sb, Vector3(0.14, top_y - 0.04, 0.2), 0.16, moss, Vector3(1.2, 0.45, 2.2), 8)
+	level_props.add_child(sb)
+
+
+func _add_stone_garden_bench(pos: Vector3, rot_y_deg: float, stone: Material, stone_dark: Material) -> void:
+	var sb := StaticBody3D.new()
+	sb.add_to_group("climbable")
+	sb.position = pos
+	sb.rotation_degrees.y = rot_y_deg
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(1.85, 0.62, 0.72)
+	cs.shape = sh
+	cs.position = Vector3(0, 0.31, 0)
+	sb.add_child(cs)
+	TrapMesh.box(sb, Vector3(0, 0.56, 0), Vector3(1.85, 0.14, 0.72), stone)
+	TrapMesh.box(sb, Vector3(-0.62, 0.25, 0), Vector3(0.24, 0.5, 0.54), stone_dark)
+	TrapMesh.box(sb, Vector3(0.62, 0.25, 0), Vector3(0.24, 0.5, 0.54), stone_dark)
+	level_props.add_child(sb)
+
+
+func _add_rain_barrel(pos: Vector3, wood: Material, wood_dark: Material, iron: Material) -> void:
 	var n := Node3D.new()
 	n.position = pos
-	n.rotation_degrees.y = rot_y_deg
 	level_props.add_child(n)
-	TrapMesh.box(n, Vector3(0, 0.42, 0), Vector3(0.68, 0.32, 0.95), metal)
-	TrapMesh.cyl(n, Vector3(0, 0.2, -0.58), 0.2, 0.2, 0.1, TrapMesh.mat("wb_tire", Color(0.12, 0.12, 0.13), 0.9), Vector3(0, 0, PI * 0.5), 10)
-	for sx in [-0.26, 0.26]:
-		TrapMesh.cyl(n, Vector3(float(sx), 0.34, 0.58), 0.03, 0.03, 0.72, wood, Vector3(1.25, 0, 0), 8)
-		TrapMesh.cyl(n, Vector3(float(sx), 0.18, 0.25), 0.03, 0.03, 0.36, wood, Vector3.ZERO, 6)
+	var brass := TrapMesh.mat("tap_brass", Color(0.88, 0.7, 0.24), 0.28, 0.8)
+	TrapMesh.cyl(n, Vector3(0, 0.48, 0), 0.36, 0.34, 0.96, wood, Vector3.ZERO, 14)
+	TrapMesh.cyl(n, Vector3(0, 0.22, 0), 0.37, 0.37, 0.06, iron, Vector3.ZERO, 14)
+	TrapMesh.cyl(n, Vector3(0, 0.74, 0), 0.37, 0.37, 0.06, iron, Vector3.ZERO, 14)
+	TrapMesh.cyl(n, Vector3(0, 0.97, 0), 0.35, 0.35, 0.05, wood_dark, Vector3.ZERO, 12)
+	TrapMesh.cyl(n, Vector3(0.38, 0.34, 0), 0.03, 0.03, 0.18, brass, Vector3(0, 0, PI * 0.5), 8)
+
+
+func _add_pot_cluster(pos: Vector3) -> void:
+	var clay := TrapMesh.mat("pot_clay_c", Color(0.76, 0.36, 0.2), 0.76)
+	var bh: float = maxf(NatureKit.mesh_height("quat_Bush_Common_Flowers"), 0.2)
+	var ph: float = maxf(NatureKit.mesh_height("quat_Plant_1"), 0.2)
+	var offsets := [
+		[Vector3(0, 0, 0), 1.0, "quat_Bush_Common_Flowers", bh],
+		[Vector3(0.42, 0, 0.24), 0.78, "quat_Plant_1", ph],
+		[Vector3(-0.32, 0, 0.34), 0.68, "quat_Bush_Common_Flowers", bh],
+	]
+	for o in offsets:
+		var p: Vector3 = pos + (o[0] as Vector3)
+		var sc: float = float(o[1])
+		TrapMesh.cyl(level_props, p + Vector3(0, 0.18 * sc, 0), 0.2 * sc, 0.14 * sc, 0.36 * sc, clay, Vector3.ZERO, 10)
+		var pl := NatureKit.make_model(str(o[2]), (0.42 * sc) / float(o[3]), p.x + p.z, false)
+		pl.position = p + Vector3(0, 0.34 * sc, 0)
+		level_props.add_child(pl)
+
+
+func _add_garden_swing(pos: Vector3, wood: Material, wood_dark: Material, iron: Material) -> void:
+	var n := Node3D.new()
+	n.name = "GardenSwing"
+	n.position = pos
+	level_props.add_child(n)
+	_swing_center = pos + Vector3(0.0, 0.56, 0.0)
+
+	# 1. Rangka A-frame SOLID (StaticBody3D) agar kucing tidak bisa berjalan menembus tiang ayunan!
+	var frame_body := StaticBody3D.new()
+	frame_body.name = "SwingFrameSolid"
+	n.add_child(frame_body)
+	for sx in [-0.95, 0.95]:
+		TrapMesh.cyl(frame_body, Vector3(float(sx), 1.02, -0.35), 0.055, 0.065, 2.15, wood_dark, Vector3(0.28, 0, 0), 8)
+		TrapMesh.cyl(frame_body, Vector3(float(sx), 1.02, 0.35), 0.055, 0.065, 2.15, wood_dark, Vector3(-0.28, 0, 0), 8)
+		var leg_cs := CollisionShape3D.new()
+		var leg_sh := BoxShape3D.new()
+		leg_sh.size = Vector3(0.18, 2.05, 0.95)
+		leg_cs.shape = leg_sh
+		leg_cs.position = Vector3(float(sx), 1.02, 0.0)
+		frame_body.add_child(leg_cs)
+	TrapMesh.cyl(frame_body, Vector3(0, 2.02, 0), 0.065, 0.065, 2.24, wood_dark, Vector3(0, 0, PI * 0.5), 8)
+	var top_cs := CollisionShape3D.new()
+	var top_sh := BoxShape3D.new()
+	top_sh.size = Vector3(2.2, 0.16, 0.18)
+	top_cs.shape = top_sh
+	top_cs.position = Vector3(0.0, 2.02, 0.0)
+	frame_body.add_child(top_cs)
+
+	# 2. Dudukan Ayunan SOLID & CLIMBABLE (E) — bisa dipanjat atau dilompati kucing!
+	var seat_body := StaticBody3D.new()
+	seat_body.name = "SwingSeatClimbable"
+	seat_body.add_to_group("climbable")
+	seat_body.position = Vector3(0.0, 0.0, 0.0)
+	n.add_child(seat_body)
+	var seat_cs := CollisionShape3D.new()
+	var seat_sh := BoxShape3D.new()
+	seat_sh.size = Vector3(1.38, 0.56, 0.56)
+	seat_cs.shape = seat_sh
+	seat_cs.position = Vector3(0.0, 0.28, 0.0)
+	seat_body.add_child(seat_cs)
+	var back_cs := CollisionShape3D.new()
+	var back_sh := BoxShape3D.new()
+	back_sh.size = Vector3(1.38, 0.45, 0.12)
+	back_cs.shape = back_sh
+	back_cs.position = Vector3(0.0, 0.82, -0.22)
+	seat_body.add_child(back_cs)
+
+	# 3. Visual rantai & bangku gantung berpivot di balok atas (berayun halus saat dinaiki kucing!)
+	_swing_pivot = TrapMesh.pivot(n, Vector3(0.0, 2.02, 0.0), "SwingSeatPivot")
+	for rx in [-0.62, 0.62]:
+		TrapMesh.cyl(_swing_pivot, Vector3(float(rx), -0.74, 0.0), 0.018, 0.018, 1.46, iron, Vector3.ZERO, 6)
+	TrapMesh.box(_swing_pivot, Vector3(0.0, -1.46, 0.0), Vector3(1.38, 0.09, 0.54), wood)
+	TrapMesh.box(_swing_pivot, Vector3(0.0, -1.18, -0.22), Vector3(1.38, 0.45, 0.075), wood)
+
+
+## Meja Teh Sore Bundar berkaki besi + teko/cangkir + 2 kursi taman berkaki 4 dengan sandaran (climbable E!)
+func _add_tea_table_set(pos: Vector3, wood: Material, wood_dark: Material, iron: Material) -> void:
+	var cloth := LevelPropKit.get_fabric_material(Color(0.95, 0.91, 0.82))
+	var porcelain := TrapMesh.mat("tea_porc", Color(0.94, 0.95, 0.96), 0.18, 0.1)
+	var tea_accent := TrapMesh.mat("tea_acc", Color(0.24, 0.48, 0.66), 0.22)
+
+	var table := StaticBody3D.new()
+	table.add_to_group("climbable")
+	table.position = pos
+	var tcs := CollisionShape3D.new()
+	var tsh := CylinderShape3D.new()
+	tsh.radius = 0.78
+	tsh.height = 0.82
+	tcs.shape = tsh
+	tcs.position = Vector3(0, 0.41, 0)
+	table.add_child(tcs)
+	# Kaki besi bundar berukir + papan meja + taplak bundar + teko & 2 cangkir
+	TrapMesh.cyl(table, Vector3(0, 0.04, 0), 0.42, 0.48, 0.08, iron, Vector3.ZERO, 12)
+	TrapMesh.cyl(table, Vector3(0, 0.42, 0), 0.06, 0.09, 0.76, iron, Vector3.ZERO, 10)
+	TrapMesh.cyl(table, Vector3(0, 0.78, 0), 0.76, 0.76, 0.07, wood, Vector3.ZERO, 16)
+	TrapMesh.cyl(table, Vector3(0, 0.82, 0), 0.64, 0.64, 0.02, cloth, Vector3.ZERO, 16)
+	TrapMesh.sphere(table, Vector3(-0.14, 0.93, 0.06), 0.13, porcelain, Vector3(1.1, 0.92, 1.1), 10)
+	TrapMesh.cyl(table, Vector3(-0.14, 1.04, 0.06), 0.05, 0.06, 0.06, tea_accent, Vector3.ZERO, 8)
+	TrapMesh.cyl(table, Vector3(0.22, 0.88, -0.14), 0.06, 0.045, 0.1, porcelain, Vector3.ZERO, 8)
+	TrapMesh.cyl(table, Vector3(0.18, 0.88, 0.2), 0.06, 0.045, 0.1, porcelain, Vector3.ZERO, 8)
+	level_props.add_child(table)
+
+	# 2 Kursi taman berkaki 4 dengan sandaran (climbable E)
+	for cd in [[Vector3(-1.18, 0, 0), 90.0], [Vector3(1.18, 0, 0), -90.0]]:
+		var ch := StaticBody3D.new()
+		ch.add_to_group("climbable")
+		ch.position = pos + (cd[0] as Vector3)
+		ch.rotation_degrees.y = float(cd[1])
+		var ccs := CollisionShape3D.new()
+		var csh := BoxShape3D.new()
+		csh.size = Vector3(0.62, 0.5, 0.62)
+		ccs.shape = csh
+		ccs.position = Vector3(0, 0.25, 0)
+		ch.add_child(ccs)
+		TrapMesh.box(ch, Vector3(0, 0.46, 0), Vector3(0.58, 0.06, 0.54), wood)
+		TrapMesh.box(ch, Vector3(0, 0.78, -0.24), Vector3(0.56, 0.42, 0.06), wood_dark)
+		for lx in [-0.24, 0.24]:
+			for lz in [-0.22, 0.22]:
+				TrapMesh.cyl(ch, Vector3(float(lx), 0.23, float(lz)), 0.025, 0.025, 0.46, iron, Vector3.ZERO, 6)
+		level_props.add_child(ch)
+
+
+## Lentera Batu Jepang (Toro) menyala hangat — pengganti silinder semen aneh di Plaza!
+func _add_japanese_toro_lantern(pos: Vector3, stone: Material, stone_dark: Material) -> void:
+	var n := Node3D.new()
+	n.position = pos
+	level_props.add_child(n)
+	var warm := LevelPropKit.get_mat(Color(1.0, 0.88, 0.52), 0.2, 0.0, 1.8)
+	TrapMesh.cyl(n, Vector3(0, 0.1, 0), 0.42, 0.5, 0.2, stone_dark, Vector3.ZERO, 6)
+	TrapMesh.cyl(n, Vector3(0, 0.52, 0), 0.18, 0.22, 0.68, stone, Vector3.ZERO, 6)
+	TrapMesh.cyl(n, Vector3(0, 0.92, 0), 0.36, 0.24, 0.14, stone_dark, Vector3.ZERO, 6)
+	TrapMesh.box(n, Vector3(0, 1.16, 0), Vector3(0.32, 0.34, 0.32), warm)
+	for sx in [-0.17, 0.17]:
+		for sz in [-0.17, 0.17]:
+			TrapMesh.box(n, Vector3(float(sx), 1.16, float(sz)), Vector3(0.06, 0.36, 0.06), stone_dark)
+	TrapMesh.cyl(n, Vector3(0, 1.44, 0), 0.1, 0.56, 0.26, stone_dark, Vector3.ZERO, 6)
+	TrapMesh.sphere(n, Vector3(0, 1.62, 0), 0.1, stone, Vector3.ONE, 8)
+	var l := OmniLight3D.new()
+	l.position = Vector3(0, 1.18, 0)
+	l.light_color = Color(1.0, 0.85, 0.52)
+	l.light_energy = 1.1
+	l.omni_range = 4.5
+	l.shadow_enabled = false
+	n.add_child(l)
+
+
+func _add_picnic_basket_corner(pos: Vector3) -> void:
+	var cloth := LevelPropKit.get_fabric_material(Color(0.84, 0.34, 0.28))
+	var wicker := TrapMesh.noise_mat("wicker", Color(0.58, 0.4, 0.2), Color(0.72, 0.52, 0.28), Color(0.82, 0.64, 0.36), 3.0, 4.0, 0.86, 2.5, 0.6)
+	_add_vis_box(pos + Vector3(0, 0.015, 0), Vector3(1.6, 0.02, 1.35), cloth)
+	TrapMesh.box(level_props, pos + Vector3(-0.25, 0.18, -0.15), Vector3(0.52, 0.32, 0.38), wicker)
+	TrapMesh.box(level_props, pos + Vector3(-0.25, 0.36, -0.15), Vector3(0.56, 0.05, 0.42), wicker)
+
+
+## Dermaga Kayu Terapung & Gerbang Pergola Bunga Bougainvillea (Revisi #11 & #12 — pengganti 4 balok raksasa!)
+func _build_lake_dock_and_pergola(wood: Material, wood_dark: Material, stone: Material, stone_dark: Material, moss: Material) -> void:
+	var flower_pink := TrapMesh.mat("boug_pink", Color(0.92, 0.24, 0.56), 0.55)
+	var flower_lgt := TrapMesh.mat("boug_lgt", Color(0.98, 0.46, 0.72), 0.55)
+	var vine := DecorTree._core_leaf_mat(0)
+
+	# 1. Dermaga kayu tipis di tepi pantai barat danau (x = -7.0..-9.2, z = -62.4..-52.8)
+	var dock := Node3D.new()
+	dock.name = "WestLakeDock"
+	level_props.add_child(dock)
+	for i in range(16):
+		var pz: float = -62.2 + float(i) * 0.6
+		TrapMesh.box(dock, Vector3(-7.95, 0.06, pz), Vector3(1.55, 0.08, 0.48), wood if i % 2 == 0 else wood_dark)
+	# Tiang tambat kecil & tali di ujung dermaga
+	for pz in [-62.2, -59.8, -55.0, -52.8]:
+		TrapMesh.cyl(dock, Vector3(-7.18, 0.36, float(pz)), 0.075, 0.085, 0.72, wood_dark, Vector3.ZERO, 8)
+
+	# 2. Gerbang Pergola Terbuka Bertiang Ramping + Rambatan Bunga Bougainvillea (pemandangan luas & estetik!)
+	var perg := Node3D.new()
+	perg.name = "BougainvilleaPergola"
+	perg.position = Vector3(-8.3, 0.0, -57.5)
+	level_props.add_child(perg)
+	for px in [-0.95, 0.95]:
+		for pz in [-3.4, 0.0, 3.4]:
+			TrapMesh.cyl(perg, Vector3(float(px), 1.55, float(pz)), 0.09, 0.11, 3.1, wood_dark, Vector3.ZERO, 8)
+	for pz in [-3.4, -1.7, 0.0, 1.7, 3.4]:
+		TrapMesh.box(perg, Vector3(0.0, 3.12, float(pz)), Vector3(2.35, 0.11, 0.14), wood)
+	for px in [-0.95, 0.95]:
+		TrapMesh.box(perg, Vector3(float(px), 3.04, 0.0), Vector3(0.14, 0.12, 7.2), wood_dark)
+	# Gugusan rambatan daun & bunga bougainvillea acak alami di atap & sisi tiang pergola
+	var leaf_outer := DecorTree._leaf_mat(0)
+	for bi in range(11):
+		var bz: float = -3.3 + float(bi) * 0.66
+		var bx: float = sin(float(bi) * 1.9) * 0.82
+		var sc: float = 0.75 + fmod(float(bi) * 0.37, 0.55)
+		TrapMesh.sphere(perg, Vector3(bx, 3.22 + sin(float(bi)) * 0.08, bz), 0.34 * sc, vine, Vector3(1.35, 0.52, 1.15), 8)
+		TrapMesh.sphere(perg, Vector3(bx, 3.24, bz), 0.42 * sc, leaf_outer, Vector3(1.4, 0.58, 1.2), 8)
+		for fi in range(3):
+			var fa: float = float(bi * 3 + fi) * 1.7
+			var fp := Vector3(bx + cos(fa) * 0.28 * sc, 3.26 + sin(fa) * 0.1, bz + sin(fa) * 0.24 * sc)
+			TrapMesh.sphere(perg, fp, 0.11 * sc, flower_pink if (bi + fi) % 2 == 0 else flower_lgt, Vector3(1.15, 0.7, 1.15), 6)
+
+	# 3. 2 Batu taman rendah berlumut (climbable E) untuk melompati Sprinkler pantai barat secara elegan
+	_add_climbable_boulder_step(Vector3(-8.95, 0.0, -59.6), Vector3(0.95, 0.48, 1.1), stone, moss)
+	_add_climbable_boulder_step(Vector3(-8.95, 0.0, -61.4), Vector3(0.95, 0.42, 1.0), stone_dark, moss)
 
 
 func _add_garden_lantern(pos: Vector3) -> void:
@@ -760,27 +1098,26 @@ func _spawn_trap(script_res: GDScript, node_name: String, pos: Vector3, rot_y_de
 
 
 func _build_traps() -> void:
-	# --- Babak 1: Lorong Kebun Sayur & Rak Pot ---
+	# --- Babak 1: Lorong Kebun Sayur ---
 	_spawn_trap(CUCUMBER_TRAP, "Act1_Cucumber", Vector3(0.65, 0.0, -5.2), 0.0)
 	_spawn_trap(ROOT_POPUP_TRAP, "Act1_RootPopup", Vector3(-0.2, 0.0, -11.0), 0.0)
 
-	# --- Babak 2: Kebun Buah Pendendam + Sebab-Akibat 1 ---
-	var jaw_bush := _spawn_trap(JAW_BUSH_TRAP, "Act2_JawBush", Vector3(18.6, 0.0, -18.5), -90.0)
+	# --- Babak 2: Kebun Buah Pendendam + Chomper rapi di tepi jalur (TIDAK numpuk di tengah!) ---
+	var jaw_bush := _spawn_trap(JAW_BUSH_TRAP, "Act2_JawBush", Vector3(18.6, 0.0, -20.1), 0.0)
 	var durian := _spawn_trap(DURIAN_DROP_TRAP, "Act2_DurianDrop", Vector3(14.2, 0.0, -18.5), 0.0)
 	durian.set("jam_bush_target", jaw_bush)
 	var apple := _spawn_trap(APPLE_TREE_TRAP, "Act2_AppleTree", Vector3(9.4, 0.0, -20.1), -30.0)
 	apple.set("cause_target", durian)
-	var d1 := _spawn_trap(JAW_BUSH_TRAP, "Act2_JawBushDecor1", Vector3(18.6, 0.0, -16.75), 0.0)
+	# 1 kembaran pasif Chomper berjarak rapi di bedengan seberang (celah jalan tengah tetap lega!)
+	var d1 := _spawn_trap(JAW_BUSH_TRAP, "Act2_JawBushDecor1", Vector3(16.2, 0.0, -16.75), 180.0)
 	d1.set("decor_only", true)
-	var d2 := _spawn_trap(JAW_BUSH_TRAP, "Act2_JawBushDecor2", Vector3(16.6, 0.0, -20.15), 0.0)
-	d2.set("decor_only", true)
 
-	# --- Babak 3: Rumah Kaca & Lorong Pohon Tumbang ---
-	_spawn_trap(HANGING_POT_TRAP, "Act3_HangingPot", Vector3(22.5, 0.0, -29.2), 0.0)
+	# --- Babak 3: Rumah Kaca (Pipa Bocor + 4 Meja Bibit) & Lorong Pohon Tumbang ---
+	_spawn_trap(HANGING_POT_TRAP, "Act3_HangingPot", Vector3(22.5, 0.0, -25.8), 0.0)
 	_spawn_trap(FALLING_TREE_TRAP, "Act3_FallingTree", Vector3(20.4, 0.0, -36.6), 0.0)
 	_spawn_trap(LAWNMOWER_TRAP, "Act3_Lawnmower", Vector3(22.8, 0.0, -43.2), 180.0)
 
-	# --- Babak 4: Plaza Air Mancur & Topiari Anjing + Sebab-Akibat 2 ---
+	# --- Babak 4: Plaza Air Mancur & Patung Topiari Anjing (zona kejar 9m + gerak RETURN tanpa teleport!) ---
 	var sprinkler_plaza := _spawn_trap(SPRINKLER_TRAP, "Act4_Sprinkler", Vector3(23.0, 0.02, -55.4), 0.0)
 	sprinkler_plaza.set("push_dir_override", Vector3(1.0, 0.0, 0.0))
 	var topiary := _spawn_trap(TOPIARY_DOG_TRAP, "Act4_TopiaryDog", Vector3(20.0, 0.0, -57.4), -90.0)
@@ -791,10 +1128,10 @@ func _build_traps() -> void:
 	bridge_e.set("direction_x", -1.0)
 	var bridge_w := _spawn_trap(MIMOSA_BRIDGE_TRAP, "Act5_BridgeWest", Vector3(0.0, 0.0, -57.5), 0.0)
 	bridge_w.set("direction_x", -1.0)
-	var sprinkler_west := _spawn_trap(SPRINKLER_TRAP, "Act5_Sprinkler", Vector3(-7.6, 0.02, -59.6), 0.0)
+	var sprinkler_west := _spawn_trap(SPRINKLER_TRAP, "Act5_Sprinkler", Vector3(-7.4, 0.02, -59.6), 0.0)
 	sprinkler_west.set("push_dir_override", Vector3(1.0, 0.0, 0.0))
 
-	# --- Babak 6: Final Beringin Tua + Sebab-Akibat 3 (Lonceng Angin) + Gag Penutup ---
+	# --- Babak 6: Final Beringin Purba (Gelombang Akar & Ayunan Sulur) + Sebab-Akibat 3 (Lonceng Angin) ---
 	_banyan_finale = _spawn_trap(BANYAN_FINALE_TRAP, "Act6_BanyanFinale", Vector3(-5.8, 0.0, -87.5), 0.0)
 	_wind_chime = WindChimePost.new()
 	_wind_chime.name = "Act6_WindChime"
@@ -803,14 +1140,17 @@ func _build_traps() -> void:
 	traps_root.add_child(_wind_chime)
 
 
-# ================================================================ MANSION & WELCOME MAT
+# ================================================================ MANSION & ANIMASI PINTU GANDA (REVISI #14!)
 func _upgrade_mansion_facade() -> void:
 	var facade: Node3D = $GiantMansionFacade
 	var stone_dark := LevelPropKit.get_stone_material(true)
 	var stone_light := LevelPropKit.get_stone_material(false)
 	var wood_trim := LevelPropKit.get_wood_plank_material(Color(0.64, 0.46, 0.29))
-	var wood_dark := LevelPropKit.get_wood_plank_material(Color(0.40, 0.24, 0.13))
+	var wood_door := LevelPropKit.get_wood_plank_material(Color(0.47, 0.28, 0.15))
+	var wood_dark := LevelPropKit.get_wood_plank_material(Color(0.36, 0.21, 0.11))
+	var gold := TrapMesh.mat("door_gold", Color(0.98, 0.8, 0.22), 0.22, 0.85)
 	var warm_glass := LevelPropKit.get_mat(Color(1.0, 0.87, 0.54), 0.08, 0.22, 0.65)
+	var hall_glow := LevelPropKit.get_mat(Color(1.0, 0.84, 0.52), 0.25, 0.0, 1.55)
 	_extra_floor_rects.append(Rect2(Vector2(-8.0, -115.0), Vector2(16.0, 9.5)))
 
 	LevelPropKit.add_box_mat(facade, Vector3(0, 0.55, -4.5), Vector3(28.5, 1.1, 4.4), stone_dark, false)
@@ -827,20 +1167,44 @@ func _upgrade_mansion_facade() -> void:
 	for rx in [-5.1, 5.1]:
 		LevelPropKit.add_box_mat(facade, Vector3(float(rx), 0.72, 4.5), Vector3(0.22, 0.95, 3.4), wood_trim, false)
 
-	LevelPropKit.add_box_mat(facade, Vector3(0, 3.48, -2.42), Vector3(5.2, 6.3, 0.32), wood_trim, false)
-	for dx in [-1.05, 1.05]:
-		var dxf: float = float(dx)
-		LevelPropKit.add_box_mat(facade, Vector3(dxf, 4.6, -2.2), Vector3(1.55, 1.85, 0.08), wood_trim, false, 0.0, false)
-		LevelPropKit.add_box_mat(facade, Vector3(dxf, 2.1, -2.2), Vector3(1.55, 2.05, 0.08), wood_trim, false, 0.0, false)
+	# Kusen luar pintu ganda + ruang cahaya interior hangat di balik pintu (terlihat saat pintu terbuka!)
+	LevelPropKit.add_box_mat(facade, Vector3(-2.5, 3.45, -2.36), Vector3(0.42, 6.2, 0.38), wood_trim, false)
+	LevelPropKit.add_box_mat(facade, Vector3(2.5, 3.45, -2.36), Vector3(0.42, 6.2, 0.38), wood_trim, false)
+	LevelPropKit.add_box_mat(facade, Vector3(0.0, 6.52, -2.36), Vector3(5.42, 0.42, 0.42), wood_trim, false)
+	# Latar interior hangat berpendar di balik pintu ganda
+	TrapMesh.box(door_holder, Vector3(0.0, 2.95, -0.1), Vector3(4.56, 5.9, 0.08), hall_glow)
+	_door_hall_light = OmniLight3D.new()
+	_door_hall_light.position = Vector3(0.0, 2.2, 0.45)
+	_door_hall_light.light_color = Color(1.0, 0.84, 0.5)
+	_door_hall_light.light_energy = 0.45
+	_door_hall_light.omni_range = 8.5
+	_door_hall_light.shadow_enabled = false
+	door_holder.add_child(_door_hall_light)
+
+	# 2 Daun Pintu Kayu Berengsel (DoorLeftPivot & DoorRightPivot) — siap dianimasikan terbuka lebar!
+	_door_left_pivot = TrapMesh.pivot(door_holder, Vector3(-2.28, 0.0, 0.04), "DoorLeftPivot")
+	TrapMesh.box(_door_left_pivot, Vector3(1.13, 2.95, 0.0), Vector3(2.24, 5.9, 0.16), wood_door)
+	TrapMesh.box(_door_left_pivot, Vector3(1.13, 4.25, 0.1), Vector3(1.6, 1.9, 0.06), wood_trim)
+	TrapMesh.box(_door_left_pivot, Vector3(1.13, 1.75, 0.1), Vector3(1.6, 2.05, 0.06), wood_trim)
+	TrapMesh.sphere(_door_left_pivot, Vector3(1.98, 2.45, 0.16), 0.16, gold, Vector3.ONE, 10)
+
+	_door_right_pivot = TrapMesh.pivot(door_holder, Vector3(2.28, 0.0, 0.04), "DoorRightPivot")
+	TrapMesh.box(_door_right_pivot, Vector3(-1.13, 2.95, 0.0), Vector3(2.24, 5.9, 0.16), wood_door)
+	TrapMesh.box(_door_right_pivot, Vector3(-1.13, 4.25, 0.1), Vector3(1.6, 1.9, 0.06), wood_trim)
+	TrapMesh.box(_door_right_pivot, Vector3(-1.13, 1.75, 0.1), Vector3(1.6, 2.05, 0.06), wood_trim)
+	TrapMesh.sphere(_door_right_pivot, Vector3(-1.98, 2.45, 0.16), 0.16, gold, Vector3.ONE, 10)
+
 	for lx in [-3.2, 3.2]:
 		var lxf: float = float(lx)
 		LevelPropKit.add_box(facade, Vector3(lxf, 4.5, -2.35), Vector3(0.26, 0.46, 0.26), Color(0.18, 0.19, 0.22), false, 0.0, 0.4, 0.5, false)
 		LevelPropKit.add_sphere(facade, Vector3(lxf, 4.35, -2.2), 0.18, 0.28, Color(1.0, 0.9, 0.55), 0.2, 1.2, false)
 
-	# Karpet merah sambutan di tangga menuju pintu mansion
-	LevelPropKit.add_box(facade, Vector3(0, 0.43, 1.4), Vector3(2.4, 0.025, 4.6), Color(0.58, 0.08, 0.09), false, 0.0, 0.95, 0.0, false)
+	# Karpet merah sambutan + keset tenun alami di depan pintu (NOL kotak hijau ExitZoneMarker!)
+	LevelPropKit.add_box(facade, Vector3(0, 0.43, 1.55), Vector3(2.4, 0.025, 4.4), Color(0.58, 0.08, 0.09), false, 0.0, 0.95, 0.0, false)
 	for tx in [-1.22, 1.22]:
-		LevelPropKit.add_box(facade, Vector3(float(tx), 0.435, 1.4), Vector3(0.08, 0.03, 4.6), Color(0.95, 0.78, 0.24), false, 0.0, 0.35, 0.5, false)
+		LevelPropKit.add_box(facade, Vector3(float(tx), 0.435, 1.55), Vector3(0.08, 0.03, 4.4), Color(0.95, 0.78, 0.24), false, 0.0, 0.35, 0.5, false)
+	var mat_coir := TrapMesh.noise_mat("welcome_coir", Color(0.46, 0.32, 0.17), Color(0.6, 0.44, 0.25), Color(0.72, 0.55, 0.34), 2.8, 4.2, 0.95, 2.2, 0.5)
+	_add_vis_box(Vector3(0, 0.438, -1.25), Vector3(2.8, 0.032, 1.05), mat_coir, facade)
 
 	($GiantMansionFacade/WindowLeft as MeshInstance3D).material_override = warm_glass
 	($GiantMansionFacade/WindowRight as MeshInstance3D).material_override = warm_glass
@@ -854,25 +1218,43 @@ func _upgrade_mansion_facade() -> void:
 		LevelPropKit.add_box(facade, Vector3(wxf + 2.25, 4.4, -2.36), Vector3(0.55, 3.45, 0.12), Color(0.42, 0.24, 0.16), false, 0.0, 0.75, 0.0, false)
 
 
-# ================================================================ PAPAN KAYU & PLANG
+## Animasi 2 daun pintu Mansion terbuka lebar + cahaya hangat interior memancar!
+func open_mansion_doors() -> void:
+	AudioManager.play_at(door_holder.global_position, "creak", -2.0, 0.85)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	if is_instance_valid(_door_left_pivot):
+		tw.tween_property(_door_left_pivot, "rotation:y", -deg_to_rad(100.0), 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(_door_right_pivot):
+		tw.tween_property(_door_right_pivot, "rotation:y", deg_to_rad(100.0), 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(_door_hall_light):
+		tw.tween_property(_door_hall_light, "light_energy", 2.8, 0.7)
+
+
+# ================================================================ PAPAN KAYU BERTIANG KE TANAH (REVISI #8!)
 func _build_boards_and_signs() -> void:
 	var wood := LevelPropKit.get_wood_plank_material(Color(0.62, 0.42, 0.24))
 	var frame := LevelPropKit.get_wood_plank_material(Color(0.36, 0.22, 0.12))
 	for b in ACT_BOARDS:
-		_make_board(b[0], float(b[1]), str(b[2]), wood, frame, Vector3(1.72, 0.68, 0.04))
+		_make_board(b[0], float(b[1]), str(b[2]), wood, frame, Vector3(1.72, 0.68, 0.05), bool(b[3]))
 	for s in CORNER_SIGNS:
-		_make_board(s[0], float(s[1]), str(s[2]), wood, frame, Vector3(1.5, 0.6, 0.04))
+		_make_board(s[0], float(s[1]), str(s[2]), wood, frame, Vector3(1.5, 0.6, 0.05), bool(s[3]))
 
 
-func _make_board(pos: Vector3, rot_y_deg: float, text_str: String, wood: Material, frame: Material, sz: Vector3) -> void:
+func _make_board(pos: Vector3, rot_y_deg: float, text_str: String, wood: Material, frame: Material, sz: Vector3, with_posts: bool) -> void:
 	var root := Node3D.new()
 	level_props.add_child(root)
 	root.position = pos
 	root.rotation_degrees.y = rot_y_deg
 	TrapMesh.box(root, Vector3.ZERO, sz, frame)
-	TrapMesh.box(root, Vector3(0, 0, 0.02), sz - Vector3(0.12, 0.12, 0.01), wood)
+	TrapMesh.box(root, Vector3(0, 0, 0.024), sz - Vector3(0.12, 0.12, 0.01), wood)
 	for sy in [-sz.y * 0.44, sz.y * 0.44]:
-		TrapMesh.cyl(root, Vector3(0, float(sy), 0.03), 0.024, 0.024, sz.x, frame, Vector3(0, 0, PI * 0.5), 8)
+		TrapMesh.cyl(root, Vector3(0, float(sy), 0.032), 0.024, 0.024, sz.x, frame, Vector3(0, 0, PI * 0.5), 8)
+	# Jika papan berdiri bebas, WAJIB pasang 2 tiang kayu kokoh tertancap ke tanah y = 0!
+	if with_posts:
+		var post_h: float = pos.y + sz.y * 0.35
+		for px in [-sz.x * 0.38, sz.x * 0.38]:
+			TrapMesh.cyl(root, Vector3(float(px), -pos.y + post_h * 0.5, -0.04), 0.045, 0.055, post_h, frame, Vector3.ZERO, 8)
 	var l := Label3D.new()
 	l.text = text_str
 	l.font_size = 32
@@ -881,14 +1263,14 @@ func _make_board(pos: Vector3, rot_y_deg: float, text_str: String, wood: Materia
 	l.outline_modulate = Color(0.3, 0.16, 0.06)
 	l.outline_size = 8
 	l.line_spacing = -3.0
-	l.position = Vector3(0, 0, 0.042)
+	l.position = Vector3(0, 0, 0.048)
 	root.add_child(l)
 
 
-# ================================================================ GRAFIK RIMBUN ALA ZONA 1 (NatureScatter + DecorTree)
+# ================================================================ GRAFIK RIMBUN (NatureScatter + Pohon Realistis NatureKit)
 func _build_zone_2_nature() -> void:
-	var lite := QualityPreset.detect() != QualityPreset.Preset.HIGH
-	# Pohon peneduh DecorTree organik di balik pagar agar sinar matahari sore berbintik alami
+	var h1: float = maxf(NatureKit.mesh_height("quat_CommonTree_1"), 1.0)
+	var h3: float = maxf(NatureKit.mesh_height("quat_CommonTree_3"), 1.0)
 	var shade_trees := [
 		[Vector3(-6.2, 0, 4.0), 6.2, 21],
 		[Vector3(6.4, 0, 1.5), 6.8, 22],
@@ -906,9 +1288,13 @@ func _build_zone_2_nature() -> void:
 		[Vector3(-8.4, 0, -101.0), 6.5, 34],
 	]
 	for st in shade_trees:
-		DecorTree.build(level_props, st[0], float(st[1]), int(st[2]), lite)
+		var seed_i: int = int(st[2])
+		var m_name: String = "quat_CommonTree_1" if seed_i % 2 == 0 else "quat_CommonTree_3"
+		var mh: float = h1 if seed_i % 2 == 0 else h3
+		var tree_node := NatureKit.make_model(m_name, float(st[1]) / mh, float(seed_i) * 1.15, true)
+		tree_node.position = st[0]
+		level_props.add_child(tree_node)
 
-	# NatureScatter penuh: rumput 3D lebat, bunga tepi, batu alam, daun gugur, 46 pohon cakrawala, daun jatuh!
 	NatureScatter.scatter(self, level_props, {
 		"seed": 206,
 		"bounds": Rect2(Vector2(-26.0, -124.0), Vector2(68.0, 142.0)),
@@ -921,21 +1307,36 @@ func _build_zone_2_nature() -> void:
 		"rock_density": 0.004,
 		"litter_per_tree": 22,
 		"far_tree_count": 46,
-		"far_tree_builder": func(p: Vector3, _yaw: float, sc: float) -> void:
-			DecorTree.build(level_props, p, 5.8 * sc, absi(int(p.x * 13.0) + int(p.z * 7.0) * 3), true),
+		"far_tree_builder": func(p: Vector3, yaw: float, sc: float) -> void:
+			var pick: int = absi(int(p.x * 13.0) + int(p.z * 7.0))
+			var m_name: String = "quat_CommonTree_1" if pick % 2 == 0 else "quat_CommonTree_3"
+			var mh: float = h1 if pick % 2 == 0 else h3
+			var ft := NatureKit.make_model(m_name, (6.0 * sc) / mh, yaw, false)
+			ft.position = p
+			level_props.add_child(ft),
 		"far_tree_min_band": 10,
 		"far_tree_max_band": 62,
 		"falling_leaf_emitters": 14,
 		"trap_clear_radius": 2.0,
 		"extra_floor_rects": _extra_floor_rects,
 		"extra_clear_circles": [
-			Vector3(20.0, 4.8, -57.4),   # Jangkauan Topiari Anjing tetap bersih terbaca
-			Vector3(0.0, 3.6, -87.5),    # Gazebo Taman
+			Vector3(20.0, 4.8, -57.4),
+			Vector3(0.0, 3.6, -87.5),
 		],
 	})
 
 
-# ================================================================ HELPER KOTAK & CLIMBABLE
+func _physics_process(delta: float) -> void:
+	if is_instance_valid(_swing_pivot):
+		_swing_t += delta
+		var amp: float = 0.025
+		if is_instance_valid(player_cat):
+			var d: float = Vector2(player_cat.global_position.x - _swing_center.x, player_cat.global_position.z - _swing_center.z).length()
+			if d < 0.9 and player_cat.global_position.y > 0.35:
+				amp = 0.095
+		_swing_pivot.rotation.x = lerpf(_swing_pivot.rotation.x, sin(_swing_t * 2.4) * amp, clampf(delta * 5.0, 0.0, 1.0))
+
+
 func _add_vis_box(pos: Vector3, size: Vector3, mat: Material, parent: Node3D = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -948,26 +1349,7 @@ func _add_vis_box(pos: Vector3, size: Vector3, mat: Material, parent: Node3D = n
 	return mi
 
 
-func _add_climbable_box(pos: Vector3, size: Vector3, mat: Material) -> StaticBody3D:
-	var sb := StaticBody3D.new()
-	sb.add_to_group("climbable")
-	sb.position = pos
-	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = size
-	cs.shape = sh
-	sb.add_child(cs)
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	sb.add_child(mi)
-	level_props.add_child(sb)
-	return sb
-
-
-# ================================================================ TRANSISI & INPUT
+# ================================================================ TRANSISI & ANIMASI MASUK RUMAH
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause_menu") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -981,12 +1363,17 @@ func _on_zone_exit_entered(body: Node3D) -> void:
 		if body.get("is_dead") == true:
 			return
 		_zone_completed = true
+		body.set("controls_locked", true)
 		for t in get_tree().get_nodes_in_group("traps"):
 			if t != _banyan_finale and t.has_method("freeze_trap"):
 				t.call("freeze_trap")
+		open_mansion_doors()
 		if is_instance_valid(_banyan_finale) and _banyan_finale.has_method("on_cat_passed"):
 			_banyan_finale.call("on_cat_passed")
-		await get_tree().create_timer(1.05).timeout
+		# Kucing melangkah halus masuk melewati pintu terbuka sebelum transisi ke Zona 3
+		var walk_tw := create_tween()
+		walk_tw.tween_property(body, "global_position", Vector3(0.0, 0.55, -113.8), 1.15).set_trans(Tween.TRANS_SINE)
+		await get_tree().create_timer(1.25).timeout
 		if is_inside_tree():
 			GameManager.advance_to_zone(ZONE_3_SCENE)
 

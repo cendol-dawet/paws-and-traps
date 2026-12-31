@@ -1,12 +1,13 @@
 extends TrapRhythm
-## Pohon Apel Penembak (Zone 2, Babak 2). Kebohongan: "pohon buah manis di tepi taman."
+## Pohon Apel Penembak (Zone 2, Babak 2 — memakai model pohon 3D realistis NatureKit!).
+## Kebohongan: "pohon buah manis rindang di tepi taman."
 ## Tell (0,78 dtk, khas): dahan ketapel melenting ke belakang + bunyi krek + kuncup berkedip.
 ## Commit: melontarkan apel merah cepat ke posisi perkiraan kucing (predict_player_pos).
 ## Recovery palsu: menembak apel ke-2 bila kucing buru-buru maju.
 ## Sebab-Akibat 1: bila dipancing Meong (F) dan `cause_target` terisi (Act2_DurianDrop),
-## apel nyasar menghantam dahan durian sehingga durian jatuh mengganjal Semak Rahang!
+## apel nyasar menghantam dahan durian sehingga durian jatuh mengganjal Chomper!
 
-const DecorTree := preload("res://scripts/visual/decor_tree.gd")
+const NatureKit := preload("res://scripts/visual/nature_kit.gd")
 
 @export var cause_target: Node3D = null
 @export var apple_speed: float = 11.5
@@ -38,9 +39,8 @@ func _build() -> void:
 
 	var bark := TrapMesh.noise_mat("apple_bark", Color(0.28, 0.18, 0.1), Color(0.42, 0.27, 0.15),
 		Color(0.52, 0.34, 0.2), 1.4, 3.0, 0.88, 2.5, 0.6)
-	var leaf := DecorTree._leaf_mat(0)
-	var leaf_d := DecorTree._leaf_mat(2)
 	var apple_mat := TrapMesh.mat("apple_red", Color(0.92, 0.14, 0.15), 0.24, 0.0, 0.5)
+	var stem_mat := TrapMesh.mat("apple_stem", Color(0.32, 0.2, 0.1), 0.85)
 
 	_apple_mesh = SphereMesh.new()
 	_apple_mesh.radius = 0.21
@@ -49,18 +49,23 @@ func _build() -> void:
 	_apple_shape = SphereShape3D.new()
 	_apple_shape.radius = 0.21
 
-	# Batang solid + tajuk bulat rindang
-	TrapMesh.static_box(self, Vector3(0, 1.3, 0), Vector3(0.55, 2.6, 0.55))
-	TrapMesh.cyl(self, Vector3(0, 1.25, 0), 0.26, 0.38, 2.5, bark, Vector3.ZERO, 12)
-	TrapMesh.sphere(self, Vector3(0.0, 2.95, 0.0), 1.25, leaf, Vector3(1.15, 0.95, 1.15), 16)
-	TrapMesh.sphere(self, Vector3(-0.65, 2.55, 0.45), 0.8, leaf_d, Vector3.ONE, 12)
-	TrapMesh.sphere(self, Vector3(0.65, 2.65, -0.4), 0.82, leaf_d, Vector3.ONE, 12)
-	for ap_pos in [Vector3(-0.7, 2.8, 0.95), Vector3(0.85, 3.1, 0.5), Vector3(0.2, 3.55, -0.75)]:
-		TrapMesh.sphere(self, ap_pos, 0.15, apple_mat, Vector3.ONE, 10)
+	# Pohon realistis 3D dari NatureKit (quat_CommonTree_1) + collider batang solid!
+	TrapMesh.static_box(self, Vector3(0, 1.3, 0), Vector3(0.58, 2.6, 0.58))
+	var th: float = maxf(NatureKit.mesh_height("quat_CommonTree_1"), 1.0)
+	var tree_vis := NatureKit.make_model("quat_CommonTree_1", 4.85 / th, 0.4, true)
+	add_child(tree_vis)
+	# Buah apel merah menggantung rapi di antara dedaunan asli
+	for ap_pos in [
+		Vector3(-0.78, 2.75, 0.72), Vector3(0.86, 3.05, 0.48),
+		Vector3(0.22, 3.55, -0.78), Vector3(-0.28, 2.62, 0.92),
+		Vector3(0.55, 2.82, -0.45),
+	]:
+		TrapMesh.sphere(self, ap_pos, 0.14, apple_mat, Vector3.ONE, 10)
+		TrapMesh.cyl(self, ap_pos + Vector3(0, 0.14, 0), 0.014, 0.014, 0.1, stem_mat, Vector3.ZERO, 5)
 
 	# Dahan ketapel yang melenting saat tell/wind-up
-	_branch_pivot = TrapMesh.pivot(self, Vector3(0.45, 2.05, 0.0), "CatapultBranch")
-	TrapMesh.cyl(_branch_pivot, Vector3(0.55, 0.18, 0.0), 0.07, 0.11, 1.25, bark, Vector3(0, 0, -1.25), 8)
+	_branch_pivot = TrapMesh.pivot(self, Vector3(0.35, 2.05, 0.0), "CatapultBranch")
+	TrapMesh.cyl(_branch_pivot, Vector3(0.55, 0.18, 0.0), 0.065, 0.1, 1.25, bark, Vector3(0, 0, -1.25), 8)
 	_held_apple = TrapMesh.sphere(_branch_pivot, Vector3(1.08, 0.34, 0.0), 0.21, apple_mat, Vector3.ONE, 12)
 	add_tell_glow(_branch_pivot, Vector3(0.95, 0.42, 0.16), 0.07, Color(1.0, 0.35, 0.25))
 
@@ -82,7 +87,6 @@ func _on_windup_start() -> void:
 
 
 func _windup_process(_delta: float, progress: float) -> void:
-	# Dahan tertarik ke belakang seperti ketapel
 	_branch_pivot.rotation.z = lerpf(0.0, 0.72, sin(progress * PI * 0.5))
 
 
