@@ -33,8 +33,9 @@ func _build() -> void:
 		death_caption = "Kena semprot, nyemplung kolam."
 	say_height = 1.9
 
-	var brass := TrapMesh.mat("sprink_brass", Color(0.84, 0.66, 0.24), 0.28, 0.75)
-	var pipe := TrapMesh.mat("sprink_pipe", Color(0.28, 0.34, 0.38), 0.45, 0.6)
+	var brass := TrapMesh.mat("sprink_brass", Color(0.95, 0.76, 0.22), 0.22, 0.82)
+	var pipe := TrapMesh.mat("sprink_pipe", Color(0.76, 0.24, 0.18), 0.38, 0.55)
+	var hose_mat := TrapMesh.mat("sprink_hose", Color(0.18, 0.62, 0.28), 0.55, 0.05)
 	var water_mat := StandardMaterial3D.new()
 	water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water_mat.albedo_color = Color(0.45, 0.85, 1.0, 0.68)
@@ -43,16 +44,20 @@ func _build() -> void:
 	water_mat.emission = Color(0.35, 0.78, 1.0)
 	water_mat.emission_energy_multiplier = 0.25
 
-	# Pipa berdiri + alas kokoh
-	TrapMesh.static_box(self, Vector3(0, 0.25, 0), Vector3(0.42, 0.5, 0.42))
-	TrapMesh.cyl(self, Vector3(0, 0.05, 0), 0.28, 0.32, 0.1, pipe, Vector3.ZERO, 12)
-	TrapMesh.cyl(self, Vector3(0, 0.24, 0), 0.09, 0.11, 0.42, pipe, Vector3.ZERO, 10)
-	add_tell_glow(self, Vector3(0.0, 0.54, 0.0), 0.075, Color(0.45, 0.92, 1.0))
+	# Dudukan penyiram air mencolok (merah-kuningan) + selang hijau taman yang langsung dikenali!
+	TrapMesh.static_box(self, Vector3(0, 0.34, 0), Vector3(0.48, 0.68, 0.48))
+	TrapMesh.cyl(self, Vector3(0, 0.07, 0), 0.38, 0.44, 0.14, pipe, Vector3.ZERO, 14)
+	TrapMesh.cyl(self, Vector3(0, 0.36, 0), 0.11, 0.14, 0.56, pipe, Vector3.ZERO, 12)
+	TrapMesh.cyl(self, Vector3(0, 0.62, 0), 0.16, 0.16, 0.06, brass, Vector3.ZERO, 12)
+	# Selang air hijau terhubung dari pangkal penyiram menuju pinggir kolam (+X)
+	TrapMesh.cyl(self, Vector3(0.85, 0.05, 0.05), 0.045, 0.045, 1.5, hose_mat, Vector3(0.0, 0.12, PI * 0.5), 8)
+	TrapMesh.cyl(self, Vector3(1.55, 0.05, 0.28), 0.045, 0.045, 0.6, hose_mat, Vector3(0.0, -0.45, PI * 0.5), 8)
+	add_tell_glow(self, Vector3(0.0, 0.76, 0.0), 0.095, Color(0.45, 0.92, 1.0))
 
-	_spinner = TrapMesh.pivot(self, Vector3(0.0, 0.48, 0.0), "SpinnerPivot")
-	TrapMesh.cyl(_spinner, Vector3(0, 0, 0), 0.12, 0.12, 0.14, brass, Vector3.ZERO, 12)
-	TrapMesh.cyl(_spinner, Vector3(0.22, 0.02, 0), 0.045, 0.055, 0.38, brass, Vector3(0, 0, PI * 0.5), 8)
-	TrapMesh.cyl(_spinner, Vector3(-0.22, 0.02, 0), 0.045, 0.055, 0.38, brass, Vector3(0, 0, PI * 0.5), 8)
+	_spinner = TrapMesh.pivot(self, Vector3(0.0, 0.68, 0.0), "SpinnerPivot")
+	TrapMesh.cyl(_spinner, Vector3(0, 0, 0), 0.14, 0.14, 0.16, brass, Vector3.ZERO, 12)
+	TrapMesh.cyl(_spinner, Vector3(0.28, 0.03, 0), 0.05, 0.065, 0.48, brass, Vector3(0, 0, PI * 0.5), 8)
+	TrapMesh.cyl(_spinner, Vector3(-0.28, 0.03, 0), 0.05, 0.065, 0.48, brass, Vector3(0, 0, PI * 0.5), 8)
 
 	# Pancaran air kiri-kanan
 	_jets = TrapMesh.pivot(_spinner, Vector3.ZERO, "Jets")

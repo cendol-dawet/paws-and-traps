@@ -78,7 +78,7 @@ const ACT_BOARDS: Array = [
 	[Vector3(-2.52, 1.38, 3.2), 90.0, "Dilarang gali pot.\nTimunnya baru panen.", false],
 	[Vector3(5.6, 1.38, -20.92), 0.0, "Awas duren jatuh.\nBukan gratis, Pus.", false],
 	[Vector3(20.08, 1.38, -25.4), 90.0, "Pipa rumah kaca bocor!\nPanjat meja bibit (E) biar kering.", false],
-	[Vector3(19.1, 1.32, -46.35), 22.0, "Patung anjingnya cuma hiasan.\nCoba ngeong ke pipa.", true],
+	[Vector3(24.3, 1.24, -46.15), -22.0, "Patung anjingnya galak!\nNgeong (Klik Kanan / F)\ndekat penyiram air!", true],
 	[Vector3(11.3, 1.32, -53.2), 90.0, "Jembatannya pemalu.\nAirnya dingin, lho.", true],
 	[Vector3(3.32, 1.38, -72.8), -90.0, "Akar Beringinnya aktif.\nNeduh & ngeong di gazebo.", false],
 ]
@@ -148,6 +148,16 @@ class WindChimePost:
 		var brass := TrapMesh.mat("chime_brass", Color(0.92, 0.76, 0.28), 0.22, 0.85)
 		var bird := TrapMesh.mat("chime_bird", Color(0.86, 0.84, 0.78), 0.55)
 		TrapMesh.cyl(self, Vector3(0, 1.05, 0), 0.06, 0.08, 2.1, wood, Vector3.ZERO, 8)
+		var sb := StaticBody3D.new()
+		sb.name = "WindChimeSolid"
+		var cs := CollisionShape3D.new()
+		var sh := CylinderShape3D.new()
+		sh.radius = 0.1
+		sh.height = 2.1
+		cs.shape = sh
+		cs.position = Vector3(0, 1.05, 0)
+		sb.add_child(cs)
+		add_child(sb)
 		TrapMesh.box(self, Vector3(-0.25, 2.02, 0), Vector3(0.65, 0.08, 0.08), wood)
 		TrapMesh.sphere(self, Vector3(0, 2.2, 0), 0.14, bird, Vector3(1.1, 0.9, 1.35), 10)
 		TrapMesh.cyl(self, Vector3(0, 2.22, 0.18), 0.01, 0.04, 0.12, brass, Vector3(PI * 0.5, 0, 0), 6)
@@ -490,24 +500,24 @@ func _build_paths_and_water() -> void:
 	_add_fatal_water(Vector3(19.5, 0.0, -53.2), Vector2(3.6, 3.6), true)
 	_add_fatal_water(Vector3(26.8, 0.0, -53.2), Vector2(3.4, 10.6), false)
 
-	# 3. Danau Teratai Babak 5
+	# 3. Danau Teratai Babak 5 + Ramp landai rata tanah (<= 12°, NOL bibir tegak, jalan langsung naik tanpa lompat!)
 	_add_fatal_water(Vector3(1.6, 0.0, -57.5), Vector2(16.8, 11.8), false)
 
-	_add_ramp(Vector3(10.45, 0.15, -57.5), Vector3(1.15, 0.3, 2.5), deg_to_rad(-15.0), stone_light)
-	_add_ramp(Vector3(-7.25, 0.15, -57.5), Vector3(1.15, 0.3, 2.5), deg_to_rad(15.0), stone_light)
+	_add_smooth_ramp_x(11.35, 9.85, -57.5, 2.65, 0.32, stone_light)
+	_add_smooth_ramp_x(-8.25, -6.70, -57.5, 2.65, 0.32, stone_light)
 
-	# Pulau Batu Tengah
+	# Pulau Batu Tengah (tinggi sejajar 0.325 m persis dengan dek Jembatan Putri Malu -> mulus tanpa undakan!)
 	var island := StaticBody3D.new()
-	island.position = Vector3(1.6, 0.15, -57.5)
+	island.position = Vector3(1.6, 0.1625, -57.5)
 	var ics := CollisionShape3D.new()
 	var ish := BoxShape3D.new()
-	ish.size = Vector3(3.2, 0.3, 3.6)
+	ish.size = Vector3(3.32, 0.325, 3.6)
 	ics.shape = ish
 	island.add_child(ics)
-	LevelPropKit.add_box_mat(island, Vector3.ZERO, Vector3(3.2, 0.3, 3.6), stone_dark, false)
-	LevelPropKit.add_box_mat(island, Vector3(0, 0.16, 0), Vector3(2.8, 0.04, 3.2), LevelPropKit.get_grass_material(), false)
+	LevelPropKit.add_box_mat(island, Vector3.ZERO, Vector3(3.32, 0.325, 3.6), stone_dark, false)
+	LevelPropKit.add_box_mat(island, Vector3(0, 0.165, 0), Vector3(2.85, 0.03, 3.2), LevelPropKit.get_grass_material(), false)
 	level_props.add_child(island)
-	var isl_bench := LevelPropKit.add_bench(level_props, Vector3(1.6, 0.32, -58.65), 0.0)
+	var isl_bench := LevelPropKit.add_bench(level_props, Vector3(1.6, 0.34, -58.65), 0.0)
 	isl_bench.add_to_group("climbable")
 
 	# Daun Teratai solid tempat Fish #7 + daun teratai hias & bunga teratai
@@ -540,18 +550,30 @@ func _build_paths_and_water() -> void:
 		level_props.add_child(rock)
 
 
-func _add_ramp(pos: Vector3, size: Vector3, rot_z: float, mat: Material) -> void:
+## Ramp batu landai (ujung bawah ditanam rata y = -0.015 di bawah tanah agar kucing jalan lurus naik tanpa lompat!)
+func _add_smooth_ramp_x(x_low: float, x_high: float, z_center: float, width_z: float, target_y: float, mat: Material) -> void:
+	var dx: float = x_high - x_low
+	var run: float = absf(dx)
+	var rise: float = target_y + 0.015
+	var slope_len: float = sqrt(run * run + rise * rise)
+	var angle: float = atan2(rise, run)
+	var rot_z: float = angle if dx > 0.0 else -angle
+	var thick: float = 0.14
+	var mid_x: float = (x_low + x_high) * 0.5
+	var mid_y: float = (target_y - 0.015) * 0.5 - (thick * 0.5) * cos(angle)
+
 	var sb := StaticBody3D.new()
-	sb.position = pos
+	sb.name = "SmoothBridgeRamp"
+	sb.position = Vector3(mid_x, mid_y, z_center)
 	sb.rotation.z = rot_z
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
-	sh.size = size
+	sh.size = Vector3(slope_len, thick, width_z)
 	cs.shape = sh
 	sb.add_child(cs)
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = size
+	bm.size = Vector3(slope_len, thick, width_z)
 	mi.mesh = bm
 	mi.material_override = mat
 	sb.add_child(mi)
@@ -642,7 +664,7 @@ func _build_greenhouse_and_gazebo() -> void:
 
 	for gx in [-1.75, 1.75]:
 		for gz in [-3.4, 0.0, 3.4]:
-			LevelPropKit.add_box_mat(gh, Vector3(float(gx), 1.8, float(gz)), Vector3(0.14, 3.6, 0.14), frame, false)
+			LevelPropKit.add_box_mat(gh, Vector3(float(gx), 1.8, float(gz)), Vector3(0.14, 3.6, 0.14), frame, true)
 	for gz in [-3.4, 0.0, 3.4]:
 		LevelPropKit.add_box_mat(gh, Vector3(0.0, 3.6, float(gz)), Vector3(3.7, 0.12, 0.14), frame, false)
 	LevelPropKit.add_box_mat(gh, Vector3(0.0, 3.66, 0.0), Vector3(3.7, 0.06, 7.0), glass, false, 0.0, false)
@@ -728,12 +750,23 @@ func _add_leaking_pipe_prop(pos: Vector3) -> void:
 	level_props.add_child(pipe_n)
 	var copper := TrapMesh.mat("leak_copper", Color(0.68, 0.42, 0.24), 0.32, 0.78)
 	var flange := TrapMesh.mat("leak_flange", Color(0.32, 0.34, 0.36), 0.42, 0.72)
+	var iron := TrapMesh.mat("culvert_iron", Color(0.16, 0.18, 0.2), 0.4, 0.75)
+	var stone_dark := LevelPropKit.get_stone_material(true)
 	var water_jet := StandardMaterial3D.new()
 	water_jet.albedo_color = Color(0.55, 0.84, 0.96, 0.78)
 	water_jet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water_jet.roughness = 0.08
 	water_jet.metallic = 0.1
-	# Pipa tembaga keluar dari pagar barat + katup patah + pancaran air jatuh ke genangan
+	# 1. Pipa tembaga bocor di sisi barat + collider solid
+	var pipe_col := StaticBody3D.new()
+	pipe_col.name = "LeakingPipeSolid"
+	var pcs := CollisionShape3D.new()
+	var psh := BoxShape3D.new()
+	psh.size = Vector3(0.62, 0.3, 0.3)
+	pcs.shape = psh
+	pcs.position = Vector3(0.3, 0.76, 0.0)
+	pipe_col.add_child(pcs)
+	pipe_n.add_child(pipe_col)
 	TrapMesh.cyl(pipe_n, Vector3(0.28, 0.76, 0.0), 0.09, 0.09, 0.65, copper, Vector3(0.0, 0.0, PI * 0.5), 10)
 	TrapMesh.cyl(pipe_n, Vector3(0.55, 0.76, 0.0), 0.12, 0.12, 0.08, flange, Vector3(0.0, 0.0, PI * 0.5), 10)
 	TrapMesh.cyl(pipe_n, Vector3(0.95, 0.46, 0.0), 0.06, 0.12, 0.95, water_jet, Vector3(0.0, 0.0, -0.78), 8)
@@ -752,6 +785,43 @@ func _add_leaking_pipe_prop(pos: Vector3) -> void:
 	splash.initial_velocity_max = 2.8
 	splash.gravity = Vector3(0.0, -7.5, 0.0)
 	pipe_n.add_child(splash)
+
+	# 2. Batu alam & kerikil tepi sungai kecil taman + arus buih mengalir ke timur
+	var bank_rocks := [
+		Vector3(0.8, -0.08, -1.62), Vector3(2.3, -0.09, -1.68), Vector3(4.1, -0.08, -1.64),
+		Vector3(1.2, -0.09, 1.66), Vector3(3.1, -0.08, 1.64), Vector3(4.6, -0.09, 1.62),
+	]
+	for br in bank_rocks:
+		var rk := NatureKit.make_model("kay_Rock_2_B", 0.48, br.x * 1.7 + br.z, false)
+		rk.position = br
+		pipe_n.add_child(rk)
+	var flow := CPUParticles3D.new()
+	flow.position = Vector3(1.4, 0.09, 0.0)
+	flow.amount = 16
+	flow.lifetime = 1.8
+	var fm := BoxMesh.new()
+	fm.size = Vector3(0.28, 0.015, 0.07)
+	fm.material = water_jet
+	flow.mesh = fm
+	flow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	flow.emission_box_extents = Vector3(0.3, 0.01, 1.25)
+	flow.direction = Vector3(1.0, 0.0, 0.0)
+	flow.spread = 4.0
+	flow.initial_velocity_min = 2.6
+	flow.initial_velocity_max = 3.6
+	flow.gravity = Vector3.ZERO
+	pipe_n.add_child(flow)
+
+	# 3. Gorong-gorong / saluran pembuangan batu berjeruji di ujung timur sungai (x = 28.45)
+	var drain := Node3D.new()
+	drain.name = "StreamStoneCulvert"
+	drain.position = Vector3(8.35, 0.0, 0.0)
+	pipe_n.add_child(drain)
+	TrapMesh.box(drain, Vector3(0.0, 0.42, 0.0), Vector3(0.32, 0.84, 1.45), stone_dark)
+	TrapMesh.box(drain, Vector3(-0.14, 0.24, 0.0), Vector3(0.1, 0.44, 0.96), TrapMesh.mat("culvert_dark", Color(0.06, 0.08, 0.1), 0.95))
+	for gi in range(5):
+		var gz: float = lerpf(-0.38, 0.38, float(gi) / 4.0)
+		TrapMesh.cyl(drain, Vector3(-0.18, 0.24, gz), 0.018, 0.018, 0.44, iron, Vector3.ZERO, 6)
 
 
 # ================================================================ PROP KREATIF & CLIMBABLE ORGANIK (NOL KOTAK POLOS!)
@@ -868,8 +938,17 @@ func _add_stone_garden_bench(pos: Vector3, rot_y_deg: float, stone: Material, st
 
 
 func _add_rain_barrel(pos: Vector3, wood: Material, wood_dark: Material, iron: Material) -> void:
-	var n := Node3D.new()
+	var n := StaticBody3D.new()
+	n.name = "RainBarrelSolid"
+	n.add_to_group("climbable")
 	n.position = pos
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 0.38
+	sh.height = 1.0
+	cs.shape = sh
+	cs.position = Vector3(0, 0.5, 0)
+	n.add_child(cs)
 	level_props.add_child(n)
 	var brass := TrapMesh.mat("tap_brass", Color(0.88, 0.7, 0.24), 0.28, 0.8)
 	TrapMesh.cyl(n, Vector3(0, 0.48, 0), 0.36, 0.34, 0.96, wood, Vector3.ZERO, 14)
@@ -883,18 +962,30 @@ func _add_pot_cluster(pos: Vector3) -> void:
 	var clay := TrapMesh.mat("pot_clay_c", Color(0.76, 0.36, 0.2), 0.76)
 	var bh: float = maxf(NatureKit.mesh_height("quat_Bush_Common_Flowers"), 0.2)
 	var ph: float = maxf(NatureKit.mesh_height("quat_Plant_1"), 0.2)
+	var sb := StaticBody3D.new()
+	sb.name = "PotClusterSolid"
+	sb.add_to_group("climbable")
+	sb.position = pos
+	level_props.add_child(sb)
 	var offsets := [
 		[Vector3(0, 0, 0), 1.0, "quat_Bush_Common_Flowers", bh],
 		[Vector3(0.42, 0, 0.24), 0.78, "quat_Plant_1", ph],
 		[Vector3(-0.32, 0, 0.34), 0.68, "quat_Bush_Common_Flowers", bh],
 	]
 	for o in offsets:
-		var p: Vector3 = pos + (o[0] as Vector3)
+		var lp: Vector3 = o[0] as Vector3
 		var sc: float = float(o[1])
-		TrapMesh.cyl(level_props, p + Vector3(0, 0.18 * sc, 0), 0.2 * sc, 0.14 * sc, 0.36 * sc, clay, Vector3.ZERO, 10)
-		var pl := NatureKit.make_model(str(o[2]), (0.42 * sc) / float(o[3]), p.x + p.z, false)
-		pl.position = p + Vector3(0, 0.34 * sc, 0)
-		level_props.add_child(pl)
+		var pcs := CollisionShape3D.new()
+		var psh := CylinderShape3D.new()
+		psh.radius = 0.21 * sc
+		psh.height = 0.38 * sc
+		pcs.shape = psh
+		pcs.position = lp + Vector3(0, 0.19 * sc, 0)
+		sb.add_child(pcs)
+		TrapMesh.cyl(sb, lp + Vector3(0, 0.18 * sc, 0), 0.2 * sc, 0.14 * sc, 0.36 * sc, clay, Vector3.ZERO, 10)
+		var pl := NatureKit.make_model(str(o[2]), (0.42 * sc) / float(o[3]), pos.x + lp.x + pos.z, false)
+		pl.position = lp + Vector3(0, 0.34 * sc, 0)
+		sb.add_child(pl)
 
 
 func _add_garden_swing(pos: Vector3, wood: Material, wood_dark: Material, iron: Material) -> void:
@@ -999,10 +1090,18 @@ func _add_tea_table_set(pos: Vector3, wood: Material, wood_dark: Material, iron:
 		level_props.add_child(ch)
 
 
-## Lentera Batu Jepang (Toro) menyala hangat — pengganti silinder semen aneh di Plaza!
+## Lentera Batu Jepang (Toro) menyala hangat — SOLID anti-tembus!
 func _add_japanese_toro_lantern(pos: Vector3, stone: Material, stone_dark: Material) -> void:
-	var n := Node3D.new()
+	var n := StaticBody3D.new()
+	n.name = "ToroLanternSolid"
 	n.position = pos
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 0.46
+	sh.height = 1.65
+	cs.shape = sh
+	cs.position = Vector3(0, 0.825, 0)
+	n.add_child(cs)
 	level_props.add_child(n)
 	var warm := LevelPropKit.get_mat(Color(1.0, 0.88, 0.52), 0.2, 0.0, 1.8)
 	TrapMesh.cyl(n, Vector3(0, 0.1, 0), 0.42, 0.5, 0.2, stone_dark, Vector3.ZERO, 6)
@@ -1027,8 +1126,19 @@ func _add_picnic_basket_corner(pos: Vector3) -> void:
 	var cloth := LevelPropKit.get_fabric_material(Color(0.84, 0.34, 0.28))
 	var wicker := TrapMesh.noise_mat("wicker", Color(0.58, 0.4, 0.2), Color(0.72, 0.52, 0.28), Color(0.82, 0.64, 0.36), 3.0, 4.0, 0.86, 2.5, 0.6)
 	_add_vis_box(pos + Vector3(0, 0.015, 0), Vector3(1.6, 0.02, 1.35), cloth)
-	TrapMesh.box(level_props, pos + Vector3(-0.25, 0.18, -0.15), Vector3(0.52, 0.32, 0.38), wicker)
-	TrapMesh.box(level_props, pos + Vector3(-0.25, 0.36, -0.15), Vector3(0.56, 0.05, 0.42), wicker)
+	var sb := StaticBody3D.new()
+	sb.name = "PicnicBasketSolid"
+	sb.add_to_group("climbable")
+	sb.position = pos + Vector3(-0.25, 0.0, -0.15)
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(0.56, 0.38, 0.42)
+	cs.shape = sh
+	cs.position = Vector3(0, 0.19, 0)
+	sb.add_child(cs)
+	TrapMesh.box(sb, Vector3(0, 0.18, 0), Vector3(0.52, 0.32, 0.38), wicker)
+	TrapMesh.box(sb, Vector3(0, 0.36, 0), Vector3(0.56, 0.05, 0.42), wicker)
+	level_props.add_child(sb)
 
 
 ## Dermaga Kayu Terapung & Gerbang Pergola Bunga Bougainvillea (Revisi #11 & #12 — pengganti 4 balok raksasa!)
@@ -1044,18 +1154,39 @@ func _build_lake_dock_and_pergola(wood: Material, wood_dark: Material, stone: Ma
 	for i in range(16):
 		var pz: float = -62.2 + float(i) * 0.6
 		TrapMesh.box(dock, Vector3(-7.95, 0.06, pz), Vector3(1.55, 0.08, 0.48), wood if i % 2 == 0 else wood_dark)
-	# Tiang tambat kecil & tali di ujung dermaga
+	# Tiang tambat kecil solid & climbable di ujung dermaga
+	var bollards := StaticBody3D.new()
+	bollards.name = "DockBollardsSolid"
+	bollards.add_to_group("climbable")
+	dock.add_child(bollards)
 	for pz in [-62.2, -59.8, -55.0, -52.8]:
-		TrapMesh.cyl(dock, Vector3(-7.18, 0.36, float(pz)), 0.075, 0.085, 0.72, wood_dark, Vector3.ZERO, 8)
+		TrapMesh.cyl(bollards, Vector3(-7.18, 0.36, float(pz)), 0.075, 0.085, 0.72, wood_dark, Vector3.ZERO, 8)
+		var bcs := CollisionShape3D.new()
+		var bsh := CylinderShape3D.new()
+		bsh.radius = 0.09
+		bsh.height = 0.72
+		bcs.shape = bsh
+		bcs.position = Vector3(-7.18, 0.36, float(pz))
+		bollards.add_child(bcs)
 
-	# 2. Gerbang Pergola Terbuka Bertiang Ramping + Rambatan Bunga Bougainvillea (pemandangan luas & estetik!)
+	# 2. Gerbang Pergola Terbuka Bertiang Ramping Solid (bukaan tengah lebar 3.7m di depan jembatan!)
 	var perg := Node3D.new()
 	perg.name = "BougainvilleaPergola"
 	perg.position = Vector3(-8.3, 0.0, -57.5)
 	level_props.add_child(perg)
+	var perg_posts := StaticBody3D.new()
+	perg_posts.name = "PergolaPostsSolid"
+	perg.add_child(perg_posts)
 	for px in [-0.95, 0.95]:
-		for pz in [-3.4, 0.0, 3.4]:
-			TrapMesh.cyl(perg, Vector3(float(px), 1.55, float(pz)), 0.09, 0.11, 3.1, wood_dark, Vector3.ZERO, 8)
+		for pz in [-3.4, -1.85, 1.85, 3.4]:
+			TrapMesh.cyl(perg_posts, Vector3(float(px), 1.55, float(pz)), 0.09, 0.11, 3.1, wood_dark, Vector3.ZERO, 8)
+			var pcs := CollisionShape3D.new()
+			var psh := CylinderShape3D.new()
+			psh.radius = 0.11
+			psh.height = 3.1
+			pcs.shape = psh
+			pcs.position = Vector3(float(px), 1.55, float(pz))
+			perg_posts.add_child(pcs)
 	for pz in [-3.4, -1.7, 0.0, 1.7, 3.4]:
 		TrapMesh.box(perg, Vector3(0.0, 3.12, float(pz)), Vector3(2.35, 0.11, 0.14), wood)
 	for px in [-0.95, 0.95]:
@@ -1081,9 +1212,20 @@ func _build_lake_dock_and_pergola(wood: Material, wood_dark: Material, stone: Ma
 func _add_garden_lantern(pos: Vector3) -> void:
 	var iron := TrapMesh.mat("gl_iron", Color(0.16, 0.17, 0.19), 0.45, 0.6)
 	var glow := LevelPropKit.get_mat(Color(1.0, 0.88, 0.52), 0.2, 0.0, 1.4)
-	TrapMesh.cyl(level_props, pos + Vector3(0, 0.55, 0), 0.05, 0.09, 1.1, iron, Vector3.ZERO, 8)
-	TrapMesh.box(level_props, pos + Vector3(0, 1.18, 0), Vector3(0.24, 0.26, 0.24), glow)
-	TrapMesh.cyl(level_props, pos + Vector3(0, 1.38, 0), 0.04, 0.24, 0.16, iron, Vector3.ZERO, 6)
+	var sb := StaticBody3D.new()
+	sb.name = "GardenLanternSolid"
+	sb.position = pos
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 0.15
+	sh.height = 1.45
+	cs.shape = sh
+	cs.position = Vector3(0, 0.725, 0)
+	sb.add_child(cs)
+	TrapMesh.cyl(sb, Vector3(0, 0.55, 0), 0.05, 0.09, 1.1, iron, Vector3.ZERO, 8)
+	TrapMesh.box(sb, Vector3(0, 1.18, 0), Vector3(0.24, 0.26, 0.24), glow)
+	TrapMesh.cyl(sb, Vector3(0, 1.38, 0), 0.04, 0.24, 0.16, iron, Vector3.ZERO, 6)
+	level_props.add_child(sb)
 
 
 # ================================================================ TRAP & 3 SEBAB-AKIBAT
@@ -1199,10 +1341,32 @@ func _upgrade_mansion_facade() -> void:
 		LevelPropKit.add_box(facade, Vector3(lxf, 4.5, -2.35), Vector3(0.26, 0.46, 0.26), Color(0.18, 0.19, 0.22), false, 0.0, 0.4, 0.5, false)
 		LevelPropKit.add_sphere(facade, Vector3(lxf, 4.35, -2.2), 0.18, 0.28, Color(1.0, 0.9, 0.55), 0.2, 1.2, false)
 
-	# Karpet merah sambutan + keset tenun alami di depan pintu (NOL kotak hijau ExitZoneMarker!)
-	LevelPropKit.add_box(facade, Vector3(0, 0.43, 1.55), Vector3(2.4, 0.025, 4.4), Color(0.58, 0.08, 0.09), false, 0.0, 0.95, 0.0, false)
+	# Karpet merah sambutan + keset tenun alami di depan pintu + RAMP HALUS TANPA LOMPAT untuk tangga teras!
+	# Matikan bibir collider tegak pada PorchStep1 & PorchStep2, ganti ramp landai 6.8° menyatu rata tanah!
+	($GiantMansionFacade/PorchStep1/CollisionShape3D as CollisionShape3D).disabled = true
+	($GiantMansionFacade/PorchStep2/CollisionShape3D as CollisionShape3D).disabled = true
+	var stair_ramp := StaticBody3D.new()
+	stair_ramp.name = "MansionStairSmoothRamp"
+	var run_z: float = 3.6  # lokal z = 6.6 (tanah y = -0.015) -> lokal z = 3.0 (teras y = 0.425)
+	var rise_y: float = 0.44
+	var ang_x: float = atan2(rise_y, run_z)
+	var ramp_len: float = sqrt(run_z * run_z + rise_y * rise_y)
+	var thick_r: float = 0.16
+	stair_ramp.position = Vector3(0.0, (0.425 - 0.015) * 0.5 - (thick_r * 0.5) * cos(ang_x), 4.8)
+	stair_ramp.rotation.x = ang_x
+	var srcs := CollisionShape3D.new()
+	var srsh := BoxShape3D.new()
+	srsh.size = Vector3(10.5, thick_r, ramp_len)
+	srcs.shape = srsh
+	stair_ramp.add_child(srcs)
+	facade.add_child(stair_ramp)
+	# Hamparan karpet merah landai menuruni tangga menuju taman agar tanjakan terbaca alami
+	var carpet_ramp := TrapMesh.box(facade, Vector3(0.0, 0.215, 4.85), Vector3(2.4, 0.025, ramp_len), TrapMesh.mat("mansion_carpet_r", Color(0.58, 0.08, 0.09), 0.95), Vector3(ang_x, 0.0, 0.0))
+	carpet_ramp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	LevelPropKit.add_box(facade, Vector3(0, 0.43, 1.15), Vector3(2.4, 0.025, 3.8), Color(0.58, 0.08, 0.09), false, 0.0, 0.95, 0.0, false)
 	for tx in [-1.22, 1.22]:
-		LevelPropKit.add_box(facade, Vector3(float(tx), 0.435, 1.55), Vector3(0.08, 0.03, 4.4), Color(0.95, 0.78, 0.24), false, 0.0, 0.35, 0.5, false)
+		LevelPropKit.add_box(facade, Vector3(float(tx), 0.435, 1.15), Vector3(0.08, 0.03, 3.8), Color(0.95, 0.78, 0.24), false, 0.0, 0.35, 0.5, false)
 	var mat_coir := TrapMesh.noise_mat("welcome_coir", Color(0.46, 0.32, 0.17), Color(0.6, 0.44, 0.25), Color(0.72, 0.55, 0.34), 2.8, 4.2, 0.95, 2.2, 0.5)
 	_add_vis_box(Vector3(0, 0.438, -1.25), Vector3(2.8, 0.032, 1.05), mat_coir, facade)
 
@@ -1250,11 +1414,21 @@ func _make_board(pos: Vector3, rot_y_deg: float, text_str: String, wood: Materia
 	TrapMesh.box(root, Vector3(0, 0, 0.024), sz - Vector3(0.12, 0.12, 0.01), wood)
 	for sy in [-sz.y * 0.44, sz.y * 0.44]:
 		TrapMesh.cyl(root, Vector3(0, float(sy), 0.032), 0.024, 0.024, sz.x, frame, Vector3(0, 0, PI * 0.5), 8)
-	# Jika papan berdiri bebas, WAJIB pasang 2 tiang kayu kokoh tertancap ke tanah y = 0!
+	# Jika papan berdiri bebas, WAJIB pasang 2 tiang kayu kokoh tertancap ke tanah y = 0 + collider solid!
 	if with_posts:
 		var post_h: float = pos.y + sz.y * 0.35
+		var pb := StaticBody3D.new()
+		pb.name = "BoardPostsSolid"
+		root.add_child(pb)
 		for px in [-sz.x * 0.38, sz.x * 0.38]:
-			TrapMesh.cyl(root, Vector3(float(px), -pos.y + post_h * 0.5, -0.04), 0.045, 0.055, post_h, frame, Vector3.ZERO, 8)
+			TrapMesh.cyl(pb, Vector3(float(px), -pos.y + post_h * 0.5, -0.04), 0.045, 0.055, post_h, frame, Vector3.ZERO, 8)
+			var pcs := CollisionShape3D.new()
+			var psh := CylinderShape3D.new()
+			psh.radius = 0.06
+			psh.height = post_h
+			pcs.shape = psh
+			pcs.position = Vector3(float(px), -pos.y + post_h * 0.5, -0.04)
+			pb.add_child(pcs)
 	var l := Label3D.new()
 	l.text = text_str
 	l.font_size = 32

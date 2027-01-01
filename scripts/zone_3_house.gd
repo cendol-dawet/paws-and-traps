@@ -18,37 +18,45 @@ const INDOOR_LIGHT_COLOR := Color(1.0, 0.76, 0.52)
 const PRACTICAL_COLOR := Color(1.0, 0.68, 0.40)
 const ROOF_MARGIN: float = 0.6
 
-# Footprint plafon per ruangan [pusat xz, ukuran xz], sampai muka luar dinding
+# Footprint plafon per ruangan [pusat xz, ukuran xz], sampai muka luar dinding (7 Babak, 10 Ruangan!)
 const ROOMS: Array = [
-	[Vector2(0.0, -2.8), Vector2(15.1, 20.7)], # ruang tamu
-	[Vector2(13.85, -9.1), Vector2(14.0, 8.1)], # lorong (kaki L timur-barat)
-	[Vector2(16.75, -25.35), Vector2(8.2, 24.4)], # lorong utara
-	[Vector2(26.55, -19.7), Vector2(12.8, 11.7)], # kamar jebakan
-	[Vector2(1.75, -31.1), Vector2(23.2, 12.9)], # dapur
-	[Vector2(-5.85, -40.35), Vector2(8.0, 7.0)], # koridor
-	[Vector2(0.0, -53.55), Vector2(21.7, 20.8)], # ruang akhir
+	[Vector2(0.0, -2.8), Vector2(15.1, 20.7)],     # R0: Ruang Tamu (Babak 1)
+	[Vector2(13.85, -9.1), Vector2(14.0, 8.1)],    # R1: Lorong Timur-Barat (Babak 2)
+	[Vector2(16.75, -25.35), Vector2(8.2, 24.4)],  # R2: Lorong Utara (Babak 2)
+	[Vector2(26.55, -19.7), Vector2(12.8, 11.7)],  # R3: Kamar Tidur Saku 1 (Babak 2)
+	[Vector2(1.75, -31.1), Vector2(23.2, 12.9)],   # R4: Dapur Panas & Dingin (Babak 3)
+	[Vector2(-0.5, -45.2), Vector2(18.7, 16.7)],   # R5: Perpustakaan & Ruang Kerja (Babak 4 - BARU)
+	[Vector2(16.5, -54.2), Vector2(16.7, 18.7)],   # R6: Ruang Cuci & Lorong Servis (Babak 5 - BARU)
+	[Vector2(8.0, -70.2), Vector2(33.7, 14.7)],    # R7: Aula Prasmanan / Ballroom (Babak 6 - BARU)
+	[Vector2(29.5, -70.2), Vector2(10.7, 12.7)],   # R8: Kamar Tamu Saku 2 (Babak 6 - BARU)
+	[Vector2(0.0, -87.7), Vector2(22.7, 21.7)],    # R9: Ruang Keluarga Utama / Arena Bos (Babak 7)
 ]
 
 # Tahap 2: jendela besar di lapis Dinding_Visual (di atas collider 3.2 m), menghadap matahari (+X/+Z).
-# [sumbu dinding ("z" = membujur sepanjang Z, garis x = c; "x" = melintang, garis z = c), garis, pusat, lebar,
-#  arah luar (±1), fake bounce FALLBACK]
 const WINDOW_Y0: float = 3.6
 const WINDOW_Y1: float = 6.6
 const WINDOWS: Array = [
-	["z", 7.2, 1.0, 6.0, 1.0, true], # ruang tamu, dinding timur
-	["x", 7.2, 4.85, 3.5, 1.0, false], # ruang tamu, dinding depan di samping pintu teras: kolam sinar jatuh di spawn (0, 4)
-	["z", 20.5, -7.5, 3.6, 1.0, false], # lorong, dinding timur
-	["z", 32.6, -19.7, 5.0, 1.0, false], # kamar jebakan, dinding timur
-	["x", -25.0, 0.0, 6.0, 1.0, false], # dapur, dinding utara (menghadap +Z); Tahap 4: fake bounce 3 -> 2
-	["z", 10.5, -53.5, 6.0, 1.0, true], # ruang akhir, dinding timur
+	["z", 7.2, 1.0, 6.0, 1.0, true],       # Ruang Tamu, dinding timur
+	["x", 7.2, 4.85, 3.5, 1.0, false],     # Ruang Tamu, dinding depan (sinar jatuh di spawn)
+	["z", 20.5, -7.5, 3.6, 1.0, false],    # Lorong, dinding timur
+	["z", 32.6, -19.7, 5.0, 1.0, false],   # Kamar Tidur Saku 1, dinding timur
+	["x", -25.0, 0.0, 6.0, 1.0, false],    # Dapur, dinding selatan (+Z)
+	["z", 8.5, -41.5, 4.6, 1.0, false],    # Perpustakaan, dinding timur
+	["z", 24.5, -54.2, 6.0, 1.0, false],   # Ruang Cuci, dinding timur
+	["x", -63.2, 2.0, 6.0, 1.0, false],    # Aula Prasmanan, dinding selatan (+Z)
+	["z", 34.5, -70.2, 5.0, 1.0, false],   # Kamar Tamu Saku 2, dinding timur
+	["z", 11.0, -87.7, 6.2, 1.0, true],    # Arena Bos Roomba Raja, dinding timur
 ]
 # Celah pintu dari tata letak dinding: [sumbu dinding, koordinat garis dinding, ujung celah a, ujung celah b]
 const DOORWAYS: Array = [
-	["z", 7.2, -12.45, -5.45], # ruang tamu -> lorong
-	["z", 20.5, -23.35, -15.9], # lorong -> kamar jebakan (pintu kanan)
-	["z", 13.0, -36.85, -25.35], # lorong -> dapur (pintu kiri)
-	["x", -37.2, -9.15, -2.85], # dapur -> koridor
-	["x", -43.5, -9.15, -2.15], # koridor -> ruang akhir
+	["z", 7.2, -12.45, -5.45],   # Ruang Tamu -> Lorong
+	["z", 20.5, -23.35, -15.9],  # Lorong -> Kamar Tidur Saku 1
+	["z", 13.0, -36.85, -25.35], # Lorong -> Dapur
+	["x", -37.2, -9.15, -2.85],  # Dapur -> Perpustakaan
+	["z", 8.5, -51.8, -45.8],    # Perpustakaan -> Ruang Cuci
+	["x", -63.2, 13.5, 19.5],    # Ruang Cuci -> Aula Prasmanan
+	["z", 24.5, -73.4, -67.0],   # Aula Prasmanan -> Kamar Tamu Saku 2
+	["x", -77.2, -3.2, 3.2],     # Aula Prasmanan -> Arena Bos Roomba Raja
 ]
 const BACKDROP_HDR := "res://assets/interior/backdrop/rosendal_park_sunset_2k.hdr"
 const BACKDROP_SHADER = preload("res://shaders/interior/window_backdrop.gdshader")
@@ -61,14 +69,51 @@ const CHANDELIER_SCALE: float = 2.8 # 1.04 m nyata → ±2.9 m; titik terendah �
 # Lampu gantung [posisi xz, nama OmniLight di IndoorLights yang dipindah ke lampu ("" = buat baru)]
 const CHANDELIERS: Array = [
 	[Vector2(0.0, -4.0), "LivingRoomLight"],
-	[Vector2(2.0, -31.0), "KitchenLight"],
-	[Vector2(0.0, -54.0), "FinalRoomLight"],
 	[Vector2(26.5, -19.7), ""],
+	[Vector2(2.0, -31.0), "KitchenLight"],
+	[Vector2(-0.5, -45.2), "StudyLight"],
+	[Vector2(16.5, -54.2), "LaundryLight"],
+	[Vector2(16.0, -70.2), "BallroomLightE"],
+	[Vector2(0.0, -70.2), "BallroomLightW"],
+	[Vector2(29.5, -70.2), ""],
+	[Vector2(0.0, -87.7), "FinalRoomLight"],
+]
+
+## 12 Ikan (FishPickup) tersebar di 7 babak — 100% di permukaan bebas/climbable E (bukan di dalam collider!)
+const FISH_SPOTS: Array[Vector3] = [
+	Vector3(-1.2, 1.50, -3.0),     # 0: Babak 1 — atas Meja Kopi Ruang Tamu (y=1.0, panjat E langsung!)
+	Vector3(-3.5, 1.45, -11.15),   # 1: Babak 1 — umpan squeaky tepat di atas Sofa Penelan (climbable E)
+	Vector3(15.2, 1.48, -16.5),    # 2: Babak 2 — atas Laci Penjegal Lorong (panjat E saat laci terbuka)
+	Vector3(25.9, 1.92, -18.0),    # 3: Babak 2 — Kamar Tidur Saku 1: atas nakas (y=1.4 via ottoman 0.52)
+	Vector3(29.2, 2.52, -19.7),    # 4: Babak 2 — Kamar Tidur Saku 1: atas kasur king (y=2.0 via nakas 1.4)
+	Vector3(9.4, 0.55, -28.8),     # 5: Babak 3 — Dapur: umpan squeaky di depan Pintu Kulkas
+	Vector3(4.4, 2.90, -33.2),     # 6: Babak 3 — Dapur: atas meja makan (y=2.4 via tangga ottoman 0.52 -> bangku 1.35)
+	Vector3(-1.5, 1.52, -45.2),    # 7: Babak 4 — Perpustakaan: atas Meja Kerja (y=1.0, panjat E)
+	Vector3(6.3, 1.45, -39.2),     # 8: Babak 4 — Perpustakaan: umpan squeaky di atas Sofa Penelan Baca
+	Vector3(20.8, 1.52, -56.5),    # 9: Babak 5 — Ruang Cuci: atas meja lipat cucian (y=1.0, panjat E)
+	Vector3(27.8, 1.92, -67.5),    # 10: Babak 6 — Kamar Tamu Saku 2: atas nakas lampu (y=1.4, panjat E)
+	Vector3(6.0, 1.52, -80.8),     # 11: Babak 7 — Arena Bos Roomba Raja: atas Meja Kopi (y=1.0, panjat E)
+]
+const SQUEAKY_FISH: Array[int] = [1, 5, 8]
+
+## Catatan tempel / papan kayu kecil berbingkai di dinding interior & standee arena bos (7 Babak!)
+## Format: [pos, rot_y_deg, text, with_stand]
+const WALL_NOTES: Array = [
+	[Vector3(6.77, 1.65, 3.2), -90.0, "ATURAN RUMAH #1\nKucing dilarang naik sofa!\n(Coba panjat meja kopi E)", false],
+	[Vector3(-0.3, 1.65, -12.37), 0.0, "Kursi kantor baru diservis.\nRodanya agak hiperaktif.", false],
+	[Vector3(20.07, 1.65, -13.0), -90.0, "Kamar kanan banyak ikan!\nNaik ottoman -> nakas -> kasur!", false],
+	[Vector3(9.8, 1.65, -36.77), 0.0, "KULKAS SENSITIF!\nNgeong (F / Klik Kanan) ke\nToaster buat ganjal pintu!", false],
+	[Vector3(-9.07, 1.65, -39.6), 90.0, "PERPUSTAKAAN TENANG\nAwas kursi kerja ngebut &\nsofa baca suka gigit!", false],
+	[Vector3(12.2, 1.65, -45.63), 180.0, "RUANG CUCI & SERVIS\nPancing Kursi Kantor (F/RMB)\nbiar nabrak Roomba di ujung!", false],
+	[Vector3(20.8, 1.65, -63.63), 180.0, "AULA PRASMANAN\nCek kamar tamu kanan\nsebelum hadapi Bos!", false],
+	[Vector3(34.07, 1.65, -70.2), -90.0, "TIPS LAWAN BOS:\nRoomba Raja suka ngebut\nkalau dipancing Meong!", false],
+	[Vector3(-2.6, 1.22, -79.4), -18.0, "ROOMBA RAJA PIKET!\nKardusmu dibawa lari!\nPancing (F/RMB) nabrak\ntembok 3x biar jatuh!", true],
 ]
 
 var _preset: QualityPreset.Preset = QualityPreset.Preset.FALLBACK
 var _walls: Array = [] # [pos, size, tint] tiap dinding, untuk detail arsitektur
 var _furniture: Array = [] # akar node perabot, untuk bayangan kontak
+var _fish_label: Label
 
 @onready var directional_light: DirectionalLight3D = $DirectionalLight3D
 @onready var wood_floor_mesh: MeshInstance3D = $FloorBody/WoodFloorMesh
@@ -94,6 +139,8 @@ func _ready() -> void:
 	wood_floor_mesh.material_override = floor_mat if floor_mat != null else LevelPropKit.get_wood_floor_material()
 	_tune_indoor_lights()
 	_build_zone_3_dollhouse()
+	_spawn_fish_and_notes()
+	_remap_saved_checkpoint()
 
 	if GameManager.has_checkpoint:
 		var cp := GameManager.current_checkpoint_pos
@@ -108,8 +155,11 @@ func _ready() -> void:
 	if player_cat.has_method("snap_camera"):
 		player_cat.call("snap_camera")
 
-	_update_deaths_label(GameManager.deaths)
 	GameManager.deaths_changed.connect(_update_deaths_label)
+	GameManager.stats_changed.connect(_update_stats_labels)
+	_build_stats_hud()
+	_begin_stats()
+	_update_deaths_label(GameManager.deaths)
 	btn_menu.pressed.connect(_return_to_main_menu)
 
 
@@ -168,68 +218,104 @@ func _build_zone_3_dollhouse() -> void:
 	var tile_pastel := Color(0.60, 0.60, 0.50)
 	var counter_blue := Color(0.40, 0.45, 0.36)
 
-	# --- 1. LANTAI KERAMIK DAPUR & KARPET BERMOTIF ---
-	# Tahap 4: krem bagian dalam karpet diturunkan (sebelumnya nyaris putih di eksposur indoor 2.0)
+	# --- 1. LANTAI KERAMIK DAPUR, RUANG CUCI & KARPET BERMOTIF (7 BABAK!) ---
 	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -3.5), Vector2(7.6, 11.5), Color(0.30, 0.40, 0.34), Color(0.58, 0.49, 0.38))
 	LevelPropKit.add_patterned_rug(level_props, Vector3(26.5, 0.0, -19.5), Vector2(8.5, 8.0), Color(0.46, 0.36, 0.40), Color(0.60, 0.51, 0.42))
+	# Dapur (keramik papan catur hangat)
 	LevelPropKit.add_box_mat(level_props, Vector3(2.5, 0.012, -31.0), Vector3(22.0, 0.025, 12.5), LevelPropKit.get_tile_material(tile_light), false, 0.0, false)
 	for ix in range(-7, 13, 2):
 		for iz in range(-36, -25, 2):
 			if (((ix + iz) >> 1) & 1) == 0:
 				LevelPropKit.add_box_mat(level_props, Vector3(float(ix), 0.02, float(iz)), Vector3(2.0, 0.02, 2.0), LevelPropKit.get_tile_material(tile_pastel), false, 0.0, false)
-	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -53.5), Vector2(14.0, 14.5), Color(0.66, 0.44, 0.26), Color(0.58, 0.48, 0.36))
+	# Babak 4: Karpet Perpustakaan (merah marun & emas hangat)
+	LevelPropKit.add_patterned_rug(level_props, Vector3(-0.5, 0.0, -45.2), Vector2(13.2, 11.4), Color(0.48, 0.22, 0.20), Color(0.66, 0.52, 0.36))
+	# Babak 5: Lantai Keramik Ruang Cuci (krem bersih & biru-sage lembut)
+	var laundry_tile_a := Color(0.76, 0.78, 0.74)
+	var laundry_tile_b := Color(0.56, 0.64, 0.62)
+	LevelPropKit.add_box_mat(level_props, Vector3(16.5, 0.012, -54.2), Vector3(15.6, 0.025, 17.6), LevelPropKit.get_tile_material(laundry_tile_a), false, 0.0, false)
+	for ix in range(10, 24, 2):
+		for iz in range(-62, -46, 2):
+			if (((ix + iz) >> 1) & 1) == 0:
+				LevelPropKit.add_box_mat(level_props, Vector3(float(ix), 0.02, float(iz)), Vector3(2.0, 0.02, 2.0), LevelPropKit.get_tile_material(laundry_tile_b), false, 0.0, false)
+	# Babak 6: Karpet Panjang Aula Prasmanan + Karpet Kamar Tamu Saku 2
+	LevelPropKit.add_patterned_rug(level_props, Vector3(8.0, 0.0, -70.2), Vector2(28.0, 8.8), Color(0.54, 0.26, 0.24), Color(0.70, 0.56, 0.38))
+	LevelPropKit.add_patterned_rug(level_props, Vector3(29.5, 0.0, -70.2), Vector2(7.6, 8.6), Color(0.34, 0.44, 0.46), Color(0.62, 0.54, 0.44))
+	# Babak 7: Karpet Arena Bos Roomba Raja
+	LevelPropKit.add_patterned_rug(level_props, Vector3(0.0, 0.0, -87.7), Vector2(15.0, 15.0), Color(0.66, 0.44, 0.26), Color(0.58, 0.48, 0.36))
 
-	# --- 2. TEMBOK RUANGAN BERTEKSTUR PLESTER HALUS + BASEBOARD KAYU + LUKISAN & JENDELA BERGORDEN ---
+	# --- 2. TEMBOK RUANGAN BERTEKSTUR PLESTER HALUS (7 BABAK, 10 RUANGAN RAPAT TANPA CELAH!) ---
+	# Babak 1: Ruang Tamu
 	_add_wall(Vector3(0.0, 1.6, 7.2), Vector3(15.1, 3.2, 0.7), wall_cream)
-	# Daun pintu teras (visual) setinggi kusen pintu raksasa 6.3 m
 	LevelPropKit.add_box_mat(level_props, Vector3(0.0, DOOR_HEAD_Y * 0.5, 6.72), Vector3(4.2, DOOR_HEAD_Y, 0.25), LevelPropKit.get_wood_plank_material(Color(0.46, 0.29, 0.16)), false)
 	_add_wall(Vector3(-7.2, 1.6, -2.8), Vector3(0.7, 3.2, 20.7), wall_cream)
 	_add_wall(Vector3(7.2, 1.6, 1.05), Vector3(0.7, 3.2, 13.0), wall_cream)
 	_add_wall(Vector3(2.9, 1.6, -12.8), Vector3(20.9, 3.2, 0.7), wall_cream)
 	_add_wall(Vector3(13.85, 1.6, -5.4), Vector3(14.0, 3.2, 0.7), wall_cream)
 
-	# Lorong Utara menuju Percabangan 2 Pintu
+	# Babak 2: Lorong Utara & Kamar Tidur Saku 1
 	_add_wall(Vector3(13.0, 1.6, -18.9), Vector3(0.7, 3.2, 12.9), wall_mint)
 	_add_wall(Vector3(20.5, 1.6, -10.5), Vector3(0.7, 3.2, 10.8), wall_mint)
 	_add_wall(Vector3(20.5, 1.6, -30.45), Vector3(0.7, 3.2, 14.2), wall_mint)
 	_add_wall(Vector3(16.75, 1.6, -37.2), Vector3(8.2, 3.2, 0.7), wall_mint)
-
-	# Kamar Tidur Jebakan Buntu (Pintu Kanan)
 	_add_wall(Vector3(26.5, 1.6, -14.2), Vector3(12.9, 3.2, 0.7), wall_peach)
 	_add_wall(Vector3(26.5, 1.6, -25.2), Vector3(12.9, 3.2, 0.7), wall_peach)
 	_add_wall(Vector3(32.6, 1.6, -19.7), Vector3(0.7, 3.2, 11.7), wall_peach)
 
-	# Dapur (Pintu Kiri: x = -9.5 .. +13.0, z = -25.0 .. -37.2)
+	# Babak 3: Dapur (x = -9.5..13.0, z = -25.0..-37.2)
 	_add_wall(Vector3(1.75, 1.6, -25.0), Vector3(23.2, 3.2, 0.7), wall_mint)
 	_add_wall(Vector3(-9.5, 1.6, -31.1), Vector3(0.7, 3.2, 12.9), wall_mint)
 	_add_wall(Vector3(5.4, 1.6, -37.2), Vector3(16.5, 3.2, 0.7), wall_mint)
 
-	# Koridor pendek ke Ruang Keluarga (tersambung rapat di kedua sudut!)
-	_add_wall(Vector3(-9.5, 1.6, -40.35), Vector3(0.7, 3.2, 7.0), wall_cream)
-	_add_wall(Vector3(-10.0, 1.6, -43.5), Vector3(1.7, 3.2, 0.7), wall_cream)
-	_add_wall(Vector3(-2.2, 1.6, -40.35), Vector3(0.7, 3.2, 7.0), wall_cream)
+	# Babak 4: Perpustakaan & Ruang Kerja (x = -9.5..8.5, z = -37.2..-53.2)
+	_add_wall(Vector3(-9.5, 1.6, -45.2), Vector3(0.7, 3.2, 16.7), wall_peach)
+	_add_wall(Vector3(-0.5, 1.6, -53.2), Vector3(18.7, 3.2, 0.7), wall_peach)
+	_add_wall(Vector3(8.5, 1.6, -41.5), Vector3(0.7, 3.2, 8.6), wall_peach)
+	_add_wall(Vector3(8.5, 1.6, -52.5), Vector3(0.7, 3.2, 1.4), wall_peach)
 
-	# Ruang Keluarga Akhir
-	_add_wall(Vector3(4.35, 1.6, -43.5), Vector3(13.0, 3.2, 0.7), wall_cream)
-	_add_wall(Vector3(-10.5, 1.6, -53.55), Vector3(0.7, 3.2, 20.8), wall_cream)
-	_add_wall(Vector3(10.5, 1.6, -53.55), Vector3(0.7, 3.2, 20.8), wall_cream)
-	_add_wall(Vector3(0.0, 1.6, -63.6), Vector3(21.7, 3.2, 0.7), wall_peach)
+	# Babak 5: Ruang Cuci & Lorong Servis (x = 8.5..24.5, z = -45.2..-63.2)
+	_add_wall(Vector3(16.5, 1.6, -45.2), Vector3(16.7, 3.2, 0.7), wall_mint)
+	_add_wall(Vector3(8.5, 1.6, -58.2), Vector3(0.7, 3.2, 10.7), wall_mint)
+	_add_wall(Vector3(24.5, 1.6, -54.2), Vector3(0.7, 3.2, 18.7), wall_mint)
+	# Dinding pembatas selatan Aula & utara Ruang Cuci pada z = -63.2 (pintu x = 13.5..19.5)
+	_add_wall(Vector3(2.325, 1.6, -63.2), Vector3(22.35, 3.2, 0.7), wall_cream)
+	_add_wall(Vector3(22.175, 1.6, -63.2), Vector3(5.35, 3.2, 0.7), wall_cream)
+
+	# Babak 6: Aula Prasmanan (x = -8.5..24.5, z = -63.2..-77.2) & Kamar Tamu Saku 2 (x = 24.5..34.5, z = -64.2..-76.2)
+	_add_wall(Vector3(-8.5, 1.6, -70.2), Vector3(0.7, 3.2, 14.7), wall_cream)
+	_add_wall(Vector3(24.5, 1.6, -65.1), Vector3(0.7, 3.2, 3.8), wall_cream)
+	_add_wall(Vector3(24.5, 1.6, -75.3), Vector3(0.7, 3.2, 3.8), wall_cream)
+	_add_wall(Vector3(29.5, 1.6, -64.2), Vector3(10.7, 3.2, 0.7), wall_peach)
+	_add_wall(Vector3(29.5, 1.6, -76.2), Vector3(10.7, 3.2, 0.7), wall_peach)
+	_add_wall(Vector3(34.5, 1.6, -70.2), Vector3(0.7, 3.2, 12.7), wall_peach)
+
+	# Babak 7: Arena Bos Roomba Raja (x = -11.0..11.0, z = -77.2..-98.2, pintu x = -3.2..3.2)
+	_add_wall(Vector3(-7.275, 1.6, -77.2), Vector3(8.15, 3.2, 0.7), wall_cream)
+	_add_wall(Vector3(14.025, 1.6, -77.2), Vector3(21.65, 3.2, 0.7), wall_cream)
+	_add_wall(Vector3(-11.0, 1.6, -87.7), Vector3(0.7, 3.2, 21.7), wall_cream)
+	_add_wall(Vector3(11.0, 1.6, -87.7), Vector3(0.7, 3.2, 21.7), wall_cream)
+	_add_wall(Vector3(0.0, 1.6, -98.2), Vector3(22.7, 3.2, 0.7), wall_peach)
 
 	# Detail dinding interior: bingkai lukisan & jendela indoor bergorden
 	LevelPropKit.add_wall_painting(level_props, Vector3(-6.8, 2.0, -3.0), 90.0, Color(0.36, 0.62, 0.78))
 	LevelPropKit.add_wall_painting(level_props, Vector3(-2.2, 2.0, -12.4), 0.0, Color(0.86, 0.56, 0.36))
 	LevelPropKit.add_wall_painting(level_props, Vector3(16.8, 2.0, -36.8), 0.0, Color(0.42, 0.68, 0.54))
-	LevelPropKit.add_wall_painting(level_props, Vector3(0.0, 2.1, -63.2), 0.0, Color(0.84, 0.52, 0.38))
+	LevelPropKit.add_wall_painting(level_props, Vector3(-0.5, 2.1, -52.8), 0.0, Color(0.72, 0.42, 0.28))
+	LevelPropKit.add_wall_painting(level_props, Vector3(8.0, 2.1, -76.8), 0.0, Color(0.56, 0.38, 0.62))
+	LevelPropKit.add_wall_painting(level_props, Vector3(0.0, 2.1, -97.8), 0.0, Color(0.84, 0.52, 0.38))
 	LevelPropKit.add_indoor_window(level_props, Vector3(-9.1, 1.9, -31.0), 90.0, Color(0.92, 0.88, 0.78))
-	LevelPropKit.add_indoor_window(level_props, Vector3(-10.1, 1.9, -55.0), 90.0, Color(0.82, 0.76, 0.66))
-	LevelPropKit.add_indoor_window(level_props, Vector3(10.1, 1.9, -55.0), -90.0, Color(0.82, 0.76, 0.66))
+	LevelPropKit.add_indoor_window(level_props, Vector3(-8.1, 1.9, -70.2), 90.0, Color(0.88, 0.82, 0.72))
+	LevelPropKit.add_indoor_window(level_props, Vector3(-10.6, 1.9, -89.0), 90.0, Color(0.82, 0.76, 0.66))
+	LevelPropKit.add_indoor_window(level_props, Vector3(10.6, 1.9, -89.0), -90.0, Color(0.82, 0.76, 0.66))
 
-	# --- 3. PERABOTAN RAKSASA DETAIL (RAPAT MENEMPEL DINDING TANPA CELAH ANTI-CHEAT!) ---
-	var furniture_from := level_props.get_child_count() # untuk bayangan kontak (Tahap 2)
-	# Ruang Tamu: Sofa & TV menempel rapat ke dinding kiri/kanan + pot penutup celah samping
+	# --- 3. PERABOTAN RAKSASA DETAIL & RANTAI PANJAT STRAY (E) ---
+	var furniture_from := level_props.get_child_count()
+	# Babak 1 — Ruang Tamu: Meja Kopi (y=1.0, climbable E) & Ottoman (y=0.52) mudah dipanjat!
 	var sofa := LevelPropKit.add_sofa(level_props, Vector3(-5.55, 0.0, -3.0), Vector3(6.2, 2.5, 2.6), Color(0.84, 0.42, 0.34), 90.0)
 	var tv_living := LevelPropKit.add_tv_stand(level_props, Vector3(6.05, 0.0, -2.5), -90.0)
 	var coffee_living := LevelPropKit.add_coffee_table(level_props, Vector3(-1.2, 0.0, -3.0), Vector3(2.8, 1.0, 1.8))
+	coffee_living.add_to_group("climbable")
+	var ott_living := LevelPropKit.add_ottoman(level_props, Vector3(-3.3, 0.0, 2.7), Color(0.82, 0.62, 0.36))
+	ott_living.add_to_group("climbable")
 	var shelf_living := LevelPropKit.add_bookshelf(level_props, Vector3(2.8, 0.0, -11.75), 0.0)
 	LevelPropKit.add_indoor_plant(level_props, Vector3(-6.1, 0.0, 0.8))
 	LevelPropKit.add_floor_lamp(level_props, Vector3(-6.2, 0.0, 5.6))
@@ -237,71 +323,125 @@ func _build_zone_3_dollhouse() -> void:
 	LevelPropKit.add_indoor_plant(level_props, Vector3(6.1, 0.0, 5.6))
 	LevelPropKit.add_floor_lamp(level_props, Vector3(19.4, 0.0, -6.4))
 
-	# Kamar Tidur Jebakan Buntu (kasur & rak buku rapat ke dinding)
+	# Babak 2 — Kamar Tidur Saku 1: Tangga Panjat 1-2-3 (Ottoman 0.52 -> Nakas 1.40 -> Kasur 2.00)!
 	var bed_trap := LevelPropKit.add_bed(level_props, Vector3(29.55, 0.0, -19.7), -90.0)
+	bed_trap.add_to_group("climbable")
+	var stand_trap := LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(25.9, 0.0, -18.0), 0.0)
+	stand_trap.add_to_group("climbable")
+	var ott_bed1 := LevelPropKit.add_ottoman(level_props, Vector3(24.2, 0.0, -18.0), Color(0.78, 0.58, 0.38))
+	ott_bed1.add_to_group("climbable")
 	var shelf_trap := LevelPropKit.add_bookshelf(level_props, Vector3(24.0, 0.0, -24.15), 0.0)
 	LevelPropKit.add_indoor_plant(level_props, Vector3(31.4, 0.0, -15.3))
 
-	# Dapur: Konter & kulkas MENEMPEL RAPAT 100% ke dinding belakang (-25.35) & Toaster rapat ke depan lemari!
+	# Babak 3 — Dapur: Konter + Toaster + Pintu Kulkas + Tangga Meja Makan (Ottoman 0.52 -> Bangku 1.35 -> Meja 2.40)!
 	var counter := LevelPropKit.add_kitchen_counter_with_sink(level_props, Vector3(1.6, 0.0, -25.9), 14.2, counter_blue)
-	# Tatakan rendah terbuka menempel langsung di depan lemari dapur (-26.65) untuk Toaster1 & Toaster2
 	LevelPropKit.add_box_mat(level_props, Vector3(7.2, 0.08, -27.1), Vector3(1.4, 0.16, 1.3), LevelPropKit.get_wood_plank_material(), false, 0.0, false)
 	LevelPropKit.add_box_mat(level_props, Vector3(-3.8, 0.08, -27.1), Vector3(1.4, 0.16, 1.3), LevelPropKit.get_wood_plank_material(), false, 0.0, false)
-
-	var fridge := LevelPropKit.add_fridge(level_props, Vector3(10.6, 0.0, -26.15), 180.0)
-	# Meja makan lebih dekat ke tengah dapur untuk mempersempit jalur di depan Toaster!
 	var dining := LevelPropKit.add_dining_set(level_props, Vector3(4.4, 0.0, -33.2))
+	dining.add_to_group("climbable")
+	_add_climb_step_bench(Vector3(7.5, 0.0, -33.2), 1.35, Color(0.56, 0.38, 0.22))
+	var ott_kitchen_e := LevelPropKit.add_ottoman(level_props, Vector3(9.1, 0.0, -33.2), Color(0.74, 0.56, 0.36))
+	ott_kitchen_e.add_to_group("climbable")
 	LevelPropKit.add_indoor_plant(level_props, Vector3(-8.4, 0.0, -26.2))
 
-	# Ruang Keluarga & Sudut Kamar Tidur Akhir (ganti sofa biru dengan tempat tidur + 2 nakas berlampu rapat dinding!)
-	var bed_final := LevelPropKit.add_bed(level_props, Vector3(-7.45, 0.0, -54.5), 90.0)
-	var stand_a := LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.4, 0.0, -50.6), 90.0)
-	var stand_b := LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.4, 0.0, -58.4), 90.0)
-	var tv_final := LevelPropKit.add_tv_stand(level_props, Vector3(9.35, 0.0, -54.5), -90.0)
-	var coffee_final := LevelPropKit.add_coffee_table(level_props, Vector3(5.6, 0.0, -46.8), Vector3(2.8, 1.0, 2.0))
-	var shelf_final_a := LevelPropKit.add_bookshelf(level_props, Vector3(-4.8, 0.0, -62.55), 0.0)
-	var shelf_final_b := LevelPropKit.add_bookshelf(level_props, Vector3(4.8, 0.0, -62.55), 0.0)
-	LevelPropKit.add_floor_lamp(level_props, Vector3(-9.4, 0.0, -62.2))
-	LevelPropKit.add_indoor_plant(level_props, Vector3(9.3, 0.0, -62.2))
-	# 2 Pijakan rendah aman (ottoman) di sisi karpet untuk memancing/menggocek Roomba!
-	LevelPropKit.add_ottoman(level_props, Vector3(-4.2, 0.0, -52.5), Color(0.84, 0.64, 0.34))
-	LevelPropKit.add_ottoman(level_props, Vector3(4.2, 0.0, -56.4), Color(0.76, 0.48, 0.38))
+	# Babak 4 — Perpustakaan & Ruang Kerja (BARU!)
+	var shelf_study_w1 := LevelPropKit.add_bookshelf(level_props, Vector3(-8.45, 0.0, -42.5), 90.0)
+	var shelf_study_w2 := LevelPropKit.add_bookshelf(level_props, Vector3(-8.45, 0.0, -48.2), 90.0)
+	var shelf_study_n1 := LevelPropKit.add_bookshelf(level_props, Vector3(-4.6, 0.0, -52.15), 0.0)
+	var shelf_study_n2 := LevelPropKit.add_bookshelf(level_props, Vector3(3.4, 0.0, -52.15), 0.0)
+	var desk_study := LevelPropKit.add_coffee_table(level_props, Vector3(-1.5, 0.0, -45.2), Vector3(3.2, 1.0, 2.0))
+	desk_study.add_to_group("climbable")
+	var ott_study := LevelPropKit.add_ottoman(level_props, Vector3(-1.5, 0.0, -42.2), Color(0.74, 0.44, 0.34))
+	ott_study.add_to_group("climbable")
+	LevelPropKit.add_floor_lamp(level_props, Vector3(7.4, 0.0, -43.0))
+	LevelPropKit.add_indoor_plant(level_props, Vector3(-8.2, 0.0, -51.8))
+
+	# Babak 5 — Ruang Cuci & Lorong Servis (BARU!)
+	var laundry_counter := LevelPropKit.add_kitchen_counter_with_sink(level_props, Vector3(23.6, 0.0, -55.0), 8.2, Color(0.46, 0.56, 0.54))
+	laundry_counter.rotation_degrees.y = 90.0
+	var table_laundry := LevelPropKit.add_coffee_table(level_props, Vector3(20.8, 0.0, -56.5), Vector3(2.8, 1.0, 1.8))
+	table_laundry.add_to_group("climbable")
+	var ott_laundry := LevelPropKit.add_ottoman(level_props, Vector3(18.6, 0.0, -56.5), Color(0.58, 0.68, 0.66))
+	ott_laundry.add_to_group("climbable")
+	LevelPropKit.add_indoor_plant(level_props, Vector3(9.6, 0.0, -46.4))
+	LevelPropKit.add_floor_lamp(level_props, Vector3(23.2, 0.0, -61.8))
+
+	# Babak 6 — Aula Prasmanan & Kamar Tamu Saku 2 (BARU!)
+	var buffet_table := LevelPropKit.add_dining_set(level_props, Vector3(8.0, 0.0, -73.0))
+	buffet_table.add_to_group("climbable")
+	_add_climb_step_bench(Vector3(11.1, 0.0, -73.0), 1.35, Color(0.52, 0.34, 0.20))
+	var ott_ballroom := LevelPropKit.add_ottoman(level_props, Vector3(12.7, 0.0, -73.0), Color(0.76, 0.48, 0.36))
+	ott_ballroom.add_to_group("climbable")
+	# Tatakan toaster prasmanan di depan dinding utara Aula
+	LevelPropKit.add_box_mat(level_props, Vector3(8.0, 0.08, -76.0), Vector3(1.4, 0.16, 1.3), LevelPropKit.get_wood_plank_material(), false, 0.0, false)
+	var shelf_ball_w := LevelPropKit.add_bookshelf(level_props, Vector3(-4.8, 0.0, -64.2), 180.0)
+	LevelPropKit.add_floor_lamp(level_props, Vector3(-7.4, 0.0, -64.4))
+	LevelPropKit.add_indoor_plant(level_props, Vector3(23.2, 0.0, -64.6))
+	LevelPropKit.add_indoor_plant(level_props, Vector3(23.2, 0.0, -75.6))
+
+	# Kamar Tamu Saku 2 (x = 24.5..34.5, z = -64.2..-76.2): Tangga panjat Ottoman -> Nakas -> Kasur!
+	var bed_guest := LevelPropKit.add_bed(level_props, Vector3(31.2, 0.0, -70.2), -90.0)
+	bed_guest.add_to_group("climbable")
+	var stand_guest := LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(27.8, 0.0, -67.5), 0.0)
+	stand_guest.add_to_group("climbable")
+	var ott_guest := LevelPropKit.add_ottoman(level_props, Vector3(26.1, 0.0, -67.5), Color(0.66, 0.56, 0.46))
+	ott_guest.add_to_group("climbable")
+	var shelf_guest := LevelPropKit.add_bookshelf(level_props, Vector3(28.0, 0.0, -75.1), 0.0)
+	LevelPropKit.add_indoor_plant(level_props, Vector3(33.2, 0.0, -65.4))
+
+	# Babak 7 — Ruang Keluarga Utama (Arena Bos Roomba Raja: x = -11..11, z = -77.2..-98.2)
+	var bed_final := LevelPropKit.add_bed(level_props, Vector3(-7.9, 0.0, -88.5), 90.0)
+	bed_final.add_to_group("climbable")
+	var stand_a := LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.8, 0.0, -84.6), 90.0)
+	stand_a.add_to_group("climbable")
+	var stand_b := LevelPropKit.add_nightstand_with_lamp(level_props, Vector3(-9.8, 0.0, -92.4), 90.0)
+	stand_b.add_to_group("climbable")
+	var tv_final := LevelPropKit.add_tv_stand(level_props, Vector3(9.8, 0.0, -88.5), -90.0)
+	var coffee_final := LevelPropKit.add_coffee_table(level_props, Vector3(6.0, 0.0, -80.8), Vector3(2.8, 1.0, 2.0))
+	coffee_final.add_to_group("climbable")
+	var shelf_final_a := LevelPropKit.add_bookshelf(level_props, Vector3(-5.0, 0.0, -97.1), 0.0)
+	var shelf_final_b := LevelPropKit.add_bookshelf(level_props, Vector3(5.0, 0.0, -97.1), 0.0)
+	LevelPropKit.add_floor_lamp(level_props, Vector3(-9.8, 0.0, -96.8))
+	LevelPropKit.add_indoor_plant(level_props, Vector3(9.7, 0.0, -96.8))
+	# 2 Pijakan rendah aman (ottoman, climbable E) untuk menggocek Bos Roomba Raja!
+	var ott_final_l := LevelPropKit.add_ottoman(level_props, Vector3(-3.9, 0.0, -86.5), Color(0.84, 0.64, 0.34))
+	ott_final_l.add_to_group("climbable")
+	var ott_final_r := LevelPropKit.add_ottoman(level_props, Vector3(4.2, 0.0, -90.4), Color(0.76, 0.48, 0.38))
+	ott_final_r.add_to_group("climbable")
+
 	_furniture = level_props.get_children().slice(furniture_from)
-	# Tahap 3: ganti visual perabot besar dengan model CC0 (collider lama tetap). Dibuat setelah
-	# _furniture agar bayangan kontak tetap mengikuti footprint perabot lama.
+	# Tahap 3: ganti visual perabot besar dengan model CC0 (collider lama tetap).
 	_swap_visual(sofa, "sofa_03", 2.5)
 	for tv in [tv_living, tv_final]:
 		_swap_visual(tv, "Television_01", 3.2, Vector3(0.0, TV_STAND_TOP, 0.0), _is_tv_screen_part)
 	var shelf_i := 0
-	for shelf in [shelf_living, shelf_trap, shelf_final_a, shelf_final_b]:
+	for shelf in [shelf_living, shelf_trap, shelf_study_w1, shelf_study_w2, shelf_study_n1, shelf_study_n2, shelf_ball_w, shelf_guest, shelf_final_a, shelf_final_b]:
 		_swap_visual(shelf, "wooden_bookshelf_worn", 3.0, Vector3(0.0, 0.0, -0.17), _is_shelf_frame)
 		_dress_books(shelf, 11 + shelf_i * 7)
 		shelf_i += 1
-	for stand in [stand_a, stand_b]:
-		# Model diturunkan 0.35 agar puncak nakas = puncak collider 1.4 (kucing tidak tenggelam)
+	for stand in [stand_a, stand_b, stand_trap, stand_guest]:
 		_swap_visual(stand, "ClassicNightstand_01", 2.5, Vector3(0.0, -0.35, 0.0), _is_nightstand_cabinet)
-	# Pengecualian K2 (disetujui user): coffee table & set makan memakai skala 1.8x agar pas collider
-	for table in [coffee_living, coffee_final]:
-		# Dinaikkan 0.045 agar daun meja (0.95) = puncak collider 1.0
+	for table in [coffee_living, desk_study, table_laundry, coffee_final]:
 		var ct := _swap_visual(table, "CoffeeTable_01", 1.82, Vector3(0.0, 0.045, 0.0), _is_coffee_table_body, 0.0, true)
 		if ct != null:
 			_warm_wood_finish(ct)
 	_swap_dining_set(dining)
+	_swap_dining_set(buffet_table)
 	_swap_bed(bed_trap, Color(0.42, 0.56, 0.66))
+	_swap_bed(bed_guest, Color(0.62, 0.44, 0.48))
 	_swap_bed(bed_final, Color(0.56, 0.62, 0.5))
 	_upgrade_counter(counter, 14.2, counter_blue)
-	_upgrade_fridge(fridge)
+	_upgrade_counter(laundry_counter, 8.2, Color(0.46, 0.56, 0.54))
 	_add_counter_decor(counter)
 
 	_build_ceiling_and_highwalls()
-	# Tahap 2: arsitektur & cahaya (semuanya visual, tanpa collider)
 	_build_windows()
 	_build_crown_and_baseboard()
 	_build_contact_shadows()
 	_place_ceiling_lights()
 	_build_sun_beams()
 	_place_reflection_probes()
-	_tune_practical_lights([stand_a, stand_b])
+	_tune_practical_lights([stand_a, stand_b, stand_trap, stand_guest])
 
 
 ## Tahap 1: header di atas tiap pintu (6.3–8 m) + kusen kayu, plafon per ruangan (y 8 m), dan atap
@@ -1249,6 +1389,156 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _update_deaths_label(new_deaths: int) -> void:
 	deaths_label.text = "Deaths: %d" % new_deaths
+
+
+func _begin_stats() -> void:
+	GameManager.begin_zone_stats(get_tree().get_nodes_in_group("fish").size())
+
+
+func _build_stats_hud() -> void:
+	var deaths_card := deaths_label.get_parent() as Control
+	var card := deaths_card.duplicate() as Control
+	deaths_card.get_parent().add_child(card)
+	deaths_card.get_parent().move_child(card, deaths_card.get_index() + 1)
+	_fish_label = card.get_node("DeathsLabel") as Label
+	_update_stats_labels()
+
+
+func _update_stats_labels() -> void:
+	if _fish_label != null:
+		_fish_label.text = "Ikan: %d/%d" % [GameManager.fish_collected, GameManager.fish_total]
+
+
+## Pasang 10 Ikan (FishPickup) + catatan tempel/papan kayu lucu di dinding & standee arena Bos
+func _spawn_fish_and_notes() -> void:
+	var fish_root := Node3D.new()
+	fish_root.name = "FishPickups"
+	add_child(fish_root)
+	for i in range(FISH_SPOTS.size()):
+		FishPickup.spawn(fish_root, FISH_SPOTS[i], i in SQUEAKY_FISH)
+
+	var frame_mat := LevelPropKit.get_wood_plank_material(Color(0.38, 0.24, 0.13))
+	var paper_mat := StandardMaterial3D.new()
+	paper_mat.albedo_color = Color(0.98, 0.94, 0.78)
+	paper_mat.roughness = 0.85
+	paper_mat.emission_enabled = true
+	paper_mat.emission = Color(0.96, 0.90, 0.72)
+	paper_mat.emission_energy_multiplier = 0.24
+	var pin_mat := LevelPropKit.get_mat(Color(0.86, 0.22, 0.18), 0.35, 0.1)
+	for nd in WALL_NOTES:
+		var pos: Vector3 = nd[0]
+		var rot_y: float = float(nd[1])
+		var txt: String = str(nd[2])
+		var with_stand: bool = bool(nd[3])
+		var holder := Node3D.new()
+		holder.name = "WallNote"
+		holder.position = pos
+		holder.rotation_degrees.y = rot_y
+		level_props.add_child(holder)
+
+		# Bingkai kayu kecil + kertas catatan krem hangat (terbaca jelas di lorong teduh) + pin merah
+		LevelPropKit.add_box_mat(holder, Vector3(0.0, 0.0, -0.025), Vector3(1.96, 1.18, 0.05), frame_mat, false, 0.0, false)
+		LevelPropKit.add_box_mat(holder, Vector3(0.0, 0.0, 0.008), Vector3(1.82, 1.04, 0.02), paper_mat, false, 0.0, false)
+		LevelPropKit.add_sphere(holder, Vector3(0.0, 0.44, 0.03), 0.045, 0.09, Color(0.86, 0.22, 0.18), 0.35, 0.0, false).material_override = pin_mat
+
+		if with_stand:
+			# Papan standee kayu kokoh menapak lantai (y = 0) dengan collider tiang kecil
+			var leg_h: float = pos.y - 0.54
+			for sx in [-0.62, 0.62]:
+				LevelPropKit.add_box_mat(holder, Vector3(sx, -0.54 - leg_h * 0.5, -0.02), Vector3(0.09, leg_h + 0.1, 0.09), frame_mat, false, 0.0, true)
+			var sb := StaticBody3D.new()
+			var cs := CollisionShape3D.new()
+			var sh := BoxShape3D.new()
+			sh.size = Vector3(1.88, pos.y + 0.52, 0.22)
+			cs.shape = sh
+			cs.position = Vector3(0.0, -pos.y * 0.5 + 0.24, 0.0)
+			sb.add_child(cs)
+			holder.add_child(sb)
+
+		var lbl := Label3D.new()
+		lbl.text = txt
+		lbl.font_size = 32
+		lbl.outline_size = 2
+		lbl.pixel_size = 0.0033
+		lbl.modulate = Color(0.18, 0.10, 0.04)
+		lbl.outline_modulate = Color(0.98, 0.95, 0.84)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.position = Vector3(0.0, -0.02, 0.03)
+		holder.add_child(lbl)
+
+
+## Validasi & remap checkpoint tersimpan dari user://savegame.cfg agar tidak pernah nyasar ke luar denah ROOMS
+func _remap_saved_checkpoint() -> void:
+	if not GameManager.has_checkpoint:
+		return
+	var saved := GameManager.current_checkpoint_pos
+	var matched_id: String = ""
+	for e in GameManager.unlocked_checkpoints:
+		if str(e.get("scene_path", "")) != "res://scenes/zone_3_house.tscn":
+			continue
+		var ep: Vector3 = e.get("position", Vector3.ZERO)
+		if Vector2(saved.x - ep.x, saved.z - ep.z).length() < 1.8:
+			matched_id = str(e.get("id", ""))
+			break
+	var cp_by_id: Dictionary = {}
+	for n in $Checkpoints.get_children():
+		var c := n as Node3D
+		if c == null:
+			continue
+		var cid: String = str(c.get("checkpoint_id"))
+		cp_by_id[cid] = c.global_position
+		for e in GameManager.unlocked_checkpoints:
+			if str(e.get("id", "")) == cid:
+				e["position"] = c.global_position
+				e["label"] = str(c.get("checkpoint_label"))
+	if matched_id != "" and cp_by_id.has(matched_id):
+		GameManager.current_checkpoint_pos = cp_by_id[matched_id]
+		return
+	if not _point_in_rooms(saved):
+		var best_pos := spawn_point.global_position
+		var best_d := INF
+		for cid in cp_by_id:
+			var p: Vector3 = cp_by_id[cid]
+			var d: float = Vector2(saved.x - p.x, saved.z - p.z).length()
+			if d < best_d:
+				best_d = d
+				best_pos = p
+		GameManager.current_checkpoint_pos = best_pos if best_d < 25.0 else spawn_point.global_position
+
+
+func _point_in_rooms(p: Vector3) -> bool:
+	for r in ROOMS:
+		var rc: Vector2 = r[0]
+		var rs: Vector2 = r[1]
+		var hx := rs.x * 0.5 - 0.55
+		var hz := rs.y * 0.5 - 0.55
+		if absf(p.x - rc.x) <= hx and absf(p.z - rc.y) <= hz:
+			return true
+	return false
+
+
+## Bangku kayu kokoh bertingkat (climbable E) sebagai pijakan tangga menuju meja makan / meja prasmanan (y=2.4 m)
+func _add_climb_step_bench(pos: Vector3, height: float, tint: Color) -> StaticBody3D:
+	var root := StaticBody3D.new()
+	root.name = "ClimbStepBench"
+	root.position = pos
+	root.add_to_group("climbable")
+	level_props.add_child(root)
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(1.3, height, 1.5)
+	cs.shape = sh
+	cs.position = Vector3(0.0, height * 0.5, 0.0)
+	root.add_child(cs)
+	var wood := _wood_pbr(tint)
+	var wood_dark := _wood_pbr(tint.darkened(0.22))
+	SoftShapes.mesh_instance(root, SoftShapes.rounded_box(Vector3(1.32, 0.14, 1.52), 0.04), wood, Vector3(0.0, height - 0.07, 0.0))
+	SoftShapes.mesh_instance(root, SoftShapes.rounded_box(Vector3(1.12, 0.09, 1.32), 0.03), wood_dark, Vector3(0.0, height * 0.48, 0.0))
+	for sx in [-0.54, 0.54]:
+		for sz in [-0.62, 0.62]:
+			LevelPropKit.add_box_mat(root, Vector3(sx, (height - 0.1) * 0.5, sz), Vector3(0.14, height - 0.1, 0.14), wood_dark, false)
+	return root
 
 
 func _return_to_main_menu() -> void:

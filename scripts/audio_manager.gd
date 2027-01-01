@@ -9,6 +9,7 @@ var _sfx_tree_fall: AudioStreamWAV
 var _sfx_troll: AudioStreamWAV
 var _sfx_victory: AudioStreamWAV
 var _bgm_stream: AudioStreamWAV
+var _last_meow_idx: int = -1
 
 var _bgm_player: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
@@ -69,6 +70,81 @@ func play_troll() -> void:
 
 func play_victory() -> void:
 	_play_sfx(_sfx_victory, -3.0)
+
+
+## Meong kucing ekspresif ala game Stray (4 variasi vokal lembut, tidak berulang berurutan)
+func play_meow_stray(volume_db: float = -2.5) -> void:
+	var idx: int = randi() % 4
+	if idx == _last_meow_idx:
+		idx = (idx + 1) % 4
+	_last_meow_idx = idx
+	var key := "meow_%d" % idx
+	var s: AudioStreamWAV = _named.get(key, _named.get("meow"))
+	if s == null:
+		return
+	var p := _play_sfx(s, volume_db)
+	if p != null:
+		p.pitch_scale = randf_range(0.96, 1.05)
+
+
+## Suara kucing kaget/mengaduh saat terkena jebakan/ranjau (jelas berbeda dari meong klik kanan!)
+func play_cat_hurt(volume_db: float = -2.5) -> void:
+	var s: AudioStreamWAV = _named.get("cat_hurt")
+	if s == null:
+		return
+	var p := _play_sfx(s, volume_db)
+	if p != null:
+		p.pitch_scale = randf_range(0.94, 1.08)
+
+
+## Gonggongan anjing 3D posisional (Zona 1 & Zona 2)
+func play_dog_bark(pos: Vector3, pitch: float = 0.9, volume_db: float = -1.5) -> void:
+	play_at(pos, "bark", volume_db, pitch, 20.0)
+
+
+## Langkah kaki kucing gemerisik lembut di rumput taman
+func play_grass_step(sprint_k: float = 0.0) -> void:
+	var s: AudioStreamWAV = _named.get("grass_step")
+	if s == null:
+		return
+	var p := _play_sfx(s, lerpf(-18.5, -11.5, clampf(sprint_k, 0.0, 1.0)))
+	if p != null:
+		p.pitch_scale = lerpf(0.95, 1.12, clampf(sprint_k, 0.0, 1.0)) * randf_range(0.92, 1.08)
+
+
+## Kayu jembatan patah/berderit lalu tercebur air ("KREK-BYUR!")
+func play_wood_splash(pos: Vector3, volume_db: float = -1.5) -> void:
+	play_at(pos, "wood_splash", volume_db, randf_range(0.94, 1.06), 22.0)
+
+
+## Langkah kaki kucing lembut di lantai kayu/karpet Zona 3
+func play_wood_step(sprint_k: float = 0.0) -> void:
+	var s: AudioStreamWAV = _named.get("wood_step")
+	if s == null:
+		return
+	var p := _play_sfx(s, lerpf(-20.0, -13.0, clampf(sprint_k, 0.0, 1.0)))
+	if p != null:
+		p.pitch_scale = lerpf(0.96, 1.08, clampf(sprint_k, 0.0, 1.0)) * randf_range(0.92, 1.08)
+
+
+## Bunyi "DING!" logam renyah saat toaster melontarkan roti
+func play_toaster_ding(pos: Vector3, volume_db: float = -2.0) -> void:
+	play_at(pos, "toaster_ding", volume_db, randf_range(0.97, 1.04), 20.0)
+
+
+## Bunyi semprotan cairan "PSSH!" pada botol semprot
+func play_spray_pssh(pos: Vector3, volume_db: float = -3.0) -> void:
+	play_at(pos, "spray_pssh", volume_db, randf_range(0.95, 1.06), 18.0)
+
+
+## Bunyi geseran kayu dan bantingan "BRAK!" untuk laci & pintu kulkas
+func play_drawer_slam(pos: Vector3, volume_db: float = -2.0) -> void:
+	play_at(pos, "drawer_slam", volume_db, randf_range(0.92, 1.06), 20.0)
+
+
+## Bunyi benturan logam + dengung pusing saat Roomba / Roomba Raja menabrak dinding/kursi
+func play_roomba_bonk(pos: Vector3, volume_db: float = -1.5) -> void:
+	play_at(pos, "roomba_bonk", volume_db, randf_range(0.94, 1.05), 24.0)
 
 
 ## SFX gameplay Tahap A (semua sintesis). Nama: bell, pounce, beep, alarm, creak, slam, pop,
@@ -201,7 +277,20 @@ func _generate_all_streams() -> void:
 		"slam": _synth_thud(0.34),
 		"pop": _synth_bonk(0.12),
 		"gush": _synth_noise_sweep(1.2, 0.35, 0.12, 0.45),
-		"meow": _synth_meow(0.55),
+		"meow": _synth_meow_stray(0),
+		"meow_0": _synth_meow_stray(0),
+		"meow_1": _synth_meow_stray(1),
+		"meow_2": _synth_meow_stray(2),
+		"meow_3": _synth_meow_stray(3),
+		"cat_hurt": _synth_cat_hurt(),
+		"grass_step": _synth_grass_step(),
+		"wood_splash": _synth_wood_splash(),
+		# SFX Interior Zona 3
+		"wood_step": _synth_wood_step(),
+		"toaster_ding": _synth_toaster_ding(),
+		"spray_pssh": _synth_spray_pssh(),
+		"drawer_slam": _synth_drawer_slam(),
+		"roomba_bonk": _synth_roomba_bonk(),
 		"fake": _synth_sweep(520.0, 260.0, 0.42, 0.45),
 		"chomp": _synth_bonk(0.18),
 		"fish": _synth_arpeggio([880.0, 1174.66, 1567.98], 0.06, 0.4),
@@ -534,21 +623,26 @@ func _synth_growl(duration: float) -> AudioStreamWAV:
 	return _make_wav(buf)
 
 
-## Gonggong "GUK!": formant turun cepat + kasar
+## Gonggong anjing "GUK!" tegas & berkarakter (chest resonance + formant turun cepat + hembusan)
 func _synth_bark() -> AudioStreamWAV:
-	var count := int(SAMPLE_RATE * 0.3)
+	var count := int(SAMPLE_RATE * 0.34)
 	var buf := PackedFloat32Array()
 	buf.resize(count)
 	var phase := 0.0
+	var f1_ph := 0.0
 	var lp := 0.0
 	for i in range(count):
 		var t := float(i) / float(count)
-		var freq := lerpf(430.0, 190.0, pow(t, 0.6))
+		var freq := lerpf(380.0, 145.0, pow(t, 0.55)) + sin(t * TAU * 18.0) * 14.0
+		var form1 := lerpf(920.0, 420.0, pow(t, 0.7))
 		phase += TAU * freq / float(SAMPLE_RATE)
-		lp = lerpf(lp, randf_range(-1.0, 1.0), 0.5)
-		var env := minf(t * 40.0, 1.0) * pow(1.0 - t, 1.6)
-		var w := sin(phase) * 0.5 + sin(phase * 2.0) * 0.3 + sin(phase * 3.0) * 0.18 + lp * 0.25
-		buf[i] = clampf(w * 1.6, -1.0, 1.0) * env * 0.8
+		f1_ph += TAU * form1 / float(SAMPLE_RATE)
+		lp = lerpf(lp, randf_range(-1.0, 1.0), 0.45)
+		var env := minf(t * 48.0, 1.0) * pow(1.0 - t, 1.55)
+		var glottal := sin(phase) * 0.48 + sin(phase * 2.0) * 0.32 + sin(phase * 3.0) * 0.18
+		var formant := sin(f1_ph) * 0.28 * (0.6 + 0.4 * sin(phase))
+		var breath := lp * 0.28 * exp(-t * 5.0)
+		buf[i] = clampf((glottal + formant + breath) * 1.45, -1.0, 1.0) * env * 0.85
 	return _make_wav(buf)
 
 
@@ -726,21 +820,143 @@ func _synth_pawstep() -> AudioStreamWAV:
 	return _make_wav(buf)
 
 
-## Meong: nada naik lalu turun ("me-oww") dengan vibrato & harmonik sengau
-func _synth_meow(duration: float) -> AudioStreamWAV:
-	var count := int(SAMPLE_RATE * duration)
+## Meong kucing ekspresif ala game Stray (4 variasi formant vokal lembut & alami, bukan beep!)
+## 0: "mrr-ow?" manis naik, 1: "mew!" singkat ceria, 2: "miao~" lembut turun, 3: "prr-mew!" bergetar purr
+func _synth_meow_stray(variant: int) -> AudioStreamWAV:
+	var durs := [0.36, 0.24, 0.44, 0.31]
+	var dur: float = float(durs[variant % 4])
+	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedFloat32Array()
 	buf.resize(count)
-	var phase := 0.0
+	var f0_ph := 0.0
+	var f1_ph := 0.0
+	var f2_ph := 0.0
+	var breath_lp := 0.0
 	for i in range(count):
 		var t := float(i) / float(count)
-		var contour := sin(clampf(t * 1.25, 0.0, 1.0) * PI)
-		var freq := 480.0 + 420.0 * contour + sin(t * TAU * 14.0) * 18.0
-		phase += TAU * freq / float(SAMPLE_RATE)
-		var env := minf(t * 12.0, 1.0) * pow(1.0 - t, 1.1)
-		var bright := 0.25 + 0.5 * contour
-		var w := sin(phase) * 0.6 + sin(phase * 2.0) * 0.3 * bright + sin(phase * 3.0) * 0.18 * bright
-		buf[i] = w * env * 0.55
+		var f0: float
+		var f1: float
+		var f2: float
+		var trill: float = 1.0
+		match variant % 4:
+			0:
+				# "mrr-ow?": lembut naik lalu sedikit membulat di ujung
+				f0 = lerpf(540.0, 820.0, sin(clampf(t * 1.15, 0.0, 1.0) * PI * 0.5)) - 90.0 * pow(maxf(t - 0.55, 0.0), 1.4)
+				f1 = lerpf(850.0, 1380.0, sin(t * PI))
+				f2 = lerpf(2100.0, 1650.0, t)
+			1:
+				# "mew!": singkat, manis, cerah
+				f0 = 660.0 + 250.0 * sin(t * PI) - 110.0 * t
+				f1 = lerpf(1150.0, 780.0, t)
+				f2 = lerpf(2350.0, 1700.0, t)
+			2:
+				# "miao~": vokal kucing klasik lembut melengkung
+				var arc := sin(clampf(t * 1.08, 0.0, 1.0) * PI)
+				f0 = 510.0 + 280.0 * arc - 70.0 * t
+				f1 = 720.0 + 620.0 * arc
+				f2 = 2200.0 - 650.0 * t
+			_:
+				# "prr-mew!": awalan dengkuran halus (28 Hz) lalu meong cerah
+				trill = 0.65 + 0.35 * sin(t * dur * TAU * 28.0) if t < 0.35 else 1.0
+				f0 = lerpf(560.0, 860.0, smoothstep(0.18, 0.62, t)) - 150.0 * smoothstep(0.62, 1.0, t)
+				f1 = lerpf(900.0, 1320.0, sin(t * PI))
+				f2 = lerpf(2050.0, 1750.0, t)
+		# Vibrato alami halus (7.5 Hz)
+		f0 += sin(t * dur * TAU * 7.5) * 11.0
+		f0_ph += TAU * f0 / float(SAMPLE_RATE)
+		f1_ph += TAU * f1 / float(SAMPLE_RATE)
+		f2_ph += TAU * f2 / float(SAMPLE_RATE)
+		breath_lp = lerpf(breath_lp, randf_range(-1.0, 1.0), 0.25)
+		# Envelope vokal halus (tanpa klik di awal/akhir)
+		var atk := smoothstep(0.0, 0.14, t)
+		var rel := pow(clampf(1.0 - t, 0.0, 1.0), 1.35)
+		var env := atk * rel * trill
+		# Campuran harmonik lembut + resonansi formant mulut kucing + sedikit hembusan napas
+		var carrier := sin(f0_ph) * 0.56 + sin(f0_ph * 2.0) * 0.26 + sin(f0_ph * 3.0) * 0.1
+		var formant := (sin(f1_ph) * 0.24 + sin(f2_ph) * 0.09) * (0.55 + 0.45 * sin(f0_ph))
+		var breath := breath_lp * 0.08 * sin(t * PI)
+		buf[i] = clampf((carrier + formant + breath) * env * 0.72, -1.0, 1.0)
+	return _make_wav(buf)
+
+
+## Suara kucing kaget/mengaduh kena jebakan ("MREOW!/YOW!" tajam & kaget — jelas beda dari meong Stray!)
+func _synth_cat_hurt() -> AudioStreamWAV:
+	var dur := 0.34
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var ph := 0.0
+	var f1_ph := 0.0
+	var lp := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		# Lonjakan pitch kaget tinggi (960 -> 1320 Hz) lalu jatuh tajam (520 Hz) + getaran panik 28 Hz
+		var spike := sin(clampf(t / 0.32, 0.0, 1.0) * PI * 0.5)
+		var freq := lerpf(960.0, 1340.0, spike) * lerpf(1.0, 0.42, smoothstep(0.24, 1.0, t)) + sin(t * dur * TAU * 28.0) * 48.0
+		var form := lerpf(1650.0, 920.0, t)
+		ph += TAU * freq / float(SAMPLE_RATE)
+		f1_ph += TAU * form / float(SAMPLE_RATE)
+		lp = lerpf(lp, randf_range(-1.0, 1.0), 0.55)
+		var env := minf(t * 42.0, 1.0) * pow(clampf(1.0 - t, 0.0, 1.0), 1.15)
+		# Sedikit serak/tajam (overtone kuat + desis kaget di awal)
+		var w := sin(ph) * 0.45 + sin(ph * 2.0) * 0.34 + sin(ph * 3.0) * 0.22 + sin(f1_ph) * 0.18
+		var hiss := lp * 0.32 * exp(-t * 9.0)
+		buf[i] = clampf((w + hiss) * 1.25, -1.0, 1.0) * env * 0.72
+	return _make_wav(buf)
+
+
+## Langkah kaki kucing di rumput: gemerisik lembut daun rumput (band-passed noise halus)
+func _synth_grass_step() -> AudioStreamWAV:
+	var dur := 0.095
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var lp1 := 0.0
+	var lp2 := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var n := randf_range(-1.0, 1.0)
+		lp1 = lerpf(lp1, n, 0.52)
+		lp2 = lerpf(lp2, lp1, 0.22)
+		var bp := lp1 - lp2
+		var env := sin(t * PI) * pow(1.0 - t * 0.5, 1.2)
+		buf[i] = clampf(bp * 2.6 * env, -1.0, 1.0) * 0.65
+	return _make_wav(buf)
+
+
+## Kayu jembatan patah/berderit lalu tercebur ke air ("KREK-BYUR!")
+func _synth_wood_splash() -> AudioStreamWAV:
+	var dur := 0.58
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var wood_ph := 0.0
+	var bub_ph := 0.0
+	var lp_water := 0.0
+	var hp_prev := 0.0
+	for i in range(count):
+		var tt := float(i) / float(SAMPLE_RATE)
+		var v := 0.0
+		# Bagian 1 (0.00 - 0.16 dtk): kayu patah / berderit cepat
+		if tt < 0.16:
+			var wt := tt / 0.16
+			wood_ph += TAU * lerpf(310.0, 120.0, wt) / float(SAMPLE_RATE)
+			var snap := randf_range(-1.0, 1.0) * exp(-tt * 55.0)
+			var creak := (sin(wood_ph) * 0.5 + signf(sin(wood_ph * 1.5)) * 0.25) * exp(-tt * 18.0)
+			v += (snap * 0.65 + creak * 0.55) * 0.8
+		# Bagian 2 (0.08 - 0.58 dtk): ceburan air "BYUR!" + gelembung naik
+		if tt >= 0.08:
+			var st := (tt - 0.08) / 0.5
+			var n := randf_range(-1.0, 1.0)
+			lp_water = lerpf(lp_water, n, lerpf(0.65, 0.18, st))
+			var spray := (n - hp_prev) * 0.25 * exp(-st * 6.0)
+			hp_prev = n
+			var b_seg := fmod(st * 4.0, 1.0)
+			bub_ph += TAU * lerpf(210.0, 690.0, b_seg) / float(SAMPLE_RATE)
+			var bubbles := sin(bub_ph) * sin(b_seg * PI) * 0.28 * (1.0 - st)
+			var s_env := minf(st * 22.0, 1.0) * pow(clampf(1.0 - st, 0.0, 1.0), 1.35)
+			v += (lp_water * 1.35 + spray + bubbles) * s_env * 0.78
+		buf[i] = clampf(v, -1.0, 1.0)
 	return _make_wav(buf)
 
 
@@ -947,3 +1163,101 @@ func _synth_bgm_loop() -> AudioStreamWAV:
 			var b_wave := sin(TAU * bf * float(i) / float(SAMPLE_RATE)) * 0.22
 			buf[base_idx + i] = m_wave * m_env + b_wave * b_env
 	return _make_wav(buf, true)
+
+
+## Langkah kaki lembut di lantai kayu/karpet (ketukan kayu hangat rendah + gesekan lembut)
+func _synth_wood_step() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.085)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	var lp := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var tt := float(i) / float(SAMPLE_RATE)
+		var freq := lerpf(245.0, 125.0, pow(t, 0.5))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		lp = lerpf(lp, randf_range(-1.0, 1.0), 0.25)
+		var tap := sin(phase) * exp(-tt * 55.0) * 0.65 + sin(TAU * 420.0 * tt) * exp(-tt * 90.0) * 0.22
+		var pad := lp * sin(t * PI) * 0.18
+		buf[i] = (tap + pad) * minf(t * 28.0, 1.0) * 0.72
+	return _make_wav(buf)
+
+
+## "DING!" logam pemanggang roti: klik pegas + lonceng jernih bernada tinggi
+func _synth_toaster_ding() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.48)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	for i in range(count):
+		var tt := float(i) / float(SAMPLE_RATE)
+		var latch := randf_range(-0.6, 0.6) * exp(-tt * 180.0) + sin(TAU * 380.0 * tt) * exp(-tt * 95.0) * 0.35
+		var bell := (
+			sin(TAU * 2380.0 * tt) * 0.55 * exp(-tt * 7.5)
+			+ sin(TAU * 4790.0 * tt) * 0.26 * exp(-tt * 11.0)
+			+ sin(TAU * 6920.0 * tt) * 0.12 * exp(-tt * 15.0)
+		)
+		buf[i] = (latch * 0.45 + bell * minf(tt * 320.0, 1.0)) * 0.8
+	return _make_wav(buf)
+
+
+## Semprotan cairan "PSSH!": desis aerosol tekanan tinggi yang cepat & tajam
+func _synth_spray_pssh() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.36)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var hp_prev := 0.0
+	var prev_in := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var n := randf_range(-1.0, 1.0)
+		# High-pass sederhana agar terdengar seperti semprotan kabut tajam
+		var hp := 0.82 * (hp_prev + n - prev_in)
+		prev_in = n
+		hp_prev = hp
+		var env := minf(t * 24.0, 1.0) * pow(1.0 - t, 1.35)
+		buf[i] = clampf(hp * 0.72 + n * 0.15, -1.0, 1.0) * env * 0.75
+	return _make_wav(buf)
+
+
+## Geseran rel kayu singkat disusul bantingan "BRAK!" (laci & pintu kulkas)
+func _synth_drawer_slam() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.34)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	var lp := 0.0
+	for i in range(count):
+		var tt := float(i) / float(SAMPLE_RATE)
+		var slide := 0.0
+		if tt < 0.12:
+			lp = lerpf(lp, randf_range(-1.0, 1.0), 0.32)
+			slide = (lp * 0.4 + sin(TAU * lerpf(180.0, 290.0, tt / 0.12) * tt) * 0.25) * sin((tt / 0.12) * PI) * 0.55
+		var slam := 0.0
+		if tt >= 0.09:
+			var st := tt - 0.09
+			var f := lerpf(165.0, 52.0, minf(st * 8.0, 1.0))
+			phase += TAU * f / float(SAMPLE_RATE)
+			slam = (sin(phase) * 0.78 + randf_range(-0.45, 0.45) * exp(-st * 48.0)) * minf(st * 220.0, 1.0) * exp(-st * 12.0) * 0.9
+		buf[i] = clampf(slide + slam, -1.0, 1.0)
+	return _make_wav(buf)
+
+
+## Benturan logam + dengung pusing bergetar untuk Roomba / Roomba Raja menabrak dinding/kursi
+func _synth_roomba_bonk() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.55)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var phase := 0.0
+	for i in range(count):
+		var tt := float(i) / float(SAMPLE_RATE)
+		var t := float(i) / float(count)
+		var bonk := (
+			sin(TAU * lerpf(210.0, 68.0, minf(tt * 9.0, 1.0)) * tt) * 0.65 * exp(-tt * 14.0)
+			+ (sin(TAU * 485.0 * tt) * 0.3 + sin(TAU * 1140.0 * tt) * 0.18) * exp(-tt * 10.0)
+		)
+		var wobble_f := 420.0 + 135.0 * sin(TAU * 9.5 * tt)
+		phase += TAU * wobble_f / float(SAMPLE_RATE)
+		var dizzy := sin(phase) * minf(maxf(tt - 0.06, 0.0) * 14.0, 1.0) * pow(1.0 - t, 1.1) * 0.38
+		buf[i] = clampf(bonk + dizzy, -1.0, 1.0) * 0.85
+	return _make_wav(buf)

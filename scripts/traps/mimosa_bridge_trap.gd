@@ -151,7 +151,10 @@ func _physics_process(delta: float) -> void:
 				s["state"] = 2
 				s["t"] = 0.0
 				fcol.disabled = true
-				AudioManager.play_at((s["node"] as Node3D).global_position, "rustle", -2.5, 0.9)
+				if AudioManager.has_method("play_wood_splash"):
+					AudioManager.play_wood_splash((s["node"] as Node3D).global_position)
+				else:
+					AudioManager.play_at((s["node"] as Node3D).global_position, "rustle", -2.5, 0.9)
 		elif st == 2:
 			# Commit: papan terbuka melipat ke bawah -> kucing jatuh ke danau fatal
 			lp.rotation.x = lerpf(lp.rotation.x, deg_to_rad(82.0), clampf(delta * 14.0, 0.0, 1.0))

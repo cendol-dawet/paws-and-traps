@@ -322,6 +322,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and not is_dead and _meow_cd <= 0.0:
+			_wake()
+			_meow()
+			get_viewport().set_input_as_handled()
 
 
 func snap_camera() -> void:
@@ -372,6 +376,8 @@ func hit_by_trap(knockback_dir: Vector3 = Vector3.UP) -> void:
 	run_dust_particles.emitting = false
 	_shake(SHAKE_DEATH.x, SHAKE_DEATH.y)
 	AudioManager.play_hit()
+	if AudioManager.has_method("play_cat_hurt"):
+		AudioManager.play_cat_hurt()
 	_ring_bell(-9.0, 0.82, "bell")
 
 	if is_instance_valid(hit_particles):
@@ -772,10 +778,16 @@ func _bell_chaotic() -> bool:
 func paw_step(hind: bool, sprint_k: float) -> void:
 	if _step_player == null or _step_player.stream == null or is_dead:
 		return
-	# Sprint: telapak menghentak lebih keras & berat (nada sedikit lebih rendah = lebih bertenaga) + kepulan debu
-	_step_player.volume_db = lerpf(-31.0, -20.0, sprint_k) - (2.0 if hind else 0.0)
-	_step_player.pitch_scale = lerpf(0.95, 0.9, sprint_k) * randf_range(0.93, 1.07)
-	_step_player.play()
+	# Di Zona 2 (tanah rumput taman), mainkan langkah gemerisik rumput halus
+	if is_on_floor() and global_position.y < 0.22 and GameManager.current_scene_path.contains("zone_2") and AudioManager.has_method("play_grass_step"):
+		AudioManager.play_grass_step(sprint_k)
+	elif is_on_floor() and GameManager.current_scene_path.contains("zone_3") and AudioManager.has_method("play_wood_step"):
+		AudioManager.play_wood_step(sprint_k)
+	else:
+		# Sprint: telapak menghentak lebih keras & berat (nada sedikit lebih rendah = lebih bertenaga) + kepulan debu
+		_step_player.volume_db = lerpf(-31.0, -20.0, sprint_k) - (2.0 if hind else 0.0)
+		_step_player.pitch_scale = lerpf(0.95, 0.9, sprint_k) * randf_range(0.93, 1.07)
+		_step_player.play()
 	if sprint_k > 0.5 and is_instance_valid(_kick_dust) and is_on_floor():
 		var back := visual_root.global_transform.basis.z
 		back = Vector3(back.x, 0.0, back.z).normalized()
@@ -1146,7 +1158,10 @@ func _end_climb() -> void:
 ## Meong Pancingan: kucing mengeong; trap dalam jangkauan bisa terpancing, pura-pura tuli, atau telat.
 func _meow() -> void:
 	_meow_cd = meow_cooldown
-	AudioManager.play("meow", -2.0, randf_range(0.95, 1.08))
+	if AudioManager.has_method("play_meow_stray"):
+		AudioManager.play_meow_stray(-2.0)
+	else:
+		AudioManager.play("meow", -2.0, randf_range(0.95, 1.08))
 	# Gelembung suara si kucing sendiri + gelombang suara di tanah (menunjukkan jangkauan)
 	var l := Label3D.new()
 	l.text = "Meong~"
@@ -1264,7 +1279,7 @@ func _build_skill_hud() -> void:
 	for k in [SkillRing.Kind.SPRINT, SkillRing.Kind.MEOW]:
 		var r := SkillRing.new()
 		r.kind = k
-		r.key_text = "Shift" if k == SkillRing.Kind.SPRINT else "F"
+		r.key_text = "Shift" if k == SkillRing.Kind.SPRINT else "F / RMB"
 		box.add_child(r)
 		_hud_rings.append(r)
 

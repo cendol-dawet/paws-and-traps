@@ -79,6 +79,8 @@ var _awake: float = 0.0       # 0 tidur, 1 bangun penuh (mata, kuping)
 var _lie: float = 1.0
 var _snore_t: float = 0.0
 var _sniff_t: float = 0.0
+const BARK_INTERVAL: float = 3.0
+var _bark_t: float = 0.0
 var _jerk_dir: Vector3 = Vector3.FORWARD
 var _lunge_target: Vector3 = Vector3.ZERO
 # pose sesaat (diisi tiap fase lalu diterapkan)
@@ -659,6 +661,7 @@ func _home_reset() -> void:
 	_awake = 0.0
 	_lie = 1.0
 	_p_flail = 0.0
+	_bark_t = 0.0
 	_mode = Mode.CHASE
 	if _roll != null:
 		_roll.transform = Transform3D.IDENTITY
@@ -687,6 +690,12 @@ func _idle_process(delta: float, near: bool) -> void:
 	var cat_ok: bool = p != null and p.get("is_dead") != true
 	var guard: bool = _is_guard() and near and cat_ok and cat_d < reach + 2.6
 	_reset_pose_vars()
+	# Gonggong setiap 3 detik saat melihat kucing mendekat dalam pandangan halaman
+	if cat_ok and near and cat_d < reach + 2.8 and (_awake > 0.3 or guard):
+		_bark_t -= delta
+		if _bark_t <= 0.0:
+			_bark_t = BARK_INTERVAL
+			AudioManager.play_dog_bark(to_global(_pos), randf_range(0.84, 0.96), -2.5)
 	if guard:
 		# Tidur ayam: bangun, berjaga di tepi menghadap kucing (tanpa geram: geram = tanda mengejar)
 		_awake = minf(_awake + delta * 4.0, 1.0)
@@ -753,7 +762,8 @@ func _windup_process(delta: float, progress: float) -> void:
 
 
 func _on_commit_start() -> void:
-	AudioManager.play_at(to_global(_pos), "bark", -2.0, 0.85, 16.0)
+	_bark_t = BARK_INTERVAL
+	AudioManager.play_dog_bark(to_global(_pos), 0.86, -1.5)
 	AudioManager.play_at(to_global(_pos), "chain", -9.0, 1.1, 16.0)
 	set_hazard(_hazard, true)
 	_awake = 1.0
@@ -774,6 +784,11 @@ func _commit_process(delta: float, t: float) -> bool:
 	if p != null and p.get("is_dead") == true:
 		_rec = Rec.KILL
 		return true
+	# Gonggong rutin setiap 3 detik selama melihat & mengejar kucing!
+	_bark_t -= delta
+	if _bark_t <= 0.0:
+		_bark_t = BARK_INTERVAL
+		AudioManager.play_dog_bark(to_global(_pos), randf_range(0.82, 0.95), -1.5)
 	var target := _target
 	var turn_cap := 99.0
 	if _mode == Mode.CHASE:

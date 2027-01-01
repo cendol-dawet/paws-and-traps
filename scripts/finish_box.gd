@@ -8,11 +8,13 @@ const MARKER_COLOR := Color(0.24, 0.15, 0.09) # spidol cokelat tua (bukan merah:
 
 @export var troll_offset: Vector3 = Vector3(4.2, 0.0, -1.8)
 @export var second_troll_offset: Vector3 = Vector3(-4.2, 0.0, 3.8)
-@export var max_trolls: int = 2
+@export var max_trolls: int = 1
+@export var start_hidden_for_boss: bool = false
 
 var troll_count: int = 0
 var _is_trolling: bool = false
 var _has_won: bool = false
+var _locked_by_boss: bool = false
 
 @onready var box_visual: Node3D = $BoxVisual
 @onready var troll_zone: Area3D = $TrollApproachZone
@@ -43,6 +45,39 @@ func _ready() -> void:
 	goal_zone.body_entered.connect(_on_goal_zone_entered)
 	btn_play_again.pressed.connect(_on_play_again_pressed)
 	btn_main_menu.pressed.connect(_on_main_menu_pressed)
+
+	if start_hidden_for_boss:
+		_locked_by_boss = true
+		visible = false
+		troll_zone.set_deferred("monitoring", false)
+		goal_zone.set_deferred("monitoring", false)
+
+
+## Dipanggil Bos Roomba Raja saat K.O. (tabrakan ke-3): kardus terlempar mendarat rapi ke lantai!
+func activate_from_boss(from_world_pos: Vector3, land_world_pos: Vector3) -> void:
+	_locked_by_boss = false
+	troll_count = 0
+	_is_trolling = true
+	visible = true
+	global_position = from_world_pos
+	box_visual.position = Vector3.ZERO
+	troll_zone.set_deferred("monitoring", false)
+	goal_zone.set_deferred("monitoring", false)
+
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(self, "global_position:x", land_world_pos.x, 0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "global_position:z", land_world_pos.z, 0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "global_position:y", land_world_pos.y, 0.52)
+	tw.tween_property(box_visual, "position:y", 2.4, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(box_visual, "rotation:y", deg_to_rad(360.0), 0.52)
+	tw.chain().tween_property(box_visual, "position:y", 0.0, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(func() -> void:
+		box_visual.rotation.y = 0.0
+		_is_trolling = false
+		troll_zone.set_deferred("monitoring", true)
+		goal_zone.set_deferred("monitoring", true)
+	)
 
 
 ## Tahap 3 Zone 3: dandanan kardus finish. Semua visual (tanpa collider), anak BoxVisual ikut
@@ -224,14 +259,14 @@ func _add_box_lights() -> void:
 
 
 func _on_troll_zone_entered(body: Node3D) -> void:
-	if troll_count >= max_trolls or _is_trolling or _has_won:
+	if _locked_by_boss or troll_count >= max_trolls or _is_trolling or _has_won:
 		return
 	if _is_player(body) and body.get("is_dead") != true:
 		_trigger_final_troll()
 
 
 func _on_goal_zone_entered(body: Node3D) -> void:
-	if troll_count < max_trolls or _is_trolling or _has_won:
+	if _locked_by_boss or troll_count < max_trolls or _is_trolling or _has_won:
 		return
 	if _is_player(body) and body.get("is_dead") != true:
 		_trigger_victory(body)
@@ -311,7 +346,10 @@ func _trigger_victory(player: Node3D) -> void:
 	confetti_cyan.restart()
 	confetti_cyan.emitting = true
 
-	deaths_summary_label.text = "Total Deaths: %d" % GameManager.deaths
+	if GameManager.fish_total > 0:
+		deaths_summary_label.text = "Total Deaths: %d   |   Total Ikan: %d/%d" % [GameManager.deaths, GameManager.fish_collected, GameManager.fish_total]
+	else:
+		deaths_summary_label.text = "Total Deaths: %d" % GameManager.deaths
 	victory_layer.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 

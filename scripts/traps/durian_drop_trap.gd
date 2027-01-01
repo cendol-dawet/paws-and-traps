@@ -1,8 +1,8 @@
 extends TrapRhythm
-## Durian Jatuh (Zone 2, Babak 2 — memakai pohon 3D realistis NatureKit + durian 32 duri rapat!).
-## Kebohongan: "duren menggantung santai di dahan tinggi pohon durian."
-## Tell (0,8 dtk, khas): dahan bergetar keras, bunyi krek, cincin bayangan berduri membesar di tanah.
-## Commit: durian jatuh lurus ke tanah lalu memantul sekali ke depan (hitbox <= bola durian r 0,32).
+## Durian Jatuh (Zone 2, Babak 2 — 1 pohon durian 3D raksasa ASLI di tepi jalan, NOL bola hijau buatan!).
+## Kebohongan: "pohon durian besar di pinggir jalur yang tajuk aslinya menaungi jalan."
+## Tell (0,8 dtk, khas): pohon durian bergetar + bunyi krek + buah durian bergoyang + cincin bayangan membesar.
+## Commit: durian jatuh lurus dari rimbunan daun pohon lalu memantul sekali ke depan (hitbox <= r 0,32).
 ## Sebab-Akibat 1: terkena apel nyasar dari Pohon Apel (`hit_by_stray_apple()`) -> durian jatuh
 ## melengkung langsung mengganjal Chomper (`jam_bush_target.jam_with_durian(3.0)`).
 
@@ -10,9 +10,9 @@ const NatureKit := preload("res://scripts/visual/nature_kit.gd")
 const SandalRain := preload("res://scripts/traps/sandal_rain_trap.gd")
 
 @export var jam_bush_target: Node3D = null
-@export var hang_height: float = 3.65
+@export var hang_height: float = 3.7
 
-var _branch: Node3D
+var _tree_pivot: Node3D
 var _durian: Node3D
 var _shadow_ring: MeshInstance3D
 var _shadow_mat: StandardMaterial3D
@@ -44,33 +44,29 @@ func _build() -> void:
 		Color(0.76, 0.72, 0.24), 3.4, 4.4, 0.76, 3.0, 0.7, true)
 	var spike_mat := TrapMesh.mat("durian_spike", Color(0.52, 0.56, 0.17), 0.72)
 
-	# Pohon durian 3D realistis (NatureKit quat_CommonTree_3) di balik pagar utara
-	var th: float = maxf(NatureKit.mesh_height("quat_CommonTree_3"), 1.0)
-	var tree_vis := NatureKit.make_model("quat_CommonTree_3", 6.6 / th, 1.1, true)
-	tree_vis.position = Vector3(0.0, 0.0, -3.9)
-	add_child(tree_vis)
+	# 1 Pohon Durian 3D ASLI raksasa (NatureKit quat_CommonTree_3, tinggi ~8.8 m!) ditanam tepat di tepi
+	# pagar utara jalur (z lokal = -1.75 -> world z = -20.25) dengan collider batang solid!
+	# Tajuk daun 3D aslinya langsung menaungi atas jalan z = 0 (NOL bola hijau palsu, NOL tongkat kosong!).
+	TrapMesh.static_box(self, Vector3(0.0, 1.4, -1.75), Vector3(0.66, 2.8, 0.66))
+	_tree_pivot = TrapMesh.pivot(self, Vector3(0.0, 0.0, -1.75), "DurianTreePivot")
+	var h3: float = maxf(NatureKit.mesh_height("quat_CommonTree_3"), 1.0)
+	var main_tree := NatureKit.make_model("quat_CommonTree_3", 8.8 / h3, 0.45, true)
+	_tree_pivot.add_child(main_tree)
 
-	# Dahan pohon tinggi (berpangkal di batang z = -3.9) + ranting daun NatureKit
-	_branch = TrapMesh.pivot(self, Vector3(0.0, hang_height + 0.42, -3.9), "DurianBranch")
-	TrapMesh.cyl(_branch, Vector3(0.0, 0.05, 2.0), 0.085, 0.18, 4.15, bark, Vector3(PI * 0.5, 0.0, 0.0), 10)
-	var ph: float = maxf(NatureKit.mesh_height("quat_Plant_1"), 0.2)
-	for bz in [2.6, 3.45]:
-		var sprig := NatureKit.make_model("quat_Plant_1", 0.75 / ph, float(bz), false)
-		sprig.position = Vector3(0.0, 0.08, float(bz))
-		_branch.add_child(sprig)
-	add_tell_glow(_branch, Vector3(0.0, -0.05, 3.9), 0.075, Color(1.0, 0.85, 0.25))
+	# 2 buah durian hiasan ikut menempel alami di rimbunan daun asli pohon durian
+	for dp in [Vector3(-1.05, 4.35, 0.75), Vector3(0.95, 4.25, 0.95)]:
+		var deco := TrapMesh.pivot(_tree_pivot, dp, "DecoDurian")
+		TrapMesh.cyl(deco, Vector3(0.0, 0.28, 0.0), 0.022, 0.032, 0.22, bark, Vector3.ZERO, 6)
+		_build_durian_body(deco, 0.76, shell, spike_mat, 18)
 
-	# Buah durian realistis: oval beralur, tangkai tebal, 32 duri piramida rapat!
+	# Tangkai pendek tersembunyi menghubungkan buah durian aktif ke rimbunan cabang asli di atasnya
+	TrapMesh.cyl(_tree_pivot, Vector3(0.0, hang_height + 0.55, 1.75), 0.03, 0.045, 0.6, bark, Vector3.ZERO, 8)
+	add_tell_glow(_tree_pivot, Vector3(0.0, hang_height + 0.34, 1.75), 0.08, Color(1.0, 0.85, 0.25))
+
+	# Buah durian trap realistis: oval beralur, tangkai kayu, 32 duri piramida rapat menggantung dari tajuk asli!
 	_durian = TrapMesh.pivot(self, Vector3(0.0, hang_height, 0.0), "Durian")
 	TrapMesh.cyl(_durian, Vector3(0.0, 0.4, 0.0), 0.032, 0.045, 0.24, bark, Vector3.ZERO, 8)
-	TrapMesh.sphere(_durian, Vector3.ZERO, 0.3, shell, Vector3(0.88, 1.16, 0.88), 14)
-	for i in range(32):
-		var phi: float = acos(1.0 - 2.0 * (float(i) + 0.5) / 32.0)
-		var theta: float = PI * (1.0 + sqrt(5.0)) * float(i)
-		var dir := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta)).normalized()
-		var surf_p := Vector3(dir.x * 0.26, dir.y * 0.33, dir.z * 0.26)
-		var spike := TrapMesh.cyl(_durian, surf_p + dir * 0.045, 0.005, 0.058, 0.125, spike_mat, Vector3.ZERO, 4)
-		spike.quaternion = Quaternion(Vector3.UP, dir)
+	_build_durian_body(_durian, 1.0, shell, spike_mat, 32)
 
 	# Cincin bayangan titik jatuh di tanah
 	_shadow_mat = StandardMaterial3D.new()
@@ -89,6 +85,17 @@ func _build() -> void:
 
 	_hazard = make_hazard(Vector3(0.62, 0.64, 0.62), Vector3.ZERO, _durian)
 	make_trigger(Vector3(3.0, 2.2, 3.0), Vector3(0.0, 0.9, 0.0))
+
+
+func _build_durian_body(parent: Node3D, sc: float, shell: Material, spike_mat: Material, spike_n: int) -> void:
+	TrapMesh.sphere(parent, Vector3.ZERO, 0.3 * sc, shell, Vector3(0.88, 1.16, 0.88), 12)
+	for i in range(spike_n):
+		var phi: float = acos(1.0 - 2.0 * (float(i) + 0.5) / float(spike_n))
+		var theta: float = PI * (1.0 + sqrt(5.0)) * float(i)
+		var dir := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta)).normalized()
+		var surf_p := Vector3(dir.x * 0.26 * sc, dir.y * 0.33 * sc, dir.z * 0.26 * sc)
+		var spike := TrapMesh.cyl(parent, surf_p + dir * (0.045 * sc), 0.005 * sc, 0.058 * sc, 0.125 * sc, spike_mat, Vector3.ZERO, 4)
+		spike.quaternion = Quaternion(Vector3.UP, dir)
 
 
 func _physics_process(delta: float) -> void:
@@ -110,7 +117,6 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 
 
-## Sebab-Akibat 1: terkena apel nyasar dari Pohon Apel -> meluncur mengganjal Chomper!
 func hit_by_stray_apple() -> void:
 	if _cause_flight:
 		return
@@ -142,21 +148,21 @@ func _windup_process(_delta: float, progress: float) -> void:
 	if not _creaked:
 		_creaked = true
 		AudioManager.play_at(global_position + Vector3(0, hang_height, 0), "creak", -3.0, 1.15)
-	_branch.rotation.x = sin(progress * 52.0) * 0.055
-	_branch.rotation.y = sin(progress * 38.0) * 0.025
-	_durian.rotation.z = sin(progress * 44.0) * 0.22
+	_tree_pivot.rotation.z = sin(progress * 48.0) * 0.018
+	_tree_pivot.rotation.x = sin(progress * 36.0) * 0.014
+	_durian.rotation.z = sin(progress * 44.0) * 0.24
 	_shadow_ring.scale = Vector3.ONE * lerpf(0.35, 1.0, progress)
 	_shadow_mat.albedo_color.a = lerpf(0.25, 0.85, progress)
 
 
 func _on_fake() -> void:
-	_branch.rotation = Vector3.ZERO
+	_tree_pivot.rotation = Vector3.ZERO
 	_durian.rotation.z = 0.0
 	_shadow_mat.albedo_color.a = 0.0
 
 
 func _on_commit_start() -> void:
-	_branch.rotation = Vector3.ZERO
+	_tree_pivot.rotation = Vector3.ZERO
 	_drop_t = 0.0
 	_bounced = false
 	set_hazard(_hazard, true)
@@ -190,7 +196,7 @@ func _on_recovery_start() -> void:
 
 func _on_reset() -> void:
 	_cause_flight = false
-	_branch.rotation = Vector3.ZERO
+	_tree_pivot.rotation = Vector3.ZERO
 	_durian.visible = true
 	_durian.position = Vector3(0.0, hang_height, 0.0)
 	_durian.rotation = Vector3.ZERO

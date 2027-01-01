@@ -8,6 +8,10 @@
 [ext_resource type="PackedScene" path="res://scenes/traps/spray_bottle_trap.tscn" id="6_trap_spray"]
 [ext_resource type="PackedScene" path="res://scenes/traps/toaster_trap.tscn" id="7_trap_toaster"]
 [ext_resource type="PackedScene" path="res://scenes/finish_box.tscn" id="8_finish_box"]
+[ext_resource type="PackedScene" path="res://scenes/traps/sofa_swallow_trap.tscn" id="9_trap_sofa"]
+[ext_resource type="PackedScene" path="res://scenes/traps/drawer_trip_trap.tscn" id="10_trap_drawer"]
+[ext_resource type="PackedScene" path="res://scenes/traps/fridge_door_trap.tscn" id="11_trap_fridge"]
+[ext_resource type="PackedScene" path="res://scenes/traps/boss_roomba_trap.tscn" id="12_boss_roomba"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_indoor"]
 sky_top_color = Color(0.95, 0.9, 0.8, 1)
@@ -40,11 +44,11 @@ albedo_color = Color(0.72, 0.56, 0.39, 1)
 roughness = 0.74
 
 [sub_resource type="BoxShape3D" id="Shape_floor_main"]
-size = Vector3(68, 1, 90)
+size = Vector3(60, 1, 124)
 
 [sub_resource type="BoxMesh" id="Mesh_floor_main"]
 material = SubResource("Mat_wood_floor")
-size = Vector3(68, 1, 90)
+size = Vector3(60, 1, 124)
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_hud_card"]
 content_margin_left = 16.0
@@ -111,7 +115,7 @@ shadow_enabled = true
 shadow_opacity = 0.62
 shadow_blur = 1.3
 directional_shadow_mode = 1
-directional_shadow_max_distance = 42.0
+directional_shadow_max_distance = 46.0
 
 [node name="IndoorLights" type="Node3D" parent="."]
 
@@ -122,7 +126,7 @@ light_energy = 2.4
 omni_range = 24.0
 
 [node name="HallBranchLight" type="OmniLight3D" parent="IndoorLights"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.0, 8.5, -18.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.0, 8.5, -18.0)
 light_color = Color(1, 0.95, 0.84, 1)
 light_energy = 2.4
 omni_range = 24.0
@@ -133,20 +137,44 @@ light_color = Color(1, 0.97, 0.9, 1)
 light_energy = 2.4
 omni_range = 24.0
 
+[node name="StudyLight" type="OmniLight3D" parent="IndoorLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 8.5, -45.2)
+light_color = Color(1, 0.92, 0.78, 1)
+light_energy = 2.4
+omni_range = 24.0
+
+[node name="LaundryLight" type="OmniLight3D" parent="IndoorLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.5, 8.5, -54.2)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 2.4
+omni_range = 24.0
+
+[node name="BallroomLightE" type="OmniLight3D" parent="IndoorLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.0, 8.5, -70.2)
+light_color = Color(1, 0.94, 0.8, 1)
+light_energy = 2.5
+omni_range = 26.0
+
+[node name="BallroomLightW" type="OmniLight3D" parent="IndoorLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 8.5, -70.2)
+light_color = Color(1, 0.94, 0.8, 1)
+light_energy = 2.5
+omni_range = 26.0
+
 [node name="FinalRoomLight" type="OmniLight3D" parent="IndoorLights"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.5, -54.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.5, -87.7)
 light_color = Color(1, 0.93, 0.8, 1)
 light_energy = 2.5
 omni_range = 26.0
 
 [node name="SpawnPoint" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 4.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 4.6)
 
 [node name="PlayerCat" parent="." instance=ExtResource("2_player_cat")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 4.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 4.6)
 
 [node name="FloorBody" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, -0.5, -28)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, -0.5, -46)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FloorBody"]
 shape = SubResource("Shape_floor_main")
@@ -160,85 +188,189 @@ mesh = SubResource("Mesh_floor_main")
 [node name="Checkpoints" type="Node3D" parent="."]
 
 [node name="Checkpoint1" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16.5, 0.02, -9.0)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.6, 0.02, -9.0)
 checkpoint_id = "z3_cp1"
-checkpoint_label = "Zona 3 - CP 1"
-trigger_width = 7.5
+checkpoint_label = "Zona 3 - CP 1: Ruang Tamu"
+trigger_width = 6.8
 
 [node name="Checkpoint2" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 0.02, -41.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.75, 0.02, -23.8)
 checkpoint_id = "z3_cp2"
-checkpoint_label = "Zona 3 - CP 2"
+checkpoint_label = "Zona 3 - CP 2: Lorong & Kamar 1"
+trigger_width = 6.8
+
+[node name="Checkpoint3" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.85, 0.02, -35.8)
+checkpoint_id = "z3_cp3"
+checkpoint_label = "Zona 3 - CP 3: Dapur"
+trigger_width = 6.6
+
+[node name="Checkpoint4" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.8, 0.02, -48.8)
+checkpoint_id = "z3_cp4"
+checkpoint_label = "Zona 3 - CP 4: Perpustakaan"
+trigger_width = 6.0
+
+[node name="Checkpoint5" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.5, 0.02, -64.4)
+checkpoint_id = "z3_cp5"
+checkpoint_label = "Zona 3 - CP 5: Ruang Cuci"
+trigger_width = 6.0
+
+[node name="Checkpoint6" parent="Checkpoints" instance=ExtResource("3_checkpoint")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.02, -78.6)
+checkpoint_id = "z3_cp6"
+checkpoint_label = "Zona 3 - CP 6: Arena Bos Roomba Raja"
+trigger_width = 6.4
 
 [node name="Traps" type="Node3D" parent="."]
 
 [node name="Living_OfficeChair1" parent="Traps" instance=ExtResource("5_trap_chair")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 0.0, 1.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2, 0.0, 0.8)
 slide_distance = 7.4
+lure_mode = 0
 
 [node name="Living_SprayToChair" parent="Traps" instance=ExtResource("6_trap_spray")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.6, 0.02, 1.2)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6.2, 0.02, 0.8)
+lure_mode = 1
+
+[node name="Living_SofaSwallow" parent="Traps" instance=ExtResource("9_trap_sofa")]
+transform = Transform3D(1.22, 0, 0, 0, 1.22, 0, 0, 0, 1.22, -3.5, 0.0, -11.3)
+lure_mode = 0
 
 [node name="Living_Roomba" parent="Traps" instance=ExtResource("4_trap_roomba")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0.02, -7.2)
-patrol_range = 3.4
-
-[node name="Living_OfficeChair2" parent="Traps" instance=ExtResource("5_trap_chair")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10.5, 0.0, -11.3)
-slide_distance = 5.2
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 0.02, -7.8)
+patrol_range = 3.2
+lure_mode = 2
 
 [node name="CP1_BlindCornerSpray" parent="Traps" instance=ExtResource("6_trap_spray")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16.5, 0.02, -6.5)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19.65, 0.02, -8.8)
+lure_mode = 0
 
-[node name="TrapRoom_Roomba" parent="Traps" instance=ExtResource("4_trap_roomba")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.0, 0.02, -19.8)
-patrol_range = 2.0
+[node name="Hall_DrawerTrip" parent="Traps" instance=ExtResource("10_trap_drawer")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13.9, 0.0, -16.5)
+slide_out_dist = 2.45
+lure_mode = 0
+
+[node name="Bedroom_DrawerTrip" parent="Traps" instance=ExtResource("10_trap_drawer")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 24.4, 0.0, -15.1)
+slide_out_dist = 2.35
+lure_mode = 0
 
 [node name="TrapRoom_OfficeChair" parent="Traps" instance=ExtResource("5_trap_chair")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 27.8, 0.0, -16.2)
-slide_distance = 6.2
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 27.6, 0.0, -23.0)
+slide_distance = 5.8
+lure_mode = 2
 
-[node name="TrapRoom_SprayBottle" parent="Traps" instance=ExtResource("6_trap_spray")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 28.2, 0.02, -23.4)
+[node name="Kitchen_FridgeDoor" parent="Traps" instance=ExtResource("11_trap_fridge")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10.6, 0.0, -26.25)
+swing_angle_deg = 95.0
+hinge_side = -1.0
+lure_mode = 1
 
 [node name="Kitchen_Toaster1" parent="Traps" instance=ExtResource("7_trap_toaster")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7.2, 0.16, -27.1)
+cause_effect_fridge_path = NodePath("../Kitchen_FridgeDoor")
+lure_mode = 0
 
 [node name="Kitchen_SprayBottle" parent="Traps" instance=ExtResource("6_trap_spray")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.5, 0.02, -35.6)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.2, 0.02, -36.2)
+lure_mode = 2
 
 [node name="Kitchen_Toaster2" parent="Traps" instance=ExtResource("7_trap_toaster")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -3.8, 0.16, -27.1)
+lure_mode = 0
 
-[node name="CP2_KitchenBlindChair" parent="Traps" instance=ExtResource("5_trap_chair")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.3, 0.0, -35.8)
-slide_distance = 6.2
+[node name="Study_OfficeChair1" parent="Traps" instance=ExtResource("5_trap_chair")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8, 0.0, -40.2)
+slide_distance = 12.8
+lure_mode = 0
 
-[node name="Final_SprayBottle" parent="Traps" instance=ExtResource("6_trap_spray")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8, 0.02, -47.5)
+[node name="Study_OfficeChair2" parent="Traps" instance=ExtResource("5_trap_chair")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7.2, 0.0, -44.2)
+slide_distance = 12.5
+lure_mode = 2
 
-[node name="Final_OfficeChair" parent="Traps" instance=ExtResource("5_trap_chair")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7.2, 0.0, -49.5)
+[node name="Study_DrawerTrip" parent="Traps" instance=ExtResource("10_trap_drawer")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0.0, -52.2)
+slide_out_dist = 2.45
+lure_mode = 0
+
+[node name="Study_SofaSwallow" parent="Traps" instance=ExtResource("9_trap_sofa")]
+transform = Transform3D(0, 0, -1.2, 0, 1.2, 0, 1.2, 0, 0, 6.6, 0.0, -39.2)
+lure_mode = 0
+
+[node name="Laundry_CabinetDoor" parent="Traps" instance=ExtResource("11_trap_fridge")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 23.1, 0.0, -47.6)
+swing_angle_deg = 95.0
+hinge_side = 1.0
+lure_mode = 1
+
+[node name="Laundry_Spray1" parent="Traps" instance=ExtResource("6_trap_spray")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.3, 0.02, -55.2)
+lure_mode = 0
+
+[node name="Laundry_Spray2" parent="Traps" instance=ExtResource("6_trap_spray")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 23.5, 0.02, -51.4)
+lure_mode = 2
+
+[node name="Laundry_DrawerTrip" parent="Traps" instance=ExtResource("10_trap_drawer")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.4, 0.0, -58.6)
+slide_out_dist = 2.4
+lure_mode = 0
+
+[node name="Laundry_OfficeChair" parent="Traps" instance=ExtResource("5_trap_chair")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.6, 0.0, -61.4)
+slide_distance = 12.2
+lure_mode = 0
+
+[node name="Laundry_Roomba" parent="Traps" instance=ExtResource("4_trap_roomba")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.5, 0.02, -61.4)
+patrol_range = 3.2
+patrol_speed = 2.3
+chase_speed = 3.8
+max_leash_radius = 5.2
+lure_mode = 1
+
+[node name="Ballroom_Roomba" parent="Traps" instance=ExtResource("4_trap_roomba")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.0, 0.02, -67.6)
+patrol_range = 4.2
+patrol_speed = 2.5
+chase_speed = 4.0
+max_leash_radius = 6.5
+lure_mode = 2
+
+[node name="Ballroom_Toaster" parent="Traps" instance=ExtResource("7_trap_toaster")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8.0, 0.16, -76.0)
+lure_mode = 0
+
+[node name="Ballroom_SofaSwallow" parent="Traps" instance=ExtResource("9_trap_sofa")]
+transform = Transform3D(-1.2, 0, 0, 0, 1.2, 0, 0, 0, -1.2, 1.5, 0.0, -64.4)
+lure_mode = 0
+
+[node name="Ballroom_OfficeChair" parent="Traps" instance=ExtResource("5_trap_chair")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 0.0, -70.2)
 slide_distance = 10.5
+lure_mode = 0
 
-[node name="Final_Roomba" parent="Traps" instance=ExtResource("4_trap_roomba")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.02, -48.5)
-patrol_range = 5.4
-patrol_speed = 2.4
-chase_speed = 4.2
-max_leash_radius = 8.5
+[node name="Ballroom_DrawerTrip" parent="Traps" instance=ExtResource("10_trap_drawer")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -7.6, 0.0, -74.6)
+slide_out_dist = 2.4
+lure_mode = 0
 
-[node name="Final_RoombaGuard2" parent="Traps" instance=ExtResource("4_trap_roomba")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.02, -59.5)
-patrol_range = 5.4
-patrol_speed = 2.4
-chase_speed = 4.2
-max_leash_radius = 8.5
+[node name="BossRoombaRaja" parent="Traps" instance=ExtResource("12_boss_roomba")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.02, -88.5)
+finish_box_path = NodePath("../../FinishBox")
+arena_min = Vector2(-8.2, -94.8)
+arena_max = Vector2(8.2, -80.2)
+box_land_pos = Vector3(0.0, 0.03, -88.0)
 
 [node name="FinishBox" parent="." instance=ExtResource("8_finish_box")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0.03, -55.8)
-troll_offset = Vector3(4.2, 0, -1.8)
-second_troll_offset = Vector3(-4.2, 0, 3.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.03, -88.0)
+troll_offset = Vector3(3.8, 0.0, -2.4)
+second_troll_offset = Vector3(-3.8, 0.0, 2.8)
+max_trolls = 1
+start_hidden_for_boss = true
 
 [node name="HUD" type="CanvasLayer" parent="."]
 layer = 10
@@ -246,7 +378,7 @@ layer = 10
 [node name="TopLeftBar" type="HBoxContainer" parent="HUD"]
 offset_left = 22.0
 offset_top = 18.0
-offset_right = 430.0
+offset_right = 560.0
 offset_bottom = 66.0
 theme_override_constants/separation = 12
 

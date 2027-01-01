@@ -35,15 +35,32 @@ func _ready() -> void:
 	_left.rotation.y = deg_to_rad(OPEN_DEG)
 	_right.rotation.y = deg_to_rad(-OPEN_DEG)
 
-	# Papan sambutan menggantung di bawah balok lengkung
+	# Plang besi berbingkai emas 2 baris rapi di tengah atas gerbang (pas di dalam lebar 6,2 m — NOL terpotong tembok!)
+	var plaque_back := MeshInstance3D.new()
+	var pb_m := BoxMesh.new()
+	pb_m.size = Vector3(4.55, 1.02, 0.12)
+	plaque_back.mesh = pb_m
+	plaque_back.material_override = iron
+	plaque_back.position = Vector3(0.0, 4.5, 0.22)
+	add_child(plaque_back)
+	for by in [-0.52, 0.52]:
+		var b_bar := MeshInstance3D.new()
+		var bb_m := BoxMesh.new()
+		bb_m.size = Vector3(4.68, 0.07, 0.16)
+		b_bar.mesh = bb_m
+		b_bar.material_override = gold
+		b_bar.position = Vector3(0.0, 4.5 + float(by), 0.22)
+		add_child(b_bar)
+
 	_sign = Label3D.new()
-	_sign.text = "SELAMAT DATANG!"
-	_sign.font_size = 72
-	_sign.outline_size = 14
-	_sign.pixel_size = 0.009
-	_sign.modulate = Color(1.0, 0.88, 0.45)
-	_sign.outline_modulate = Color(0.2, 0.1, 0.03)
-	_sign.position = Vector3(0, 4.35, 0.32)
+	_sign.text = "MANSION TAMAN\nSELAMAT DATANG!"
+	_sign.font_size = 44
+	_sign.outline_size = 9
+	_sign.pixel_size = 0.0064
+	_sign.line_spacing = 2.0
+	_sign.modulate = Color(1.0, 0.9, 0.5)
+	_sign.outline_modulate = Color(0.16, 0.08, 0.02)
+	_sign.position = Vector3(0.0, 4.5, 0.31)
 	add_child(_sign)
 
 	# Karpet merah dari luar sampai ke gerbang (visual, tanpa collider)
@@ -184,8 +201,8 @@ func _slam() -> void:
 func _on_slammed() -> void:
 	AudioManager.play("clang", -2.0)
 	AudioManager.play("slam", -5.0)
-	_sign.text = "KHUSUS TAMU UNDANGAN"
-	_sign.modulate = Color(1.0, 0.55, 0.45)
+	_sign.text = "MANSION TAMAN\nKHUSUS TAMU UNDANGAN"
+	_sign.modulate = Color(1.0, 0.58, 0.46)
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if p == null:
 		return
@@ -209,7 +226,7 @@ func on_cat_passed() -> void:
 	_state = 3
 	AudioManager.play("smug", -4.0, 0.8)
 	TrapRhythm.float_text(self, Vector3(0, 3.4, -1.0), "Hmph! Kucing kecil curang...", Color(1.0, 0.9, 0.6), 2.0)
-	_sign.text = "...silakan deh."
+	_sign.text = "MANSION TAMAN\n...silakan deh."
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(_left, "rotation:y", deg_to_rad(35.0), 0.9).set_trans(Tween.TRANS_SINE)
